@@ -3,7 +3,7 @@
   "from": "G0001",
   "rel": "uses",
   "to": "T1059.006",
-  "procedure": "Fixture Group ran Python from <DOMAIN>."
+  "procedure": "Fixture Group ran Python from <DOMAIN>. It staged files on update-fixture.site and 192.0.2.10, and on cdn[.]fixture-defanged.com."
  },
  {
   "from": "G0001",

@@ -71,6 +71,26 @@ function readJson(path, warnings) {
 }
 
 const list = (v) => (Array.isArray(v) ? v : []);
+
+// Top-level domains defang() treats as live hosts. Lowercase only, and none that is
+// also a common file extension (.so, .sh, .py, .js, .app ...), so "cmd.exe",
+// "Node.js" and "ASP.NET" stay as they are.
+const TLDS = 'com|net|org|info|biz|xyz|top|site|online|live|club|shop|store|space|website|tech|cloud|link|icu|buzz|fun|host|press|pro|mobi|ru|su|cn|hk|tw|kp|kr|jp|ir|ua|by|kz|de|fr|uk|nl|eu|us|ca|br|mx|tk|ml|ga|cf|gq|pw|cc|tv|ws|me|io|co|in|vn|th|pk|tr|sa|ae|il|it|es|cz|ro|bg|gr|se|fi|dk|ch|at|be|pt|au|nz|za|ng|eg|ar|cl|ly|sy|iq|af';
+const HOST = new RegExp(`\\b((?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+)(${TLDS})(?![A-Za-z0-9-])`, 'g');
+const NOT_HOSTS = new Set(['asp.net', 'ado.net', 'vb.net']);
+const IPV4 = /\b((?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3})(25[0-5]|2[0-4]\d|1?\d?\d)\b(?!\.\d)/g;
+
+/**
+ * Text with every host name and IPv4 address defanged: a host's dots and an address's
+ * last dot become "[.]" ("a.evil.com" -> "a[.]evil[.]com", "10.0.0.1" -> "10.0.0[.]1"). Text already defanged
+ * is left alone. For third-party text (ATT&CK procedures, descriptions, titles) on
+ * pages students read: indicators can be copied, never followed by accident.
+ */
+export function defang(text) {
+  return String(text ?? '')
+    .replace(HOST, (m) => (NOT_HOSTS.has(m.toLowerCase()) ? m : m.replaceAll('.', '[.]')))
+    .replace(IPV4, (m, head, last) => `${head.slice(0, -1)}[.]${last}`);
+}
 const isAbuseHost = (host) => /(^|\.)abuse\.ch$/i.test(String(host ?? ''));
 const isAbuseCreator = (by) => /abuse\.ch/i.test(String(by ?? ''));
 
@@ -173,9 +193,25 @@ export function loadIntel(dir, { rules = [] } = {}) {
     const tech = actorTechniques(a, techById);
     const countries = list(a.targeting?.countries).filter((c) => knownCountry(c?.iso2));
     const sectors = list(a.targeting?.sectors).filter((s) => sectorSlug(s?.name));
-    const reportIds = [...new Set([...countries, ...sectors, ...list(a.targeting?.regions)].flatMap((x) => list(x.reports)).map(String))];
-    const origin = a.origin && knownCountry(a.origin.iso2) ? a.origin : null;
-    const actor = { ...a, origin, tech, countries, sectors, reportIds, techSet: new Set(tech.resolved.map((t) => t.id)) };
+    const reportIds = [...new Set([...countries, ...sectors, ...list(a.targeting?.regions)].flatMap((x) => list(x?.reports)).map(String))];
+    const origin = a.origin && typeof a.origin === 'object' && knownCountry(a.origin.iso2) ? a.origin : null;
+    // Lists the pages walk are arrays here, whatever the file holds; a bad entry is dropped.
+    const ref = a.reference_targeting && typeof a.reference_targeting === 'object' ? a.reference_targeting : null;
+    const actor = {
+      ...a,
+      name: String(a.name ?? a.id),
+      aliases: list(a.aliases).filter((x) => typeof x === 'string' || typeof x === 'number').map(String),
+      software: list(a.software).filter((x) => x && typeof x === 'object'),
+      campaigns: list(a.campaigns).filter((x) => x && typeof x === 'object'),
+      description: typeof a.description === 'string' ? a.description : null,
+      reference_targeting: ref ? { ...ref, victims: list(ref.victims).map(String), categories: list(ref.categories).map(String) } : null,
+      origin,
+      tech,
+      countries,
+      sectors,
+      reportIds,
+      techSet: new Set(tech.resolved.map((t) => t.id)),
+    };
 
     actors.push(actor);
     actorsById.set(a.id, actor);
@@ -720,12 +756,21 @@ export const safeJson = (value) => JSON.stringify(value).replace(/[<>&]/g, (c) =
 /** "CC0-1.0 OR BSD-2-Clause (dual-licensed ...)" -> "CC0-1.0 OR BSD-2-Clause". */
 export const licenseShort = (l) => String(l ?? '').replace(/\s*\(.*$/, '').trim();
 
+const isoTime = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?$/.test(v) && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null);
+
+/** The newest input date: intel/meta.json's generated time or KEV's release date (or null). */
+export function dataAsOf(meta) {
+  const times = [meta?.intel?.generated, meta?.kev?.date_released].map(isoTime).filter(Boolean).sort();
+
+  return times.at(-1) ?? null;
+}
+
 /**
  * The slim public JSON for the intel pages' scripts: { 'meta.json', 'actors.json',
  * 'targets.json', 'techniques.json', 'kev.json' } -> serialized text. Blocked malware
  * never reaches it; kev.json gives only the number of malware links (m), not names.
  */
-export function slimIndex(intel, { now = new Date() } = {}) {
+export function slimIndex(intel) {
   const actors = intel.actors.map((a) => ({
     i: a.id,
     n: String(a.name ?? a.id),
@@ -744,16 +789,31 @@ export function slimIndex(intel, { now = new Date() } = {}) {
     sectors: intel.sectors.map((s) => ({ i: s.slug, n: s.name, r: s.reports, a: pairs(s.actors, 'id'), m: pairs(s.malware, 'name') })),
   };
   // techniques.json and kev.json are tables (field names once, then one array per row): as
-  // objects, kev.json alone would be over its 260 KB budget.
+  // objects, kev.json alone would be over its 260 KB budget. kev.json's vendor, product,
+  // name and CWE columns hold indexes into "lookups" (VisiQuery.records() resolves them):
+  // the same names repeat across the catalog, and the catalog grows every week.
   const techniques = {
     fields: ['i', 'n', 'k', 'p', 'g', 'd', 'p1'],
     rows: [...intel.techById.values()]
       .sort((a, b) => a.id.localeCompare(b.id))
       .map((t) => [t.id, String(t.name ?? t.id), list(t.tactics).map(String), t.parent ?? null, intel.attack.groupCount.get(t.id) ?? 0, intel.attack.ruleCount.get(t.id) ?? 0, intel.techPages.has(t.id) ? 1 : 0]),
   };
+  const lookup = (values) => {
+    const names = [...new Set(values.flat().map(String))].sort();
+    const at = new Map(names.map((n, i) => [n, i]));
+
+    return { names, at: (v) => (Array.isArray(v) ? v.map((x) => at.get(String(x))) : at.get(String(v))) };
+  };
+  const kv = {
+    v: lookup(intel.kevRows.map((k) => k.vendor ?? '')),
+    p: lookup(intel.kevRows.map((k) => k.product ?? '')),
+    n: lookup(intel.kevRows.map((k) => k.short ?? '')),
+    w: lookup(intel.kevRows.map((k) => k.cwes)),
+  };
   const kev = {
     fields: ['c', 'v', 'p', 'n', 'a', 'd', 'r', 'w', 'x', 'm'],
-    rows: intel.kevRows.map((k) => [k.cve, k.vendor, k.product, k.short, k.added, k.due, k.ransomware ? 1 : 0, k.cwes, k.actors.map((a) => a.id), k.malware.length]),
+    lookups: Object.fromEntries(Object.entries(kv).map(([f, l]) => [f, l.names])),
+    rows: intel.kevRows.map((k) => [k.cve, kv.v.at(k.vendor ?? ''), kv.p.at(k.product ?? ''), kv.n.at(k.short ?? ''), k.added, k.due, k.ransomware ? 1 : 0, kv.w.at(k.cwes), k.actors.map((a) => a.id), k.malware.length]),
   };
   const files = {
     'actors.json': [safeJson(actors), actors.length],
@@ -762,7 +822,8 @@ export function slimIndex(intel, { now = new Date() } = {}) {
     'kev.json': [safeJson(kev), kev.rows.length],
   };
   const meta = {
-    generated: now.toISOString(),
+    // From the inputs, not the clock: the same data/ gives the same file.
+    data_as_of: dataAsOf(intel.meta),
     attack: { version: intel.meta.attack.version, attribution: intel.meta.attack.attribution, terms: intel.meta.attack.terms },
     misp: { commit: intel.meta.misp.commit, license: licenseShort(intel.meta.misp.license) },
     kev: { catalog_version: intel.meta.kev.catalog_version, terms: intel.meta.kev.terms },

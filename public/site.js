@@ -557,15 +557,20 @@
   document.addEventListener('click', function (event) {
     menus.forEach(function (m) { if (m.open && !m.contains(event.target)) m.open = false; });
   });
-  if (!navigator.clipboard) return;
-  document.querySelectorAll('[data-copy-url]').forEach(function (b) {
-    b.hidden = false;
-    b.addEventListener('click', function () {
-      var label = b.textContent;
-      navigator.clipboard.writeText(location.href).then(function () {
-        b.textContent = 'Link copied';
-        setTimeout(function () { b.textContent = label; }, 1500);
+  if (navigator.clipboard) {
+    document.querySelectorAll('[data-copy-url]').forEach(function (b) {
+      b.hidden = false;
+      b.addEventListener('click', function () {
+        var label = b.textContent;
+        navigator.clipboard.writeText(location.href).then(function () {
+          b.textContent = 'Link copied';
+          setTimeout(function () { b.textContent = label; }, 1500);
+        });
       });
     });
+  }
+  // A menu starts hidden when all it holds is script-only buttons; it shows once one is shown.
+  menus.forEach(function (m) {
+    if (Array.prototype.some.call(m.querySelectorAll('.more-link'), function (b) { return !b.hidden; })) m.hidden = false;
   });
 })();

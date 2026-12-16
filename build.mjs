@@ -274,7 +274,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
   write('baseline/index.html', { title: 'Benign baseline', current: '/baseline/', body: baselinePage(site) });
   write('replay/index.html', { title: 'Rerun it', current: '/replay/', body: replayPage(site) });
   write('methodology/index.html', { title: 'Methodology', current: '/methodology/', body: methodologyPage(site) });
-  write('license/index.html', { title: 'License', current: null, body: licensePage(site) });
+  write('license/index.html', { title: 'License', current: null, body: licensePage(site, intel.loaded ? intel : null) });
   write('404.html', { title: 'Page not found', current: null, body: notFoundPage(site) });
 
   return { pages, warnings: site.warnings, rules: site.rules.map((r) => r.slug), ti: { loaded: ti.loaded, digests: ti.digests.length, weeks: ti.weeks.length, reports: ti.reports.map((r) => r.slug) }, intel: intelOut };

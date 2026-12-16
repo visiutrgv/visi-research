@@ -13,7 +13,7 @@
    "opencti": [],
    "misp": "misp-uuid-1"
   },
-  "description": "Fixture Group sends mail from <DOMAIN> addresses to schools.",
+  "description": "Fixture Group sends mail from <DOMAIN> addresses to schools. Seen with mailer-fixture.com (Citation: Fixture Report) and ASP.NET.",
   "attack_url": "https://attack.mitre.org/groups/G0001",
   "origin": {
    "iso2": "RU",

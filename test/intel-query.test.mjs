@@ -136,3 +136,24 @@ describe('query language', () => {
     assert.ok(!/setTimeout\s*\(\s*['"`]/.test(SOURCE));
   });
 });
+
+describe('records', () => {
+  test('resolves lookup indexes, one or a list; a bad index is null or dropped', () => {
+    const rows = Q.records({ fields: ['c', 'v', 'w'], lookups: { v: ['Acme', 'Zed'], w: ['CWE-1', 'CWE-2'] }, rows: [['A', 1, [0, 1]], ['B', 9, [1, 7]], ['C', 'x', null]] });
+
+    assert.deepEqual(rows.map((r) => ({ ...r })), [
+      { c: 'A', v: 'Zed', w: ['CWE-1', 'CWE-2'] },
+      { c: 'B', v: null, w: ['CWE-2'] },
+      { c: 'C', v: null, w: null },
+    ]);
+    assert.deepEqual(Q.records({ fields: ['c'], lookups: { c: { length: 1, 0: 'x' } }, rows: [[0]] }).map((r) => r.c), [0], 'a lookup that is not a list is ignored');
+  });
+
+  test('kev queries run on the lookup form', () => {
+    const kev = { fields: ['c', 'v', 'p', 'n', 'a', 'd', 'r', 'w', 'x', 'm'], lookups: { v: ['Microsoft'], p: ['Windows'], n: ['Bug'], w: ['CWE-20'] }, rows: [['CVE-2026-0001', 0, 0, 0, '2026-12-15', '2026-12-31', 1, [0], [], 0]] };
+    const res = Q.run(Q.parse('kev where vendor=Microsoft and cwe has CWE-20'), { kev });
+
+    assert.equal(res.total, 1);
+    assert.deepEqual(res.rows[0].values.slice(0, 4), ['CVE-2026-0001', 'Microsoft', 'Windows', 'Bug']);
+  });
+});

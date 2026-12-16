@@ -70,13 +70,23 @@
     var cells = matrix.querySelectorAll('li.mx-cell');
     var ids = Object.create(null);
     var total = 0;
+    var serial = 0;
     each(cells, function (c) { if (!ids[c.dataset.t]) { ids[c.dataset.t] = 1; total++; } });
+    var reset = function () {
+      matrix.removeAttribute('data-overlay');
+      each(cells, function (c) { c.removeAttribute('data-on'); });
+      each(matrix.querySelectorAll('.mx-used'), function (s) { s.parentNode.removeChild(s); });
+    };
+    // Screen readers hear the highlight too: " (used by X)" in the cell's link.
+    var mark = function (c, name) {
+      var first = c.firstElementChild;
+      var note = el('span', 'visually-hidden mx-used', ' (used by ' + name + ')');
+      if (first && first.tagName === 'A') first.appendChild(note);
+      else c.insertBefore(note, c.firstChild);
+    };
     var apply = function (id) {
+      var mine = ++serial;
       var params = new URLSearchParams(location.search);
-      var reset = function () {
-        matrix.removeAttribute('data-overlay');
-        each(cells, function (c) { c.removeAttribute('data-on'); });
-      };
       if (!id) {
         reset();
         count.textContent = '';
@@ -84,6 +94,7 @@
         return syncUrl(params);
       }
       actorMap().then(function (map) {
+        if (mine !== serial) return;
         var a = map[id];
         reset();
         if (!a) { count.textContent = 'That actor is not in the data file.'; return; }
@@ -91,17 +102,19 @@
         var n = 0;
         (Array.isArray(a.t) ? a.t : []).forEach(function (t) { if (ids[t] && !used[t]) n++; used[t] = 1; });
         var hit = function (c) { return used[c.dataset.t] === 1; };
+        var name = String(a.n || id);
         each(cells, function (c) {
           var details = $('details', c);
           var sub = details && some(details.querySelectorAll('li.mx-cell'), hit);
           if (hit(c) || sub) c.setAttribute('data-on', '');
+          if (hit(c)) mark(c, name);
           if (sub) details.open = true;
         });
         matrix.setAttribute('data-overlay', '');
-        count.textContent = nf.format(n) + ' of ' + nf.format(total) + ' techniques used by ' + String(a.n || id);
+        count.textContent = nf.format(n) + ' of ' + nf.format(total) + ' techniques used by ' + name;
         params.set('actor', id);
         syncUrl(params);
-      }, function () { count.textContent = 'Highlighting needs the actors data file.'; });
+      }, function () { if (mine === serial) count.textContent = 'Highlighting needs the actors data file.'; });
     };
     select.addEventListener('change', function () { apply(select.value); });
     select.closest('label').hidden = false;
@@ -164,9 +177,10 @@
       clear(body);
       matches.slice(0, shown).forEach(function (k) { body.appendChild(row(k)); });
       var noun = rows.length === 1 ? ' entry' : ' entries';
+      var showing = 'Showing ' + nf.format(Math.min(shown, matches.length)) + ' of ';
       count.textContent = words.length || v || y || ransom || visi
-        ? nf.format(matches.length) + ' of ' + nf.format(rows.length) + noun + ' match'
-        : nf.format(rows.length) + noun + ', newest first';
+        ? showing + nf.format(matches.length) + ' matches (' + nf.format(rows.length) + noun + '), newest first'
+        : showing + nf.format(rows.length) + noun + ', newest first';
       $('[data-kev-empty]').hidden = matches.length > 0;
       more.hidden = matches.length <= shown;
       $('.btn-label', more).textContent = 'Show ' + nf.format(Math.min(PAGE, matches.length - shown)) + ' more';
@@ -208,6 +222,11 @@
     var out = $('[data-query-out]');
     var last = null;
     var serial = 0;
+    // The "⋯" menu shows while any of its items is shown (site.js block 11 does the same for Copy link).
+    var menu = csv.closest('details');
+    var menuShown = function () {
+      if (menu) menu.hidden = !some(menu.querySelectorAll('.more-link'), function (b) { return !b.hidden; });
+    };
 
     var text = function (v) {
       if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) return '-';
@@ -246,12 +265,14 @@
         body.appendChild(tr);
       });
       out.hidden = csv.hidden = !res.rows.length;
+      menuShown();
       last = res;
       var noun = res.total === 1 ? ' row' : ' rows';
       count.textContent = nf.format(res.total) + noun + ' match' + (res.total > res.rows.length ? '; showing the first ' + nf.format(res.rows.length) + (res.clamped ? ' (take is at most 500)' : '') : '');
     };
     var fail = function (message) {
       out.hidden = csv.hidden = true;
+      menuShown();
       last = null;
       count.textContent = message;
     };
@@ -282,10 +303,11 @@
       tables.value = '';
       input.focus();
     });
-    // CSV; a cell a spreadsheet would read as a formula gets a leading quote.
+    // CSV; text a spreadsheet would read as a formula gets a leading quote. Only a
+    // plain number ("-12", "1,234.5") may start with a minus sign as it is.
     var csvCell = function (v) {
       var s = text(v);
-      if (/^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s)) s = "'" + s;
+      if (/^[=+\-@\t\r]/.test(s) && !/^-?\d[\d,]*(\.\d+)?$/.test(s)) s = "'" + s;
       return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     };
     csv.addEventListener('click', function () {

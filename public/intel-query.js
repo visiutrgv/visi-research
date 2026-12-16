@@ -15,13 +15,22 @@
 
   function arr(v) { return Array.isArray(v) ? v : []; }
   function firsts(pairs) { return arr(pairs).map(function (p) { return Array.isArray(p) ? String(p[0]) : String(p); }); }
-  // { fields, rows: [[...]] } (techniques.json, kev.json) as objects.
+  // { fields, rows: [[...]], lookups? } (techniques.json, kev.json) as objects. A field
+  // with a lookup list holds an index into it, or a list of indexes (kev.json's CWEs).
+  function pick(names) {
+    return function (v) { return typeof v === 'number' && has.call(names, v) ? String(names[v]) : null; };
+  }
   function records(data) {
     if (Array.isArray(data)) return data;
     if (!data || !Array.isArray(data.fields) || !Array.isArray(data.rows)) return [];
+    var lookups = data.lookups && typeof data.lookups === 'object' ? data.lookups : {};
+    var names = data.fields.map(function (f) { var l = own(lookups, f); return Array.isArray(l) ? l : null; });
     return data.rows.map(function (row) {
       var o = Object.create(null);
-      for (var i = 0; i < data.fields.length; i++) o[data.fields[i]] = row[i];
+      for (var i = 0; i < data.fields.length; i++) {
+        var v = Array.isArray(row) ? row[i] : undefined;
+        o[data.fields[i]] = names[i] ? (Array.isArray(v) ? v.map(pick(names[i])).filter(function (x) { return x !== null; }) : pick(names[i])(v)) : v;
+      }
       return o;
     });
   }

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -10,6 +12,8 @@ import {
   attackIndex,
   canonicalReports,
   countryName,
+  dataAsOf,
+  defang,
   heatBuckets,
   isActorId,
   isIso2,
@@ -281,7 +285,7 @@ describe('loadIntel', () => {
 
   test('slimIndex has no blocked malware and stays slim', () => {
     const intel = loadIntel(`${FIX}intel-data`);
-    const files = slimIndex(intel, { now: new Date('2026-12-16T00:00:00Z') });
+    const files = slimIndex(intel);
 
     assert.deepEqual(Object.keys(files).sort(), ['actors.json', 'kev.json', 'meta.json', 'targets.json', 'techniques.json']);
     for (const text of Object.values(files)) {
@@ -296,7 +300,8 @@ describe('loadIntel', () => {
     assert.ok(!actors.some((a) => 'description' in a));
     const meta = JSON.parse(files['meta.json']);
 
-    assert.equal(meta.generated, '2026-12-16T00:00:00.000Z');
+    assert.equal(meta.data_as_of, '2026-12-16T00:00:00.000Z');
+    assert.equal(slimIndex(loadIntel(`${FIX}intel-data`))['meta.json'], files['meta.json'], 'the same inputs give the same file');
     assert.equal(meta.files['actors.json'].records, 4);
     assert.equal(meta.files['actors.json'].bytes, Buffer.byteLength(files['actors.json']));
     assert.equal(meta.misp.license, 'CC0-1.0 OR BSD-2-Clause');
@@ -399,5 +404,62 @@ describe('KEV helpers', () => {
     assert.deepEqual(k.malware, ['FixtureLoader']);
     assert.deepEqual(intel.kevRows.find((r) => r.cve === 'CVE-2026-0002').malware, []);
     assert.deepEqual([...intel.techPages].sort(), ['T1059', 'T1059.006', 'T1566']);
+  });
+});
+
+describe('defang', () => {
+  test('hosts get [.] for every dot, IPv4 for its last; code and words stay', () => {
+    assert.equal(defang('mail-newyorker.com and news12.com.recover-session-service.site'), 'mail-newyorker[.]com and news12[.]com[.]recover-session-service[.]site');
+    assert.equal(defang('from 10.0.0.1:443 and wsexamples.com,'), 'from 10.0.0[.]1:443 and wsexamples[.]com,');
+    assert.equal(defang('x@evil.ru, sub.example.co.uk'), 'x@evil[.]ru, sub[.]example[.]co[.]uk');
+    for (const keep of ['cmd.exe', 'Node.js', 'ASP.NET', 'asp.net', '.NET', 'Finder.app', 'libc.so', 'run.sh', 'e.g. this', 'i.e. that', 'version 2.0.1', 'Microsoft.Office.Interop', 'evil[.]com', 'hxxp://bad[.]site']) {
+      assert.equal(defang(keep), keep, keep);
+    }
+    assert.equal(defang(null), '');
+  });
+});
+
+describe('loadIntel with sparse or badly typed actor fields', () => {
+  test('skips bad values instead of failing the build', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'visi-intel-bad-'));
+
+    try {
+      cpSync(join(FIX, 'intel-data'), dir, { recursive: true });
+      const actors = JSON.parse(readFileSync(join(dir, 'intel', 'actors.json'), 'utf8'));
+
+      Object.assign(actors[0], {
+        aliases: 'Fancy Bear',
+        software: 'S0001',
+        campaigns: { id: 'C0001' },
+        description: { text: 'not a string' },
+        origin: 'RU',
+        reference_targeting: { victims: 'United States', categories: null },
+        targeting: { regions: [null, 7, { reports: 'r1' }], countries: [null, { iso2: 'US', count: 1, reports: null }], sectors: [null] },
+      });
+      writeFileSync(join(dir, 'intel', 'actors.json'), JSON.stringify(actors));
+      const intel = loadIntel(dir);
+      const a = intel.actorsById.get(actors[0].id);
+
+      assert.deepEqual(a.aliases, []);
+      assert.deepEqual(a.software, []);
+      assert.deepEqual(a.campaigns, []);
+      assert.equal(a.description, null);
+      assert.equal(a.origin, null);
+      assert.deepEqual(a.reference_targeting.victims, []);
+      assert.deepEqual(a.reportIds, []);
+      assert.deepEqual(a.countries.map((c) => c.iso2), ['US']);
+      // and the slim JSON and pages that walk these lists still work
+      assert.ok(JSON.parse(slimIndex(intel)['actors.json']).some((x) => x.i === a.id));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('dataAsOf', () => {
+  test('the newest input date, or null', () => {
+    assert.equal(dataAsOf({ intel: { generated: '2026-12-16T04:25:42.198Z' }, kev: { date_released: '2026-12-15T17:48:53.3599Z' } }), '2026-12-16T04:25:42.198Z');
+    assert.equal(dataAsOf({ intel: { generated: 'yesterday' }, kev: { date_released: '2026-12-15' } }), '2026-12-15T00:00:00.000Z');
+    assert.equal(dataAsOf({}), null);
   });
 });

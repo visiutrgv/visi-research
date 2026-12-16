@@ -204,11 +204,12 @@ export function worldMap(topo, { countries, targeted, origin, describedBy = null
     const ho = origin.level(c.iso2);
     const label = `${info.name}: ${plural(info.reports, 'report')}, ${plural(info.actors, 'actor')}${info.origin ? `, ${plural(info.origin, 'actor')} attributed here` : ''}`;
 
-    return html`<a href="${info.href}" aria-label="${label}"><path d="${c.d}" data-ht="${ht}" data-ho="${ho}"><title>${info.name}: ${plural(info.reports, 'report')}</title></path></a>`;
+    // Out of the tab order: the country table is the keyboard and screen-reader route.
+    return html`<a href="${info.href}" aria-label="${label}" tabindex="-1"><path d="${c.d}" data-ht="${ht}" data-ho="${ho}"><title>${info.name}: ${plural(info.reports, 'report')}</title></path></a>`;
   });
 
   return html`<figure class="world-map heatmap" id="${id}" data-metric="targeted">
-<svg viewBox="0 0 ${MAP_W} ${MAP_H}" role="img" aria-labelledby="map-title"${describedBy ? html` aria-describedby="${describedBy}"` : ''}><title id="map-title">World map of countries in VISI evidence</title>${paths}</svg>
+<svg viewBox="0 0 ${MAP_W} ${MAP_H}" role="group" aria-labelledby="map-title"${describedBy ? html` aria-describedby="${describedBy}"` : ''}><title id="map-title">World map of countries in VISI evidence</title>${paths}</svg>
 ${legend('targeted', 'Reports naming the country as a target', targeted.legend)}${legend('origin', 'Actors with this attributed origin', origin.legend)}
 ${caption ? html`<figcaption class="note">${caption}</figcaption>` : ''}
 </figure>`;

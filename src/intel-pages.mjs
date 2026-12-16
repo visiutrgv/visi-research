@@ -9,7 +9,7 @@ import { day, html, num, plural, safeUrl } from './html.mjs';
 import { articleHero, icon, pageHero, panel, pill, sheet } from './layout.mjs';
 import { statStrip } from './pages.mjs';
 import { worldMap } from './geo.mjs';
-import { actorMalware, actorRules, canonicalReports, heatBuckets, isCve, kevStats, licenseShort, sectorSlug } from './intel.mjs';
+import { actorMalware, actorRules, canonicalReports, defang, heatBuckets, isCve, kevStats, licenseShort, sectorSlug } from './intel.mjs';
 
 const CURRENT = '/intel/';
 const ATTACK = 'https://attack.mitre.org';
@@ -35,10 +35,13 @@ export function intelNav(sub) {
 
 /**
  * A "⋯" menu of secondary actions. items: { href, label, download }, { copy: true }, or
- * { action, label } for a button a page script shows and handles (data-action).
+ * { action, label } for a button a page script shows and handles (data-action). A menu
+ * of script-only buttons starts hidden; scripts show it once one of them is shown.
  */
 export function moreMenu(items) {
-  const links = items.filter(Boolean).map((i) =>
+  const real = items.filter(Boolean);
+  const scriptOnly = real.every((i) => i.copy || i.action);
+  const links = real.map((i) =>
     i.copy
       ? html`<button type="button" class="more-link" data-copy-url hidden>Copy link</button>`
       : i.action
@@ -48,7 +51,7 @@ export function moreMenu(items) {
           : '',
   );
 
-  return html`<details class="more-menu"><summary class="btn btn-ghost btn-small btn-sq" aria-label="More actions" title="More actions"><span aria-hidden="true">⋯</span></summary><div class="more-panel">${links}</div></details>`;
+  return html`<details class="more-menu"${scriptOnly ? html` hidden` : ''}><summary class="btn btn-ghost btn-small btn-sq" aria-label="More actions" title="More actions"><span aria-hidden="true">⋯</span></summary><div class="more-panel">${links}</div></details>`;
 }
 
 /** "Sources and terms": the lines for the data a page shows, read from the data's meta files. */
@@ -67,7 +70,7 @@ export function intelSources(intel, keys) {
     want.has('kev') && m.kev.catalog_version ? html`<li>CISA Known Exploited Vulnerabilities catalog ${m.kev.catalog_version}. ${m.kev.terms ?? ''}</li>` : '',
     want.has('otx') ? html`<li>Targeting and malware links come from VISI evidence, mostly AlienVault OTX (LevelBlue) pulses. Only titles, vendors, dates and links are shown.</li>` : '',
     html`<li>Indicators from abuse.ch feeds (URLhaus, ThreatFox, MalwareBazaar) are not published.</li>`,
-    want.has('map') ? html`<li>Map: Natural Earth via world-atlas ${intel.geoVersion ?? '2.0.2'} (ISC).</li>` : '',
+    want.has('map') ? html`<li>Map: Natural Earth (public domain) via world-atlas ${intel.geoVersion ?? '2.0.2'}, ISC license. <a class="text-link" href="/license/#third-party">Notices</a></li>` : '',
   ];
 
   return html`<section class="panel"><h2 class="section-head">Sources and terms</h2><ul class="tight refs">${lines}</ul></section>`;
@@ -91,7 +94,7 @@ export function reportList(r) {
   if (!r?.items?.length) return '';
 
   const rows = r.items.map(
-    (x) => html`<tr><th scope="row">${x.url ? html`<a class="text-link" href="${x.url}">${x.title}</a>` : x.title}${x.host === 'news.google.com' ? html`<span class="m-sub">via Google News</span>` : ''}</th><td>${x.vendor ?? dash}</td><td class="nowrap">${day(x.date) || dash}</td></tr>`,
+    (x) => html`<tr><th scope="row">${x.url ? html`<a class="text-link" href="${x.url}">${defang(x.title)}</a>` : defang(x.title)}${x.host === 'news.google.com' ? html`<span class="m-sub">via Google News</span>` : ''}</th><td>${x.vendor ?? dash}</td><td class="nowrap">${day(x.date) || dash}</td></tr>`,
   );
 
   return html`${table(['Title', 'Vendor', 'Date'], rows)}${r.total > r.items.length ? html`<p class="muted">and ${num(r.total - r.items.length)} more</p>` : ''}`;
@@ -216,14 +219,16 @@ ${pageFoot(intel, ['attack', 'misp', 'kev', 'otx', 'map'])}`)}`;
 
 /* ------------------------------------------------------------- ATT&CK */
 
-/** "(Citation: X)" markers and Markdown links in ATT&CK text, as plain text. */
+/** ATT&CK text as plain text: no "(Citation: X)" markers or Markdown links, hosts and IPs defanged. */
 const attackText = (s) =>
-  String(s ?? '')
-    .replace(/\(Citation:[^)]*\)/g, '')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/[ \t]+([.,;:])/g, '$1')
-    .replace(/[ \t]{2,}/g, ' ')
-    .trim();
+  defang(
+    String(s ?? '')
+      .replace(/\(Citation:[^)]*\)/g, '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/[ \t]+([.,;:])/g, '$1')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim(),
+  );
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1).replace(/\s+\S*$/, '')}…` : s);
 const paras = (s) =>
   attackText(s)
@@ -247,7 +252,7 @@ export function matrixPage(intel, { subCounts = true } = {}) {
   const withTech = intel.actors.filter((a) => a.tech.resolved.length);
   const matrix = html`<div class="table-wrap"><div class="matrix heatmap" id="attack-matrix" data-metric="groups">${cols.map(
     ({ tactic, techs }) =>
-      html`<section class="mx-col" aria-labelledby="mx-${tactic.shortname}"><h3 id="mx-${tactic.shortname}">${tactic.name}<span class="m-sub">${plural(techs.length, 'technique')}</span></h3><ul>${techs.map(({ tech, subs }) => matrixCell(intel, tech, subs, { counts: subCounts || !tech.parent }))}</ul></section>`,
+      html`<div class="mx-col" data-tactic="${tactic.shortname}"><h3>${tactic.name}<span class="m-sub">${plural(techs.length, 'technique')}</span></h3><ul>${techs.map(({ tech, subs }) => matrixCell(intel, tech, subs, { counts: subCounts || !tech.parent }))}</ul></div>`,
   )}</div></div>`;
   const controls = html`<div class="panel-head mx-controls"><div class="ti-filters">${metricSwitch('attack-matrix', [['groups', 'Groups'], ['detections', 'VISI detections']])}<label data-matrix-actor-label hidden><span class="visually-hidden">Highlight an actor</span><select data-matrix-actor><option value="">Highlight an actor</option>${withTech.map((a) => html`<option value="${a.id}">${a.name}</option>`)}</select></label></div>${moreMenu([
     { href: '/intel/data/techniques.json', label: 'Download techniques JSON', download: true },
@@ -387,14 +392,14 @@ ${sheet(html`${statStrip([
 ${panel(
   'The catalog at a glance',
   html`<div class="split-3">
-<div><h3 class="sub-head">Added per year</h3>${table(['Year', 'Count', 'Share'], st.years.map(([y, n]) => html`<tr><th scope="row">${y}</th><td>${n0(n)}</td><td class="bar-cell"><span class="bar" style="width:${Math.max(1, Math.round((n / maxYear) * 100))}%"></span></td></tr>`))}</div>
+<div><h3 class="sub-head">Added per year</h3>${table(['Year', 'Count', 'Of busiest year'], st.years.map(([y, n]) => { const pct = Math.max(1, Math.round((n / maxYear) * 100)); return html`<tr><th scope="row">${y}</th><td>${n0(n)}</td><td class="bar-cell"><span class="bar" style="width:${pct}%" aria-hidden="true"></span><span class="visually-hidden">${pct}%</span></td></tr>`; }))}</div>
 <div><h3 class="sub-head">Top vendors</h3>${table(['Vendor', 'Entries'], st.vendors.slice(0, 10).map(([v, n]) => html`<tr><th scope="row">${v}</th><td>${n0(n)}</td></tr>`))}</div>
 <div><h3 class="sub-head">Top weaknesses</h3>${table(['CWE', 'Entries'], st.cwes.map(([c, n]) => html`<tr><th scope="row">${c}</th><td>${n0(n)}</td></tr>`))}</div>
 </div>`,
 )}
 ${panel(
   'Entries',
-  html`${filters}<p class="meta-count" data-kev-count aria-live="polite">The ${num(Math.min(100, rows.length))} newest of ${num(rows.length)}</p>${table(['CVE', 'Vendor and product', 'Name', 'Added', 'Due', 'Ransomware', 'VISI evidence'], rows.slice(0, 100).map(kevRow), { body: html` data-kev-rows` })}<p class="empty" data-kev-empty hidden>Nothing matches.</p><p class="btn-row"><button type="button" class="btn btn-ghost btn-small" data-kev-more hidden><span class="btn-label">Show 100 more</span></button></p><p class="note" data-kev-note hidden>Full search needs the data file.</p>${dataFiles(files, ['kev.json', 'actors.json'])}<p class="note">VISI evidence: actors (and malware) that VISI reports tie to the CVE. Names are the catalog's, after the vendor and product.</p>`,
+  html`${filters}<p class="meta-count" data-kev-count aria-live="polite">Showing ${num(Math.min(100, rows.length))} of ${num(rows.length)} ${rows.length === 1 ? 'entry' : 'entries'}, newest first</p>${table(['CVE', 'Vendor and product', 'Name', 'Added', 'Due', 'Ransomware', 'VISI evidence'], rows.slice(0, 100).map(kevRow), { body: html` data-kev-rows` })}<p class="empty" data-kev-empty hidden>Nothing matches.</p><p class="btn-row"><button type="button" class="btn btn-ghost btn-small" data-kev-more hidden><span class="btn-label">Show 100 more</span></button></p><p class="note" data-kev-note hidden>Full search needs the data file.</p>${dataFiles(files, ['kev.json', 'actors.json'])}<p class="note">VISI evidence: actors (and malware) that VISI reports tie to the CVE. Names are the catalog's, after the vendor and product.</p>`,
   { aside: plural(rows.length, 'entry', 'entries') },
 )}
 ${pageFoot(intel, ['kev', 'attack', 'otx'])}`)}`;
@@ -440,7 +445,7 @@ ${sheet(html`<section class="panel"><div class="panel-head"><h2 class="section-h
 <label><span class="visually-hidden">Insert a table</span><select data-query-table><option value="">Insert a table</option>${Object.keys(QUERY_FIELDS).map((t) => html`<option value="${t}">${t}</option>`)}</select></label>
 <button type="submit" class="btn btn-white"><span class="btn-label">Run</span>${icon('arrow', 14)}</button>
 </form>
-<div class="filters query-examples" aria-label="Examples">${ex}</div>
+<div class="filters query-examples" role="group" aria-label="Example queries">${ex}</div>
 <p class="meta-count" data-query-count aria-live="polite"></p>
 <div class="table-wrap" data-query-out hidden><table class="machines"><thead></thead><tbody></tbody></table></div>
 </section>
@@ -588,7 +593,7 @@ ${a.sectors.length ? table(['Sector', 'Reports'], [...a.sectors].sort((x, y) => 
   const campaigns = (a.campaigns ?? []).filter((c) => c?.name);
 
   const main = html`<div class="rule-main">
-${a.ids?.attack && a.description ? html`<section class="panel prose"><h2 class="section-head">ATT&amp;CK description</h2><p>${a.description}</p>${attackCredit(intel)}</section>` : ''}
+${a.ids?.attack && a.description ? html`<section class="panel prose"><h2 class="section-head">ATT&amp;CK description</h2>${paras(a.description)}${attackCredit(intel)}</section>` : ''}
 ${panel('Targets in VISI evidence', targets)}
 ${refPanel}
 ${byTactic.length || retired ? panel('Techniques', html`${techTable}${retired}`, { aside: plural(a.tech.resolved.length, 'technique') }) : ''}
@@ -631,7 +636,7 @@ export function countriesPage(intel) {
     current: CURRENT,
   })}
 ${intelNav('countries')}
-${sheet(html`${panel('Map', intelMap(intel, { describedBy: 'country-table', caption: 'Targeted: distinct VISI reports naming the country. Attributed origin: actors MISP Galaxy attributes to it. The table below has every number.' }))}
+${sheet(html`${panel('Map', intelMap(intel, { describedBy: 'country-table', caption: html`Targeted: distinct VISI reports naming the country. Attributed origin: actors MISP Galaxy attributes to it. The <a class="text-link" href="#country-table">country table</a> below has every number.` }))}
 ${panel(
   'All countries',
   html`${listFilter([], { placeholder: 'Search countries', label: 'Search countries' })}${listCount('country', 'countries')}${table(['Country', 'Reports', 'Actors targeting', 'Malware', 'Actors attributed here'], rows, { id: 'country-table', body: html` data-list` })}${listEmpty}`,

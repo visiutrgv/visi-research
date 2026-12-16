@@ -35,13 +35,16 @@ export function tactics(rule) {
     });
 }
 
-// With the intel section built, a technique links to its page there and ATT&CK's page is the second link.
+// One technique per item. With the intel section built, a technique links to its page there
+// and ATT&CK's page is the second link, named for the technique.
 const techLinks = (rule, names, intel = null) =>
-  techniques(rule).map((t, i) =>
-    intel?.techPages?.has(t.id)
-      ? html`${i ? ', ' : ''}<a class="text-link" href="/intel/attack/${t.id}/">${t.id}</a>${names?.[t.id] ?? intel.techById.get(t.id)?.name ? html` <span class="muted">${names?.[t.id] ?? intel.techById.get(t.id).name}</span>` : ''}<a class="m-sub" href="${t.url}">On ATT&amp;CK</a>`
-      : html`${i ? ', ' : ''}<a class="text-link" href="${t.url}">${t.id}</a>${names?.[t.id] ? html` <span class="muted">${names[t.id]}</span>` : ''}`,
-  );
+  html`<ul class="chip-list">${techniques(rule).map((t) => {
+    const name = names?.[t.id] ?? intel?.techById?.get(t.id)?.name ?? null;
+
+    return intel?.techPages?.has(t.id)
+      ? html`<li><a class="text-link" href="/intel/attack/${t.id}/">${t.id}</a>${name ? html` <span class="muted">${name}</span>` : ''}<a class="m-sub" href="${t.url}" aria-label="${t.id} on ATT&amp;CK">On ATT&amp;CK</a></li>`
+      : html`<li><a class="text-link" href="${t.url}">${t.id}</a>${names?.[t.id] ? html` <span class="muted">${names[t.id]}</span>` : ''}</li>`;
+  })}</ul>`;
 
 /**
  * The intel actors whose technique lists hold the rule's techniques: the top 10 by how
@@ -885,14 +888,38 @@ export function methodologyPage() {
 </div>`)}`;
 }
 
-export function licensePage() {
+const ISC_NOTICE = `Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.`;
+
+/** The terms of the data the intel pages show, and the map's notices. */
+function thirdPartyData(intel) {
+  const m = intel.meta;
+  const attackTerms = safeUrl(m.attack?.terms);
+  const mispLicense = safeUrl(m.misp?.license_url);
+
+  return html`<section class="panel prose" id="third-party"><h2 class="section-head">Third-party data</h2>
+<ul class="tight">
+<li>MITRE ATT&amp;CK${m.attack?.version ? ` ${m.attack.version}` : ''}: ${m.attack?.attribution ?? 'The MITRE Corporation.'}${attackTerms ? html` <a class="text-link" href="${attackTerms}">Terms of use</a>` : ''}</li>
+<li>MISP Galaxy threat-actor data: dual-licensed CC0-1.0 or BSD-2-Clause.${mispLicense ? html` <a class="text-link" href="${mispLicense}">License</a>` : ''}</li>
+<li>CISA Known Exploited Vulnerabilities catalog: a U.S. Government work, public domain in the U.S.</li>
+<li>Map shapes: Natural Earth, public domain, through the world-atlas package${intel.geoVersion ? ` ${intel.geoVersion}` : ''}, under the ISC license below.</li>
+</ul>
+<h3 class="sub-head">world-atlas</h3>
+<p>Copyright 2013-2019 Michael Bostock</p>
+${ISC_NOTICE.split('\n\n').map((p) => html`<p>${p}</p>`)}
+</section>`;
+}
+
+export function licensePage(site = null, intel = null) {
   return html`${pageHero({ title: 'License', strip: false })}${sheet(html`<section class="panel prose">
 <p>The rules, tools and recorded data in <a class="text-link" href="${REPO}">visi-detections</a> are licensed under the <a class="text-link" href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>. See its <a class="text-link" href="${REPO}/blob/main/LICENSE">LICENSE</a> file.</p>
 <p>Data copied or derived from <a class="text-link" href="https://github.com/splunk/attack_data">splunk/attack_data</a> keeps that project's Apache-2.0 license and is marked where it is used.</p>
 <p>The pages on this site are built from that repository, so the rules, queries and events shown here are under the same license. You may use them, change them and share them, including commercially, as long as you keep the license and notices.</p>
 <p>Threat intelligence digests and reports are marked TLP:CLEAR: they may be shared publicly. TLP covers disclosure only; copyright and the terms of the source feeds still apply.</p>
 <p>The Plus Jakarta Sans typeface is used under the SIL Open Font License (<a class="text-link" href="/fonts/OFL.txt">OFL.txt</a>). Card artwork is drawn by this site's build; it is not photography.</p>
-</section>`)}`;
+</section>
+${intel ? thirdPartyData(intel) : ''}`)}`;
 }
 
 export function notFoundPage() {
