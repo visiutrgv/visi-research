@@ -225,6 +225,7 @@
   var card = null;
   var owner = null;
   var hideTimer;
+  var quiet = null; // a name given focus back by Escape, which must not reopen its card
 
   function load(el) {
     var key = el.dataset.hub + '|' + el.dataset.author;
@@ -264,7 +265,9 @@
     var root = document.createElement('div');
     root.className = 'member-card';
     root.id = 'member-card';
-    root.setAttribute('role', 'tooltip');
+    // A disclosure, not a tooltip: it holds links the keyboard can reach.
+    root.setAttribute('role', 'group');
+    root.setAttribute('aria-label', data.name);
 
     var head = add(root, 'div', 'member-card-head');
     var avatar = typeof data.avatarUrl === 'string' && /^\/[^/]/.test(data.avatarUrl) ? hub + data.avatarUrl : null;
@@ -315,7 +318,8 @@
   function hide() {
     clearTimeout(hideTimer);
     if (owner) {
-      owner.removeAttribute('aria-describedby');
+      owner.setAttribute('aria-expanded', 'false');
+      owner.removeAttribute('aria-controls');
       owner.classList.remove('person-open');
     }
     if (card && card.parentNode) card.parentNode.removeChild(card);
@@ -339,37 +343,107 @@
       card = build(data, el.dataset.hub);
       card.addEventListener('pointerenter', function () { clearTimeout(hideTimer); });
       card.addEventListener('pointerleave', later);
+      card.addEventListener('focusin', function () { clearTimeout(hideTimer); });
+      card.addEventListener('focusout', function (e) { if (!inside(e.relatedTarget)) later(); });
+      card.addEventListener('keydown', cardKey);
       document.body.appendChild(card);
       owner = el;
-      el.setAttribute('aria-describedby', 'member-card');
+      el.setAttribute('aria-expanded', 'true');
+      el.setAttribute('aria-controls', 'member-card');
       place(el);
     });
+  }
+
+  // Focus within the open card or on its name.
+  function inside(node) {
+    return !!node && ((card && card.contains(node)) || (owner && owner.contains(node)));
+  }
+
+  function cardLinks() {
+    return card ? Array.prototype.slice.call(card.querySelectorAll('a[href]')) : [];
+  }
+
+  // Everything the keyboard can reach on the page, in order, outside the card.
+  function tabbables() {
+    return Array.prototype.slice.call(document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]'))
+      .filter(function (n) {
+        return n.tabIndex >= 0 && !n.disabled && !(card && card.contains(n)) && n.getClientRects().length > 0;
+      });
+  }
+
+  // The card lives at the end of the page so nothing clips it, so Tab is steered: from its
+  // name into its links, and from its last link on to whatever follows the name.
+  function cardKey(e) {
+    if (e.key !== 'Tab' || !owner) return;
+    var links = cardLinks();
+    var i = links.indexOf(document.activeElement);
+    if (e.shiftKey && i <= 0) {
+      e.preventDefault();
+      owner.focus();
+    } else if (!e.shiftKey && i === links.length - 1) {
+      e.preventDefault();
+      var all = tabbables();
+      var next = all[all.indexOf(owner) + 1];
+      hide();
+      if (next) next.focus();
+    }
+  }
+
+  function toggle(el) {
+    // A tap, click, Enter or Space opens the card and a second one closes it.
+    if (owner === el && el.classList.contains('person-open')) { hide(); return; }
+    el.classList.add('person-open');
+    show(el);
   }
 
   names.forEach(function (el) {
     el.addEventListener('pointerenter', function (e) { if (e.pointerType !== 'touch') show(el); });
     el.addEventListener('pointerleave', later);
-    el.addEventListener('focus', function () { show(el); });
-    el.addEventListener('blur', later);
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-expanded', 'false');
+    el.addEventListener('focus', function () {
+      if (quiet === el) { quiet = null; return; }
+      show(el);
+    });
+    el.addEventListener('blur', function (e) { if (!inside(e.relatedTarget)) later(); });
     el.addEventListener('click', function (e) {
       // Names sit inside cards whose whole area is a link; a tap on the name is for the name.
       e.preventDefault();
       e.stopPropagation();
-      // A tap opens the card and a second one closes it; a click on a hovered name keeps its card open.
-      if (owner === el && el.classList.contains('person-open')) { hide(); return; }
-      el.classList.add('person-open');
-      show(el);
+      toggle(el);
+    });
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        e.stopPropagation();
+        toggle(el);
+      } else if (e.key === 'Tab' && !e.shiftKey && owner === el && card) {
+        // Tab from an open name goes into its card's links first.
+        var links = cardLinks();
+        if (links.length) {
+          e.preventDefault();
+          clearTimeout(hideTimer);
+          links[0].focus();
+        }
+      }
     });
     // A name with no public profile (or no answer from the hub) stays plain text.
     load(el).then(function (data) {
       if (data) return;
       el.removeAttribute('tabindex');
+      el.removeAttribute('role');
+      el.removeAttribute('aria-expanded');
       el.classList.remove('person');
       el.classList.add('person-plain');
     });
   });
 
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && card) hide(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !card) return;
+    var back = card.contains(document.activeElement) ? owner : null;
+    hide();
+    if (back) { quiet = back; back.focus(); }
+  });
   document.addEventListener('pointerdown', function (e) {
     if (card && !card.contains(e.target) && !(owner && owner.contains(e.target))) hide();
   });

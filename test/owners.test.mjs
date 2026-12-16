@@ -118,8 +118,16 @@ describe('owners.json missing', () => {
     build({ detections: tree, out });
   });
 
-  test('owners fall back to the Sigma author', () => {
-    assert.match(read(out, 'detections/test_rule_alpha/index.html'), /<dt>Owner<\/dt><dd class="owners"><span class="person-name person" data-author="Fixture"/);
+  test('without owners the rule page says VISI owns it and the Sigma author stays an author', () => {
+    const rule = read(out, 'detections/test_rule_alpha/index.html');
+
+    assert.match(rule, /<dt>Owner<\/dt><dd class="owners"><span class="person-name">VISI<\/span><\/dd>/);
+    assert.match(rule, /<dt>Author<\/dt><dd><span class="person-name person" data-author="Fixture"/);
+    assert.ok(!/<dt>Owners?<\/dt><dd class="owners"><span class="person-name person" data-author="Fixture"/.test(rule));
+  });
+
+  test('the rules table labels the Sigma author fallback as Author, not Owner', () => {
+    assert.match(read(out, 'detections/index.html'), /<span class="m-sub owners">Author: <span class="person-name person" data-author="Fixture"/);
   });
 });
 

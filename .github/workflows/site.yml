@@ -10,6 +10,11 @@ on:
   schedule:
     - cron: "23 * * * *"
   workflow_dispatch:
+    inputs:
+      reuse_replay:
+        description: Reuse the last replay of the same rules and data (VISI TIP sets this when only owners changed)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,6 +43,8 @@ jobs:
           ref: ${{ vars.DETECTIONS_REF || 'main' }}
           path: detections
           lfs: true
+          # History, to find the last commit that changed what the replay reads (below).
+          fetch-depth: 0
 
       # The main site's threat intelligence data; its files (PDF, CSV, STIX)
       # stay on visiutrgv.org and are linked there.
@@ -55,7 +62,8 @@ jobs:
       # The hourly run is for fresh threat intelligence. The replay only changes
       # when visi-detections does, so a scheduled run reuses the evidence of the
       # last replay of the same commit and skips Zircolite. Pushes and manual
-      # runs always replay.
+      # runs always replay, except a manual run with reuse_replay (VISI TIP's
+      # dispatch after an owners change), which reuses it like the hourly run.
       #
       # The replay runs inside ghcr.io/visiutrgv/visi-replay pinned by digest, the
       # image visi-detections' replay workflow built from this same commit, so
@@ -64,9 +72,15 @@ jobs:
       # public) it runs natively with the same pinned Zircolite, and the evidence
       # says so (source.replay_image is null); such a run is cached under its own
       # key and retried in the image once the image is there.
+      #
+      # The commit used is the last one that changed anything but owners.json. VISI TIP
+      # commits owners.json whenever a rule's owners change; that commit gets no image of
+      # its own (replay.yml ignores it) and changes nothing the replay reads, so keying on
+      # it would drop the image pin and replay for nothing. --first-parent keeps a
+      # merge commit (the one replay.yml built) rather than the commit it merged.
       - name: Detections commit
         id: det
-        run: echo "sha=$(git -C detections rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: echo "sha=$(git -C detections log -1 --first-parent --format=%H -- . ':(exclude)owners.json')" >> "$GITHUB_OUTPUT"
 
       - name: Replay image for this commit
         id: image
@@ -84,7 +98,7 @@ jobs:
 
       - name: Reuse this commit's replay
         id: replayed
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || inputs.reuse_replay
         uses: actions/cache/restore@v4
         with:
           path: evidence
