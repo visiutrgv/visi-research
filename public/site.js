@@ -5,6 +5,8 @@
 // 4. Threat Intelligence archive: search and filter (?q=&type=&month=), a page at a time.
 // 5. "On this page": mark the section in view.
 // 6. The mobile menu closes on Escape and when a link in it is followed; while open it keeps focus and stops the page scrolling.
+// 7. People: hover, focus or tap a name to see the member's VISI profile card (from the hub's public
+//    author endpoint, as on visiutrgv.org's blog). A name with no public profile stays plain text.
 (function () {
   'use strict';
 
@@ -211,4 +213,166 @@
     el.appendChild(moving);
     observer.observe(el);
   });
+})();
+
+/* 7. member cards */
+(function () {
+  'use strict';
+
+  var names = Array.prototype.slice.call(document.querySelectorAll('.person[data-author]'));
+  if (!names.length || !window.fetch) return;
+  var cache = {};
+  var card = null;
+  var owner = null;
+  var hideTimer;
+
+  function load(el) {
+    var key = el.dataset.hub + '|' + el.dataset.author;
+    if (!cache[key]) {
+      cache[key] = fetch(el.dataset.hub + '/api/public/authors/' + encodeURIComponent(el.dataset.author), { credentials: 'omit' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) { return d && typeof d.name === 'string' && d.name ? d : null; })
+        .catch(function () { return null; });
+    }
+    return cache[key];
+  }
+
+  // The bio is Markdown; it is shown as plain text (no markup is ever parsed), shortened.
+  function plain(md, max) {
+    var t = String(md || '')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+[.)])\s+/gm, '')
+      .replace(/(\*\*|__|~~|\*|_|`)(\S(?:[\s\S]*?\S)?)\1/g, '$2')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (t.length <= max) return t;
+    return t.slice(0, max - 1).replace(/\s+\S*$/, '') + '\u2026';
+  }
+
+  function add(parent, tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    parent.appendChild(node);
+    return node;
+  }
+
+  function build(data, hub) {
+    var root = document.createElement('div');
+    root.className = 'member-card';
+    root.id = 'member-card';
+    root.setAttribute('role', 'tooltip');
+
+    var head = add(root, 'div', 'member-card-head');
+    var avatar = typeof data.avatarUrl === 'string' && /^\/[^/]/.test(data.avatarUrl) ? hub + data.avatarUrl : null;
+    if (avatar) {
+      var img = add(head, 'img', 'member-card-avatar');
+      img.src = avatar;
+      img.alt = '';
+      img.width = 48;
+      img.height = 48;
+    } else {
+      add(head, 'span', 'member-card-avatar member-card-initial', data.name.trim().charAt(0).toUpperCase()).setAttribute('aria-hidden', 'true');
+    }
+    var who = add(head, 'div', 'member-card-who');
+    add(who, 'strong', 'member-card-name', data.name);
+    var sub = [data.title, data.pronouns].filter(function (x) { return typeof x === 'string' && x; });
+    if (sub.length) add(who, 'span', 'member-card-sub', sub.join(', '));
+
+    if (typeof data.headline === 'string' && data.headline) add(root, 'p', 'member-card-headline', plain(data.headline, 140));
+    var bio = plain(data.bio, 240);
+    if (bio) add(root, 'p', 'member-card-bio', bio);
+
+    var links = (Array.isArray(data.links) ? data.links : []).filter(function (l) {
+      return l && typeof l.url === 'string' && /^https:\/\/[^\s"'<>]+$/i.test(l.url) && typeof l.label === 'string' && l.label;
+    });
+    if (links.length) {
+      var ul = add(root, 'ul', 'member-card-links');
+      links.slice(0, 6).forEach(function (l) {
+        var a = add(add(ul, 'li'), 'a', 'text-link', l.label);
+        a.href = l.url;
+        a.rel = 'noopener noreferrer';
+        a.target = '_blank';
+      });
+    }
+    return root;
+  }
+
+  function place(el) {
+    var r = el.getBoundingClientRect();
+    var w = card.offsetWidth;
+    var h = card.offsetHeight;
+    var left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left));
+    var below = r.bottom + 8;
+    var top = below + h > window.innerHeight && r.top > h + 16 ? r.top - h - 8 : below;
+    card.style.left = left + window.scrollX + 'px';
+    card.style.top = top + window.scrollY + 'px';
+  }
+
+  function hide() {
+    clearTimeout(hideTimer);
+    if (owner) {
+      owner.removeAttribute('aria-describedby');
+      owner.classList.remove('person-open');
+    }
+    if (card && card.parentNode) card.parentNode.removeChild(card);
+    card = owner = null;
+  }
+
+  // Leaving a name or its card hides the card soon after, unless a click or tap opened it.
+  function later() {
+    clearTimeout(hideTimer);
+    if (owner && owner.classList.contains('person-open')) return;
+    hideTimer = setTimeout(hide, 150);
+  }
+
+  function show(el) {
+    clearTimeout(hideTimer);
+    if (owner === el) return;
+    load(el).then(function (data) {
+      // Skip if the reader moved on while the card loaded.
+      if (!data || !el.matches(':hover, :focus, .person-open')) return;
+      hide();
+      card = build(data, el.dataset.hub);
+      card.addEventListener('pointerenter', function () { clearTimeout(hideTimer); });
+      card.addEventListener('pointerleave', later);
+      document.body.appendChild(card);
+      owner = el;
+      el.setAttribute('aria-describedby', 'member-card');
+      place(el);
+    });
+  }
+
+  names.forEach(function (el) {
+    el.addEventListener('pointerenter', function (e) { if (e.pointerType !== 'touch') show(el); });
+    el.addEventListener('pointerleave', later);
+    el.addEventListener('focus', function () { show(el); });
+    el.addEventListener('blur', later);
+    el.addEventListener('click', function (e) {
+      // Names sit inside cards whose whole area is a link; a tap on the name is for the name.
+      e.preventDefault();
+      e.stopPropagation();
+      // A tap opens the card and a second one closes it; a click on a hovered name keeps its card open.
+      if (owner === el && el.classList.contains('person-open')) { hide(); return; }
+      el.classList.add('person-open');
+      show(el);
+    });
+    // A name with no public profile (or no answer from the hub) stays plain text.
+    load(el).then(function (data) {
+      if (data) return;
+      el.removeAttribute('tabindex');
+      el.classList.remove('person');
+      el.classList.add('person-plain');
+    });
+  });
+
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && card) hide(); });
+  document.addEventListener('pointerdown', function (e) {
+    if (card && !card.contains(e.target) && !(owner && owner.contains(e.target))) hide();
+  });
+  window.addEventListener('scroll', function () { if (owner && card) place(owner); }, { passive: true });
+  window.addEventListener('resize', function () { if (owner && card) place(owner); });
 })();

@@ -116,6 +116,7 @@ function weekly(w) {
     date,
     title: String(w.title ?? `Weekly report ${date}`),
     summary: w.summary ? String(w.summary) : '',
+    author: w.author ? String(w.author) : '',
     indicators: num(w.indicators),
     pdf: mainUrl(w.pdf),
     pdfKb: num(w.size_kb),

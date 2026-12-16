@@ -298,6 +298,28 @@ main:focus { outline: none; }
 a.m-sub { text-decoration: none; }
 a.m-sub:hover { color: #fff; text-decoration: underline; }
 .downloads .m-sub { display: inline; margin-left: 8px; }
+
+/* ------------------------------------------------------ people + member cards */
+/* A name that maps to a VISI member: dotted underline, above a card's stretched link. */
+.person { position: relative; z-index: 2; cursor: pointer; text-decoration: underline dotted; text-decoration-color: var(--text-3); text-underline-offset: 3px; transition: color 0.15s, text-decoration-color 0.15s; }
+.person:hover, .person-open { color: var(--accent); text-decoration-color: var(--accent); }
+.person:focus-visible { border-radius: 2px; }
+.member-card {
+  position: absolute; z-index: 60; width: min(320px, calc(100vw - 16px)); padding: 20px;
+  background: var(--bg-2); color: var(--text-2); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 12px 32px var(--bg);
+  font-size: 14px; line-height: 1.4; text-transform: none; letter-spacing: 0;
+}
+.member-card-head { display: flex; align-items: center; gap: 12px; }
+.member-card-avatar { flex: none; width: 48px; height: 48px; border-radius: 6px; object-fit: cover; background: var(--bg); border: 1px solid var(--line-soft); }
+.member-card-initial { display: grid; place-items: center; color: var(--accent); font-size: 18px; font-weight: 600; }
+.member-card-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.member-card-name { color: var(--text); font-size: 16px; font-weight: 600; }
+.member-card-sub { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.member-card-headline { margin-top: 14px; color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
+.member-card-bio { margin-top: 8px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.member-card-links { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 14px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line-soft); }
+.member-card-links a { font-weight: 500; }
 .result-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; line-height: 1.5; }
 .tests { margin: 12px 0 0; padding-left: 1.4em; font-size: 14px; line-height: 1.6; }
 .tests li { margin-bottom: 4px; }
