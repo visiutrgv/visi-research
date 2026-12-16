@@ -165,3 +165,50 @@
     if (window.matchMedia) window.matchMedia('(min-width: 1280px)').addEventListener('change', function (q) { if (q.matches) menu.open = false; });
   }
 })();
+
+// 5. Stats count up from zero when they come into view (as on the old Threat
+// Intelligence page). Screen readers get the final number from a hidden copy;
+// the moving one is aria-hidden. Skipped for reduced motion.
+(function () {
+  var cells = Array.prototype.slice.call(document.querySelectorAll('.stats dt, .tile-value'));
+  if (!cells.length || !('IntersectionObserver' in window)) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var format = new Intl.NumberFormat('en-US');
+  var DURATION = 1400;
+  var easeOut = function (t) { return 1 - Math.pow(1 - t, 4); };
+  var run = function (el) {
+    var target = Number(el.getAttribute('data-target'));
+    var shown = el.querySelector('[data-count]');
+    var start = performance.now();
+    var step = function (now) {
+      var t = Math.min(1, (now - start) / DURATION);
+      shown.textContent = format.format(Math.round(target * easeOut(t)));
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  var observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      observer.unobserve(entry.target);
+      run(entry.target);
+    });
+  }, { threshold: 0.6 });
+  cells.forEach(function (el) {
+    if (el.children.length) return;
+    var final = el.textContent.trim();
+    if (!/^\d[\d,]*$/.test(final)) return;
+    el.setAttribute('data-target', final.replace(/,/g, ''));
+    el.textContent = '';
+    var hidden = document.createElement('span');
+    hidden.className = 'sr-only';
+    hidden.textContent = final;
+    var moving = document.createElement('span');
+    moving.setAttribute('aria-hidden', 'true');
+    moving.setAttribute('data-count', '');
+    moving.textContent = '0';
+    el.appendChild(hidden);
+    el.appendChild(moving);
+    observer.observe(el);
+  });
+})();
