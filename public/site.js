@@ -1,8 +1,12 @@
 // Progressive enhancement only: every page works without this file.
 // 1. Copy buttons: <button data-copy="id"> copies the text of element #id.
-// 2. Email sign-up: the hub sends people back with ?m=<result>; show what happened.
-// 3. Home: filter the posts by kind, a page at a time.
+// 2. Email sign-up: ?list=weekly or ?list=daily preselects that list; the form is
+//    sent in the background and a "check your inbox" note stays in its place (also
+//    after a reload). Without this file the form posts to the hub as usual, and the
+//    hub sends people back with ?m=<result>, which is shown too.
+// 3. Home: filter the posts by kind, a page at a time (?kind=&shown=, so Back restores both).
 // 4. Threat Intelligence archive: search and filter (?q=&type=&month=), a page at a time.
+// 7. Detections: search the rules by title, platform or ATT&CK technique (?q=).
 // 5. "On this page": mark the section in view.
 // 6. The mobile menu closes on Escape and when a link in it is followed; while open it keeps focus and stops the page scrolling.
 (function () {
@@ -24,19 +28,82 @@
     });
   }
 
-  /* 2. sign-up result */
+  /* 2. sign-up */
   var messages = {
-    sent: 'Check your inbox. We sent a link to confirm your address; nothing is mailed until you click it.',
+    sent: 'Check your inbox to confirm. We sent a link to your address; nothing is mailed until you click it.',
     invalid: "That address doesn't look right. Check it and try again.",
     busy: 'Too many sign-ups just now. Try again in an hour.',
     off: "Sign-up opens soon. Email isn't sending yet.",
     check: "We couldn't confirm you're a person. Wait for the check above the button to finish, then try again.",
+    none: 'Pick at least one: the daily digest, the weekly report or both.',
+    wait: 'Wait a moment for the check above the button to finish, then press Subscribe again.',
+    down: "We couldn't reach the sign-up service. Check your connection and try again.",
   };
-  var result = messages[new URLSearchParams(location.search).get('m')];
-  if (result) {
-    var statuses = document.querySelectorAll('[data-nl-status]');
-    statuses.forEach(function (s) { s.textContent = result; s.hidden = false; });
-    if (statuses[0] && !location.hash) statuses[0].closest('form').scrollIntoView({ block: 'center' });
+  var KEY = 'visi-research-signup';
+  var DAY = 86400000;
+  var forms = Array.prototype.slice.call(document.querySelectorAll('[data-nl-form]'));
+  var params0 = new URLSearchParams(location.search);
+  var store = {
+    get: function () { try { var v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && Date.now() - v.at < 3 * DAY ? v : null; } catch (e) { return null; } },
+    set: function (v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* private mode: the note still shows until the page is left */ } },
+    clear: function () { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } },
+  };
+  var say = function (form, text) {
+    var status = form.querySelector('[data-nl-status]');
+    status.textContent = text;
+    status.hidden = false;
+  };
+  // After sending: the fields go away and a note with what to do next stays.
+  var done = function (form, saved) {
+    var lists = (saved.lists || []).map(function (l) { return l === 'weekly' ? 'the weekly threat report' : 'the daily IoC digest'; }).join(' and ');
+    var note = document.createElement('div');
+    note.className = 'nl-done';
+    note.setAttribute('role', 'status');
+    note.innerHTML = '<p class="nl-done-title"></p><p class="nl-done-text"></p><button type="button" class="btn btn-small">Use a different address</button>';
+    note.querySelector('.nl-done-title').textContent = 'Check your inbox to confirm';
+    note.querySelector('.nl-done-text').textContent = 'We sent a confirmation link' + (lists ? ' for ' + lists : '') + '. Nothing is mailed until you click it. If it has not arrived in ten minutes, look in your spam folder, or sign up again.';
+    note.querySelector('button').addEventListener('click', function () {
+      store.clear();
+      forms.forEach(function (f) { var n = f.parentNode.querySelector('.nl-done'); if (n) n.remove(); f.hidden = false; });
+      form.querySelector('input[type=email]').focus();
+    });
+    form.hidden = true;
+    form.parentNode.insertBefore(note, form);
+  };
+  var want = params0.get('list');
+  forms.forEach(function (form) {
+    var boxes = Array.prototype.slice.call(form.querySelectorAll('input[name=list]'));
+    if (want === 'weekly' || want === 'daily') boxes.forEach(function (b) { b.checked = b.dataset.list === want; });
+    form.addEventListener('submit', function (event) {
+      if (!window.fetch || !window.URLSearchParams || !window.FormData) return; // post the old way
+      event.preventDefault();
+      var lists = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.dataset.list; });
+      if (!lists.length) return say(form, messages.none);
+      var data = new FormData(form);
+      if (form.querySelector('.cf-turnstile') && !data.get('cf-turnstile-response')) return say(form, messages.wait);
+      var button = form.querySelector('button[type=submit]');
+      button.disabled = true;
+      // The hub answers with a redirect we can't read across origins, so this can't
+      // tell a typo'd address from a good one; the note says what to do if no email comes.
+      fetch(form.action, { method: 'POST', mode: 'no-cors', body: new URLSearchParams(data) }).then(function () {
+        var saved = { at: Date.now(), lists: lists };
+        store.set(saved);
+        forms.forEach(function (f) { done(f, saved); });
+        var note = form.parentNode.querySelector('.nl-done');
+        if (note) note.scrollIntoView({ block: 'nearest' });
+      }, function () {
+        button.disabled = false;
+        say(form, messages.down);
+        if (window.turnstile) window.turnstile.reset(form.querySelector('.cf-turnstile'));
+      });
+    });
+  });
+  var pending = store.get();
+  if (pending) forms.forEach(function (f) { done(f, pending); });
+  var result = messages[params0.get('m')];
+  if (result && !pending) {
+    forms.forEach(function (f) { say(f, result); });
+    if (forms[0] && !location.hash) forms[0].scrollIntoView({ block: 'center' });
   }
 
   /* 3. home filters */
@@ -47,8 +114,20 @@
     var cells = Array.prototype.slice.call(grid.children);
     var more = document.querySelector('[data-post-more]');
     var empty = document.querySelector('[data-post-empty]');
-    var kind = '';
-    var shown = PAGE;
+    var hp = new URLSearchParams(location.search);
+    var kind = hp.get('kind') || '';
+    if (!pills.querySelector('button[data-kind="' + kind.replace(/[^a-z]/g, '') + '"]')) kind = '';
+    var shown = Math.max(PAGE, Math.min(500, parseInt(hp.get('shown'), 10) || PAGE));
+    var press = function () {
+      pills.querySelectorAll('button[data-kind]').forEach(function (x) { x.setAttribute('aria-pressed', String(x.dataset.kind === kind)); });
+    };
+    var remember = function () {
+      var next = new URLSearchParams(location.search);
+      if (kind) next.set('kind', kind); else next.delete('kind');
+      if (shown > PAGE) next.set('shown', String(shown)); else next.delete('shown');
+      var query = next.toString();
+      history.replaceState(history.state, '', location.pathname + (query ? '?' + query : '') + location.hash);
+    };
     var draw = function () {
       var matches = cells.filter(function (c) { return !kind || c.dataset.kind === kind; });
       cells.forEach(function (c) { c.hidden = true; });
@@ -64,11 +143,13 @@
       if (!b) return;
       kind = b.dataset.kind;
       shown = PAGE;
-      pills.querySelectorAll('button[data-kind]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      press();
       draw();
+      remember();
     });
-    if (more) more.addEventListener('click', function () { shown += PAGE; draw(); });
+    if (more) more.addEventListener('click', function () { shown += PAGE; draw(); remember(); });
     pills.hidden = false;
+    press();
     draw();
   }
 
@@ -80,6 +161,7 @@
     var count = document.querySelector('[data-ti-count]');
     var aempty = document.querySelector('[data-ti-empty]');
     var amore = document.querySelector('[data-ti-more]');
+    var aclear = document.querySelector('[data-ti-clear]');
     var items = Array.prototype.slice.call(list.querySelectorAll('[data-archive-item]'));
     var ashown = APAGE;
 
@@ -105,6 +187,7 @@
         ? matches.length + ' of ' + items.length + ' ' + (items.length === 1 ? 'item' : 'items') + ' match'
         : items.length + ' ' + (items.length === 1 ? 'item' : 'items') + ', newest first';
       aempty.hidden = matches.length > 0;
+      if (aclear) aclear.hidden = !filtered;
       amore.hidden = matches.length <= ashown;
       (amore.querySelector('.btn-label') || amore).textContent = 'Show ' + Math.min(APAGE, matches.length - ashown) + ' more';
 
@@ -120,8 +203,43 @@
     form.addEventListener('change', reset);
     form.addEventListener('submit', function (event) { event.preventDefault(); });
     amore.addEventListener('click', function () { ashown += APAGE; render(); });
+    if (aclear) aclear.addEventListener('click', function () { form.reset(); reset(); form.elements.q.focus(); });
     form.hidden = false;
     render();
+  }
+
+  /* 7. detection search */
+  var rform = document.querySelector('[data-rule-filters]');
+  if (rform) {
+    var rows = Array.prototype.slice.call(document.querySelectorAll('[data-rule-row]'));
+    var rcount = document.querySelector('[data-rule-count]');
+    var rrow = document.querySelector('[data-rule-count-row]');
+    var rclear = document.querySelector('[data-rule-clear]');
+    var rempty = document.querySelector('[data-rule-empty]');
+    var rq = rform.elements.q;
+    rq.value = new URLSearchParams(location.search).get('q') || '';
+    var rdraw = function () {
+      var words = rq.value.toLowerCase().split(/\s+/).filter(Boolean);
+      var n = 0;
+      rows.forEach(function (row) {
+        var ok = words.every(function (w) { return row.dataset.search.indexOf(w) !== -1; });
+        row.hidden = !ok;
+        if (ok) n++;
+      });
+      rrow.hidden = !words.length;
+      rclear.hidden = !words.length;
+      rcount.textContent = n + ' of ' + rows.length + (rows.length === 1 ? ' rule matches' : ' rules match');
+      rempty.hidden = n > 0;
+      var next = new URLSearchParams(location.search);
+      if (words.length) next.set('q', rq.value.trim()); else next.delete('q');
+      var query = next.toString();
+      history.replaceState(history.state, '', location.pathname + (query ? '?' + query : '') + location.hash);
+    };
+    rform.addEventListener('input', rdraw);
+    rform.addEventListener('submit', function (event) { event.preventDefault(); });
+    rclear.addEventListener('click', function () { rq.value = ''; rdraw(); rq.focus(); });
+    rform.hidden = false;
+    rdraw();
   }
 
   /* 5. table of contents */

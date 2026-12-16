@@ -71,14 +71,14 @@ export function categoryStrip(current = null) {
  * A section hero: large headline left, blurb and buttons right, then the strip.
  * actions: [{ href, label, kind: 'pill'|'ghost'|'rss', icon }]
  */
-export function pageHero({ title, blurb = null, actions = [], strip = true, current = null, kicker = null }) {
+export function pageHero({ title, blurb = null, actions = [], strip = true, current = null, kicker = null, compact = false }) {
   const buttons = actions.map((a) =>
     a.kind === 'rss'
       ? html`<a class="btn-sq" href="${a.href}" aria-label="${a.label}" title="${a.label}">${icon('rss', 16)}</a>`
       : html`<a class="btn ${a.kind === 'ghost' ? 'btn-ghost' : 'btn-white'}" href="${a.href}"><span class="btn-label">${a.label}</span>${icon(a.icon ?? 'arrow', 14)}</a>`,
   );
 
-  return html`<section class="hero">
+  return html`<section class="hero${compact ? ' hero-compact' : ''}">
 <div class="container hero-grid">
 <div class="hero-title">${kicker ? html`<p class="kicker">${kicker}</p>` : ''}<h1>${title}</h1></div>
 <div class="hero-side">${blurb ? html`<p class="hero-blurb">${blurb}</p>` : ''}${buttons.length ? html`<div class="btn-row">${buttons}</div>` : ''}</div>
@@ -102,12 +102,12 @@ export function metaLine(items) {
 }
 
 /** An article hero: breadcrumb, meta, big title and lede on the left, art or an aside on the right. */
-export function articleHero({ trail, meta = [], title, lede = null, byline = null, media = null, aside = null }) {
+export function articleHero({ trail, meta = [], title, lede = null, byline = null, media = null, aside = null, after = null }) {
   return html`<section class="article-hero">
 <div class="container">
 <div class="article-hero-top">${crumbs(trail)}${aside ?? ''}</div>
 <div class="article-hero-body${media ? '' : ' no-media'}">
-<div class="article-hero-copy">${metaLine(meta)}<h1>${title}</h1>${lede ? html`<p class="lede">${lede}</p>` : ''}${byline ? html`<p class="byline">${byline}</p>` : ''}</div>
+<div class="article-hero-copy">${metaLine(meta)}<h1>${title}</h1>${lede ? html`<p class="lede">${lede}</p>` : ''}${byline ? html`<p class="byline">${byline}</p>` : ''}${after ?? ''}</div>
 ${media ? html`<div class="article-hero-media">${media}</div>` : ''}
 </div>
 </div>
@@ -144,30 +144,41 @@ export function pill(status, label = null) {
 let copyId = 0;
 
 /** A <pre> block with a copy button (site.js shows the button). */
-export function codeBlock(text, { label = 'Copy', lang = '' } = {}) {
+export function codeBlock(text, { label = 'Copy', lang = '', tall = false } = {}) {
   const id = `code-${++copyId}`;
 
-  return html`<div class="code"><pre id="${id}"${lang ? html` data-lang="${lang}"` : ''}><code>${text}</code></pre><button type="button" class="btn btn-small copy" data-copy="${id}" hidden>${label}</button></div>`;
+  return html`<div class="code${tall ? ' code-tall' : ''}"><pre id="${id}"${lang ? html` data-lang="${lang}"` : ''}><code>${text}</code></pre><button type="button" class="btn btn-small copy" data-copy="${id}" hidden>${label}</button></div>`;
 }
 
 export function resetIds() {
   copyId = 0;
 }
 
-/** The email sign-up, posting to the hub like the main site's Threat Intelligence form. */
-export function subscribeForm({ full = false } = {}) {
-  const lists = full
-    ? html`<fieldset class="nl-lists"><legend>Send me</legend><label class="nl-pick"><input type="checkbox" name="list" value="ioc" checked>The daily IoC digest</label><label class="nl-pick"><input type="checkbox" name="list" value="weekly" checked>The weekly threat report</label></fieldset>`
-    : html`<input type="hidden" name="list" value="ioc"><input type="hidden" name="list" value="weekly">`;
+/** The sign-up choices: value sent to the hub, name, and when it arrives. */
+export const LISTS = [
+  { value: 'ioc', key: 'daily', name: 'The daily IoC digest', cadence: 'Every morning, about 8:00 Central' },
+  { value: 'weekly', key: 'weekly', name: 'The weekly threat report', cadence: 'Monday mornings' },
+];
 
-  return html`<form class="nl-form${full ? ' nl-full' : ''}" action="${HUB}/newsletter/subscribe" method="post">
+/**
+ * The email sign-up, the same everywhere on the site. It posts to the hub like the
+ * main site's Threat Intelligence form; site.js preselects a list from ?list=weekly
+ * or ?list=daily and, after sending, keeps a "check your inbox" note in its place.
+ */
+export function subscribeForm({ compact = false } = {}) {
+  return html`<form class="nl-form${compact ? ' nl-compact' : ' nl-full'}" action="${HUB}/newsletter/subscribe" method="post" data-nl-form>
 <p class="form-status" data-nl-status role="status" hidden></p>
-${lists}
+<fieldset class="nl-lists"><legend>Send me</legend>${LISTS.map(
+    (l) => html`<label class="nl-pick"><input type="checkbox" name="list" value="${l.value}" data-list="${l.key}" checked><span class="nl-pick-text">${l.name}<small>${l.cadence}</small></span></label>`,
+  )}</fieldset>
 <div class="nl-row"><label class="nl-email"><span class="visually-hidden">Email</span><input name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.org"></label><button class="btn btn-accent" type="submit"><span class="btn-label">Subscribe</span></button></div>
 <div class="hp" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
-<div class="cf-turnstile" data-sitekey="${TURNSTILE_SITEKEY}" data-action="newsletter-ioc" data-theme="dark"${full ? '' : raw(' data-appearance="interaction-only"')}></div>
+<div class="cf-turnstile" data-sitekey="${TURNSTILE_SITEKEY}" data-action="newsletter-ioc" data-theme="dark"${compact ? raw(' data-appearance="interaction-only"') : ''}></div>
 </form>`;
 }
+
+/** Where every "Subscribe" link goes: the one form on the Threat Intelligence page. list: 'weekly' or 'daily' to preselect it. */
+export const subscribeHref = (list = null) => `/threat-intelligence/${list ? `?list=${list}` : ''}#subscribe`;
 
 /**
  * The page frame. recent: [{ href, title, meta }] for the footer.
@@ -236,7 +247,7 @@ ${recent.length ? html`<ul>${recent.map((r) => html`<li><a href="${r.href}">${r.
 <div class="foot-subscribe" id="stay-in-the-loop">
 <h2>Stay in the Loop</h2>
 <p>The daily IoC digest and the weekly threat report, by email. Free, TLP:CLEAR.</p>
-${subscribeForm()}
+${subscribeForm({ compact: true })}
 <p class="legal">We email you a link to confirm; nothing is sent until you click it. See our <a href="${MAIN}/privacy/">Privacy Notice</a> for how we use your address.</p>
 </div>
 </div>

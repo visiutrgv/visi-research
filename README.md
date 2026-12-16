@@ -105,7 +105,7 @@ Open Graph URLs are `https://visiutrgv.org/research/...`.
 | `src/html.mjs` | The auto-escaping `html` tagged template. All rule text and events are untrusted input; only `https://` links become hrefs. |
 | `tools/history.mjs`, `tools/upstream.mjs` | Fetch CI history and upstream PR state from the GitHub API. |
 | `tools/serve.mjs` | A local static server for looking at `dist/`. |
-| `public/` | Copied as is: `site.css` (the dark stylesheet), `site.js` (copy buttons, post filters, archive search, sign-up status), the Plus Jakarta Sans font, favicon and logo. |
+| `public/` | Copied as is: `site.css` (the dark stylesheet), `site.js` (copy buttons, post filters, archive and detection search, the sign-up), the Plus Jakarta Sans font, favicon and logo. |
 | `proxy/worker.js`, `proxy/wrangler.toml` | The Cloudflare Worker (not deployed yet, see "Going live") that serves the GitHub Pages build at visiutrgv.org/research/ and redirects research.visiutrgv.org there. |
 | `test/` | `node --test` suites and fixtures, including a hostile rule tree. |
 
@@ -128,11 +128,18 @@ in this order. Until then visiutrgv.org/research/ answers 404.
    `curl -sI https://research.visiutrgv.org/detections/` is a 301 to
    `https://visiutrgv.org/research/detections/`.
 
-The email sign-up posts to the hub, exactly as the main site's Threat
-Intelligence page does, and the hub decides where people land afterwards
-(today it sends them to `visiutrgv.org/threat-intelligence/`). The `?m=`
-message in `site.js` shows on whichever research page the hub sends them to,
-if it is changed to send them back here.
+The email sign-up is one form, used on the Threat Intelligence page and in the
+footer. It posts to the hub exactly as the main site's Threat Intelligence form
+does. Each choice shows when it arrives, and `?list=weekly` (or `?list=daily`)
+preselects one, so a weekly report can link to
+`https://visiutrgv.org/research/threat-intelligence/?list=weekly#subscribe`.
+With JavaScript, `site.js` sends the form in the background and leaves a "Check
+your inbox to confirm" note in its place for three days, on every page. The hub's
+answer is a cross-origin redirect the page can't read, so the note can't tell a
+mistyped address from a good one; it says what to do if no email comes. Without
+JavaScript the form posts normally and the hub decides where people land
+(today `visiutrgv.org/threat-intelligence/`); a `?m=` result shows on any
+research page the hub sends them to.
 
 ## License
 

@@ -3,7 +3,7 @@
 
 import { day, esc, html, num, plural, raw, safeUrl, when } from './html.mjs';
 import { art } from './art.mjs';
-import { arrowBox, articleHero, codeBlock, FEED, HUB, icon, IMAGE, ISSUES, MAIN, metaLine, pageHero, panel, pill, REPO, sheet, subscribeForm, tile } from './layout.mjs';
+import { arrowBox, articleHero, codeBlock, FEED, HUB, icon, IMAGE, ISSUES, MAIN, metaLine, pageHero, panel, pill, REPO, sheet, subscribeForm, subscribeHref, tile } from './layout.mjs';
 import { renderMarkdown } from './ti.mjs';
 import { evidenceFiles } from './load.mjs';
 import { getField, highlight, markText, parseDetection } from './sigma.mjs';
@@ -133,7 +133,7 @@ function rulesTable(site) {
     const tp = evidenceFiles(r, 'true positive');
     const base = baselineResult(r, site.manifest);
 
-    return html`<tr>
+    return html`<tr data-rule-row data-search="${ruleSearchText(r, site)}">
 <td class="rule-cell"><a class="m-name text-link" href="/detections/${r.slug}/">${str(r.rule.title) || r.slug}</a><span class="m-sub">${r.slug}</span></td>
 <td>${techniques(r.rule).map((t, i) => html`${i ? raw('<br>') : ''}<a class="text-link" href="${t.url}">${t.id}</a>`)}<span class="m-sub">${tactics(r.rule).join(', ')}</span></td>
 <td>${str(r.rule.level)}</td>
@@ -148,6 +148,14 @@ function rulesTable(site) {
   return html`<div class="table-wrap"><table class="machines rules">
 <thead><tr><th scope="col">Rule</th><th scope="col">ATT&amp;CK</th><th scope="col">Level</th><th scope="col">Attack data</th><th scope="col">Benign tests</th><th scope="col">Baseline</th><th scope="col">Last CI</th><th scope="col">Upstream</th></tr></thead>
 <tbody>${rows}</tbody></table></div>`;
+}
+
+/** What the detection search matches: title, rule name, platform (log source) and ATT&CK. */
+export function ruleSearchText(r, site) {
+  const ls = r.rule.logsource && typeof r.rule.logsource === 'object' ? Object.values(r.rule.logsource).map(str) : [];
+  const tech = techniques(r.rule).flatMap((t) => [t.id, site.attackNames?.[t.id] ?? '']);
+
+  return [str(r.rule.title), r.slug, ...ls, ...tech, ...tactics(r.rule), str(r.rule.level)].join(' ').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
 function replayLine(site) {
@@ -177,7 +185,11 @@ ${sheet(html`${statStrip([
     [num(new Set(site.rules.flatMap((r) => techniques(r.rule).map((t) => t.id))).size), 'ATT&CK techniques covered'],
     [site.manifest?.totals?.chunks ? num(site.manifest.totals.events) : 'not collected yet', 'Benign baseline events every rule is replayed against'],
   ])}
-${panel('Rules', rulesTable(site), { aside: plural(site.rules.length, 'rule') })}
+${panel('Rules', html`<form class="ti-filters rule-filters" role="search" data-rule-filters hidden>
+<label class="ti-search"><span class="visually-hidden">Search detections</span>${icon('search', 16)}<input type="search" name="q" placeholder="Search detections by title, platform or ATT&amp;CK technique, e.g. T1496" autocomplete="off"></label>
+</form>
+<div class="count-row" data-rule-count-row hidden><p class="meta-count" data-rule-count aria-live="polite"></p><button type="button" class="btn btn-small" data-rule-clear hidden>Clear search</button></div>
+${rulesTable(site)}<p class="empty" data-rule-empty hidden>No detection matches that search. Try a technique such as T1496, a platform such as linux, or part of a title.</p>`, { aside: plural(site.rules.length, 'rule') })}
 <p class="note">Attack data: matches in the recorded attack emulation (the rule must reach its minimum). Benign tests: matches in recorded look-alike activity made for this rule (normally none allowed). Baseline: matches in the shared benign baseline. Last CI: the newest run of the detections workflow on main.</p>`)}`;
 }
 
@@ -274,54 +286,54 @@ ${arrowBox('arrow-acc')}
 </article>`;
 }
 
-/** An image card: art fills it, a dark box at the bottom holds the title. */
-function icard(p, { feature = false } = {}) {
-  const media = p.image ? html`<img class="icard-bg" src="${p.image}" alt="" loading="lazy">` : html`<div class="icard-bg">${art(p.kind, p.seed)}</div>`;
-
-  return html`<article class="icard${feature ? ' icard-feature' : ''}" data-kind="${p.kind}">${media}<div class="icard-box">${postMeta(p)}<h2 class="icard-title"><a class="stretched" href="${p.href}">${p.title}</a></h2><div class="icard-foot">${p.desc ? html`<p>${clip(p.desc, feature ? 220 : 120)}</p>` : html`<p></p>`}${arrowBox('arrow-lg')}</div></div></article>`;
-}
-
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1).replace(/\s+\S*$/, '')}…` : String(s));
 
 /* ------------------------------------------------------------- home page */
 
+/** "Latest from VISI": the newest rule, daily digest and weekly report, one compact cell each. */
+function latestRow(list) {
+  const picks = ['detection', 'digest', 'weekly'].map((k) => list.find((p) => p.kind === k)).filter(Boolean);
+
+  if (!picks.length) return '';
+
+  return html`<section class="latest" aria-labelledby="latest-title"><div class="container">
+<h2 class="latest-title" id="latest-title">Latest from VISI</h2>
+<ul class="latest-row">${picks.map(
+    (p) => html`<li class="latest-cell" data-kind="${p.kind}">${metaLine([{ label: KIND[p.kind].label }, p.date ? { icon: 'calendar', text: day(p.date) || p.date } : null])}
+<h3 class="latest-name"><a class="stretched" href="${p.href}">${p.title}</a></h3>
+${p.desc ? html`<p class="latest-desc">${clip(p.desc, 150)}</p>` : ''}
+<div class="latest-foot">${metaLine(p.meta)}${arrowBox('arrow-acc')}</div></li>`,
+  )}</ul></div></section>`;
+}
+
 export function homePage(site, ti, list) {
-  // Featured: the newest weekly or highlighted report, else the newest post.
-  const featured = list.find((p) => p.kind === 'weekly' || p.kind === 'report') ?? list[0] ?? null;
-  const rest = list.filter((p) => p !== featured);
-  // Three more, one of each other kind where there is one.
-  const spot = [];
-
-  for (const k of ['report', 'digest', 'detection', 'weekly']) {
-    const p = rest.find((x) => x.kind === k && !spot.includes(x));
-
-    if (p && spot.length < 3) spot.push(p);
-  }
-  for (const p of rest) if (spot.length < 3 && !spot.includes(p)) spot.push(p);
-
+  const latestDigest = list.find((p) => p.kind === 'digest' && p.href.endsWith('.pdf'));
   const kinds = [...new Set(list.map((p) => p.kind))];
   const filters = html`<div class="filters" data-post-filters hidden><button type="button" class="filter-pill" aria-pressed="true" data-kind="">All posts</button>${['detection', 'digest', 'weekly', 'report']
     .filter((k) => kinds.includes(k))
     .map((k) => html`<button type="button" class="filter-pill" aria-pressed="false" data-kind="${k}">${KIND[k].filter}</button>`)}</div>`;
 
   const grid = list.length
-    ? html`<ul class="post-grid" data-post-grid>${list.map((p, i) => html`<li class="post-cell${i < 2 ? ' post-cell-lg' : ''}" data-kind="${p.kind}"${i >= 14 ? raw(' data-later') : ''}>${hcard(p, { size: i < 2 ? 'lg' : 'sm' })}</li>`)}</ul>
+    ? html`<ul class="post-grid" data-post-grid>${list.map((p, i) => html`<li class="post-cell" data-kind="${p.kind}"${i >= 14 ? raw(' data-later') : ''}>${hcard(p, { size: 'sm' })}</li>`)}</ul>
 <p class="empty" data-post-empty hidden>Nothing of that kind yet.</p>
-<div class="more-row"><button class="btn btn-ghost" type="button" data-post-more hidden><span class="btn-label">Show more</span></button><a class="btn btn-ghost" href="/threat-intelligence/#archive">${icon('search', 14)}Search the threat intelligence archive</a></div>`
+<div class="more-row"><button class="btn btn-ghost" type="button" data-post-more hidden><span class="btn-label">Show more</span></button></div>`
     : html`<p class="empty">Nothing published yet.</p>`;
 
   return html`${pageHero({
     title: 'Threat research and detections from the Rio Grande Valley',
-    blurb: 'Detection rules with the recorded attacks they catch, daily indicators of compromise and weekly threat reports from VISI, a student-led nonprofit in Texas. Free to use, with the data to check every result.',
+    blurb: 'Detection rules with the recorded attacks they catch, and the daily and weekly threat intelligence VISI publishes. Free, with the data to check every result.',
     actions: [
-      { href: '#stay-in-the-loop', label: 'Subscribe Now' },
+      { href: '/detections/', label: 'Browse detections' },
+      latestDigest ? { href: latestDigest.href, label: 'Read the latest digest (PDF)', kind: 'ghost', icon: 'file' } : null,
+      { href: subscribeHref(), label: 'Subscribe', kind: 'ghost', icon: 'mail' },
       { href: FEED, label: 'RSS feed', kind: 'rss' },
-    ],
+    ].filter(Boolean),
+    compact: true,
   })}
-${featured ? html`<section class="spotlight"><div class="container"><div class="icards">${icard(featured, { feature: true })}${spot.map((p) => icard(p))}</div></div></section>` : ''}
+${latestRow(list)}
 <section class="all-posts"><div class="container">
 <div class="all-head"><h2>All VISI Research posts</h2></div>
-<div class="filter-bar">${filters}<a class="btn btn-search" href="/threat-intelligence/#archive">${icon('search', 14)}<span class="btn-label">Search VISI Research</span></a></div>
+<div class="filter-bar">${filters}<a class="btn btn-search" href="/threat-intelligence/#archive">${icon('search', 14)}<span class="btn-label">Search threat intelligence</span></a></div>
 ${grid}
 ${ti?.loaded ? '' : html`<p class="note">Threat intelligence was not loaded into this build, so only detections are listed.</p>`}
 </div></section>`;
@@ -430,6 +442,48 @@ function downloads(r) {
   }</ul>`;
 }
 
+/** The description's first sentence, and the rest of it (for "Background"). */
+export function splitSummary(description) {
+  const text = String(description ?? '').replace(/\s+/g, ' ').trim();
+  const m = /^(.{20,400}?[.!?])(?=\s+[A-Z(`"']|$)/.exec(text);
+  const summary = m ? m[1] : clip(text, 240);
+  const paras = String(description ?? '')
+    .split(/\n\s*\n/)
+    .map((p) => p.replace(/\s*\n\s*/g, ' ').trim())
+    .filter(Boolean);
+
+  if (paras[0]?.startsWith(summary)) paras[0] = paras[0].slice(summary.length).trim();
+
+  return { summary, rest: paras.filter(Boolean) };
+}
+
+/** The compact result box in a rule's hero: overall, then each kind of test. */
+function verdictBox(site, r, status, base) {
+  const tp = evidenceFiles(r, 'true positive');
+  const benign = evidenceFiles(r, 'benign');
+  const ci = lastCi(r);
+  const events = tp.reduce((a, f) => a + (Number(f.events_total) || 0), 0);
+  const overall = status ? (status === 'pass' ? 'Passing' : 'Failing') : 'Not run yet';
+
+  return html`<div class="verdict">
+<div class="verdict-head">${pill(status, overall)}<span class="muted">${site.summary ? `Replay of ${day(site.summary.generated)}` : 'No replay results yet'}</span></div>
+<dl class="verdict-list">
+<dt>Attack data</dt><dd>${tp.length ? html`${pill(tp.every((f) => f.ok) ? 'pass' : 'fail')} <span class="num">${plural(tpTotal(r), 'match', 'matches')}${events ? html` in ${plural(events, 'event')}` : ''}</span>` : html`<span class="muted">not run yet</span>`}</dd>
+<dt>Benign tests</dt><dd>${benign.length ? benignCell(r) : html`<span class="muted">not run yet</span>`}</dd>
+<dt>Baseline</dt><dd>${base.status ? html`${pill(base.status)} <span class="num">${base.text}</span>` : html`<span class="muted">${base.text}</span>`} <a class="m-sub verdict-link" href="/baseline/">What the baseline is</a>${base.optOut ? html`<span class="m-sub wrap">May match up to ${num(base.optOut.allowed)}: ${base.optOut.reason || 'no reason given'}</span>` : ''}</dd>
+<dt>Last CI</dt><dd>${ci ? html`${pill(ci.status)} <a class="m-sub" href="${safeUrl(ci.run.url) ?? '#'}">${day(ci.run.date)}</a>` : html`<span class="muted">no runs yet</span>`}</dd>
+</dl></div>`;
+}
+
+/** One query section: heading, what checked it, links, then the code with a copy button. */
+function querySection({ id, name, path, text, lang = '', status, copy }) {
+  return html`<section class="query" id="${id}" aria-labelledby="${id}-title">
+<div class="query-head"><h3 id="${id}-title">${name}</h3>${path ? html`<span class="query-links"><a class="text-link" href="${rawFile(path)}">Download</a><a class="m-sub" href="${blob(path)}">${path}</a></span>` : ''}</div>
+<p class="query-status">${status}</p>
+${text === null ? '' : codeBlock(text, { lang, label: copy, tall: true })}
+</section>`;
+}
+
 export function rulePage(site, r) {
   const rule = r.rule;
   const parsed = parseDetection(rule.detection);
@@ -440,6 +494,7 @@ export function rulePage(site, r) {
   const refs = (Array.isArray(rule.references) ? rule.references : []).map((u) => safeUrl(u)).filter(Boolean);
   const fps = Array.isArray(rule.falsepositives) ? rule.falsepositives : [];
   const logsource = rule.logsource && typeof rule.logsource === 'object' ? Object.entries(rule.logsource).map(([k, v]) => `${k}: ${str(v)}`).join(', ') : '';
+  const { summary, rest } = splitSummary(rule.description);
 
   const facts = html`<dl class="facts">
 <dt>ATT&amp;CK</dt><dd>${techniques(rule).length ? techLinks(rule, site.attackNames) : html`<span class="muted">none tagged</span>`}</dd>
@@ -466,41 +521,64 @@ ${testList(r, 'benign') ? html`<p class="note">Recorded into the benign file, on
     { lang: 'sh' },
   );
 
+  const ci = lastCi(r);
+  const sigmaStatus = status
+    ? html`${pill(status)} Replayed by this site${site.summary ? html` on ${day(site.summary.generated)}` : ''}: ${plural(tpTotal(r), 'attack match', 'attack matches')}, ${plural(benignFiles.reduce((a, f) => a + (f.matches ?? 0), 0), 'benign match', 'benign matches')}.`
+    : html`${pill(null)} Not replayed yet.`;
+  const queries = html`<section class="panel" id="queries" aria-labelledby="queries-title"><h2 class="section-head" id="queries-title">Queries</h2>
+${querySection({ id: 'sigma', name: 'Sigma', path: r.file, text: r.source ?? '', lang: 'yaml', status: sigmaStatus, copy: 'Copy Sigma' })}
+${querySection({
+  id: 'splunk',
+  name: 'Splunk',
+  path: r.splunk?.path ?? null,
+  text: r.splunk ? (r.splunk.text ?? '') : null,
+  lang: 'yaml',
+  status: r.splunk
+    ? html`${ci ? pill(ci.status, `CI ${ci.status}`) : pill(null, 'no CI runs yet')} Tested with Splunk's contentctl in the detections workflow on every change.`
+    : html`<span class="muted">No Splunk version yet.</span>`,
+  copy: 'Copy Splunk',
+})}
+${querySection({
+  id: 'sentinelone',
+  name: 'SentinelOne',
+  path: r.s1?.path ?? null,
+  text: r.s1 ? (r.s1.text ?? '') : null,
+  status: r.s1
+    ? html`${pill('open', 'not tested on a tenant')} Converted from the Sigma rule, so its logic is tested through the Sigma rule. CI checks the conversion is up to date.`
+    : html`<span class="muted">No SentinelOne version yet.</span>`,
+  copy: 'Copy SentinelOne',
+})}
+</section>`;
+
   const main = html`<div class="rule-main">
-<section class="panel prose"><h2 class="section-head">About</h2>${paragraphs(rule.description)}
-${fps.length ? html`<h3>Known false positives</h3><ul class="tight">${fps.map((f) => html`<li>${str(f)}</li>`)}</ul>` : ''}
-${refs.length ? html`<h3>References</h3><ul class="tight refs">${refs.map((u) => html`<li><a class="text-link" href="${u}">${u}</a></li>`)}</ul>` : ''}
-</section>
-${panel('What it catches', html`${catches}${testList(r, 'true_positive') ? html`<p class="note">The attack emulation recorded these steps:</p>${testList(r, 'true_positive')}` : ''}`)}
+${panel('What it catches', html`${catches}${testList(r, 'true_positive') ? html`<p class="note">The attack emulation recorded these steps:</p>${testList(r, 'true_positive')}` : ''}`, { id: 'evidence' })}
 ${panel('Benign tests', benign)}
 ${baselineSample(r, parsed)}
-${panel('Rerun it', html`${rerun}<p class="note">The <a class="text-link" href="/replay/">replay page</a> has the way to run it without Docker.</p>`)}
-${panel('Sigma rule', codeBlock(r.source ?? '', { lang: 'yaml' }), { aside: html`<a class="text-link" href="${blob(r.file)}">${r.file}</a>` })}
-${panel('Splunk', r.splunk ? codeBlock(r.splunk.text ?? '', { lang: 'yaml' }) : html`<p class="muted">No Splunk version yet.</p>`, { aside: r.splunk ? html`<a class="text-link" href="${blob(r.splunk.path)}">${r.splunk.path}</a>` : null })}
-${panel(
-  'SentinelOne',
-  r.s1 ? html`${codeBlock(r.s1.text ?? '')}<p class="note">Converted from the Sigma rule. Its logic is tested through the Sigma rule; the query has not yet been tested on a SentinelOne tenant.</p>` : html`<p class="muted">No SentinelOne version yet.</p>`,
-  { aside: r.s1 ? html`<a class="text-link" href="${blob(r.s1.path)}">${r.s1.path}</a>` : null },
-)}
+${queries}
+${panel('Rerun it', html`${rerun}<p class="note">The <a class="text-link" href="/replay/">replay page</a> has the way to run it without Docker.</p>`, { id: 'rerun' })}
+${rest.length || fps.length || refs.length ? html`<section class="panel prose" id="background"><h2 class="section-head">Background</h2>${rest.map((p) => html`<p>${p}</p>`)}
+${fps.length ? html`<h3>Known false positives</h3><ul class="tight">${fps.map((f) => html`<li>${str(f)}</li>`)}</ul>` : ''}
+${refs.length ? html`<h3>References</h3><ul class="tight refs">${refs.map((u) => html`<li><a class="text-link" href="${u}">${u}</a></li>`)}</ul>` : ''}
+</section>` : ''}
 </div>`;
 
   const rail = html`<aside class="rule-rail">
 ${panel('Facts', facts)}
-${panel('Benign baseline', html`<p class="result-line">${base.status ? pill(base.status) : ''} ${base.text}</p>${base.optOut ? html`<p class="note">This rule may match up to ${num(base.optOut.allowed)} baseline events: ${base.optOut.reason || 'no reason given'}.</p>` : ''}<p class="note"><a class="text-link" href="/baseline/">What the baseline is</a></p>`)}
 ${panel('CI history', ciStrip(r))}
 ${panel('Upstream', upstreamList(r, site.upstreamChecked))}
-${panel('Downloads', downloads(r))}
+${panel('Downloads', downloads(r), { id: 'downloads' })}
 </aside>`;
 
   const label = status ? (status === 'pass' ? 'passing' : 'failing') : 'not run yet';
+  const jump = html`<nav class="jump" aria-label="On this page"><a class="btn btn-ghost btn-jump" href="#evidence">Evidence</a><a class="btn btn-ghost btn-jump" href="#queries">Queries</a><a class="btn btn-ghost btn-jump" href="#downloads">Downloads</a></nav>`;
 
   return html`${articleHero({
     trail: [['/detections/', 'Detections'], [null, r.slug]],
     meta: [{ label: 'Detection' }, { label, tone: status === 'pass' ? 'ok' : status === 'fail' ? 'bad' : 'off' }, rule.level ? { icon: 'shield', text: `${str(rule.level)} level` } : null, rule.author ? { icon: 'person', text: str(rule.author) } : null, rule.date ? { icon: 'calendar', text: day(String(rule.date).replaceAll('/', '-')) || str(rule.date) } : null],
     title: str(rule.title) || r.slug,
-    lede: clip(String(rule.description ?? '').replace(/\s+/g, ' ').trim(), 300) || null,
-    byline: html`<code>${r.slug}</code>`,
-    media: html`<div class="hero-art">${art('detection', r.slug)}</div>`,
+    lede: summary || null,
+    after: jump,
+    media: verdictBox(site, r, status, base),
   })}
 ${sheet(html`<div class="rule-grid">${main}${rail}</div>`)}`;
 }
@@ -677,7 +755,7 @@ export function tiPage(ti) {
 
   if (!ti?.loaded) {
     return html`${hero(null)}${sheet(html`<section class="panel prose" id="archive"><h2 class="section-head">Not loaded</h2><p>The threat intelligence data was not loaded into this build. The daily digests and weekly reports are on <a class="text-link" href="${MAIN}/threat-intelligence/">visiutrgv.org</a>, and new digests come through the <a class="text-link" href="${FEED}">RSS feed</a>.</p></section>
-<section class="panel" id="subscribe"><h2 class="section-head">Get it by email</h2>${subscribeForm({ full: true })}</section>`)}`;
+<section class="panel" id="subscribe"><h2 class="section-head">Get it by email</h2>${subscribeForm()}</section>`)}`;
   }
 
   const { digests, weeks, reports } = ti;
@@ -712,12 +790,12 @@ ${stats}
 <section class="ti-section" id="subscribe" aria-labelledby="subscribe-title">
 <div class="ti-head"><h2 id="subscribe-title">Get it by email</h2><span class="label">TLP:CLEAR</span></div>
 <p>The daily digest arrives around 8:00 Central with the key numbers, exploited vulnerabilities, recommended actions and highlighted indicators. The weekly report arrives Monday mornings. Both come with the full PDF attached, and both are free. After you confirm, you can pick the technology you run, and we'll email you as soon as CISA adds an exploited vulnerability in it.</p>
-<div class="form-panel">${subscribeForm({ full: true })}
+<div class="form-panel">${subscribeForm()}
 <p class="field-note">We email you a link to confirm; nothing is sent until you click it. Your address is all we keep, and the one-click unsubscribe in every email deletes it. <a class="text-link" href="${MAIN}/privacy/">Privacy</a></p></div>
 </section>
 <section class="ti-section" id="weekly-reports" aria-labelledby="weekly-reports-title">
 <div class="ti-head"><h2 id="weekly-reports-title">Weekly reports</h2><span class="label">TLP:CLEAR</span></div>
-<p>Every Monday: the week's trends in charts, the malware families and exploited vulnerabilities that mattered, the week in security news, and one download with every indicator of the week. <a class="text-link" href="#subscribe">Get it by email</a>.</p>
+<p>Every Monday: the week's trends in charts, the malware families and exploited vulnerabilities that mattered, the week in security news, and one download with every indicator of the week. <a class="text-link" href="${subscribeHref('weekly')}">Get the weekly report by email</a>.</p>
 ${weeks.length ? html`<div class="card-list">${weeks.slice(0, 2).map((w) => weeklyCard(w, 'lg'))}</div>` : html`<p class="empty">No weekly reports yet. The first one appears here on a Monday morning.</p>`}
 </section>
 <section class="ti-section" id="highlighted-reports" aria-labelledby="highlighted-reports-title">
@@ -729,11 +807,11 @@ ${reports.length ? html`<div class="card-list">${reports.slice(0, 3).map((r) => 
 <div class="ti-head"><h2 id="archive-title">Archive</h2><span class="label">TLP:CLEAR</span></div>
 <p>Every digest and report published here. Search by malware family, feed tag, date or author.</p>
 <form class="ti-filters" role="search" data-ti-filters hidden>
-<label class="ti-search"><span class="visually-hidden">Search the archive</span>${icon('search', 16)}<input type="search" name="q" placeholder="Search, e.g. mirai, SmartLoader, Nov 28" autocomplete="off"></label>
+<label class="ti-search"><span class="visually-hidden">Search threat intelligence</span>${icon('search', 16)}<input type="search" name="q" placeholder="Search, e.g. mirai, SmartLoader, Nov 28" autocomplete="off"></label>
 <label><span class="visually-hidden">Type</span><select name="type"><option value="">All types</option><option value="weekly">Weekly reports</option><option value="digest">Daily digests</option><option value="report">Highlighted reports</option></select></label>
 <label><span class="visually-hidden">Month</span><select name="month"><option value="">All months</option>${months.map((m) => html`<option value="${m}">${monthName.format(new Date(`${m}-01T00:00:00Z`))}</option>`)}</select></label>
 </form>
-<p class="meta-count" data-ti-count aria-live="polite"></p>
+<div class="count-row"><p class="meta-count" data-ti-count aria-live="polite"></p><button type="button" class="btn btn-small" data-ti-clear hidden>Clear filters</button></div>
 ${archiveSize ? html`<div class="card-list archive" data-ti-archive>${weeks.map((w) => weeklyCard(w, 'sm', true))}${reports.map((r) => reportCard(r, 'sm', true))}${digests.map((d) => digestCard(d, 'sm', true))}</div>
 <p class="empty" data-ti-empty hidden>Nothing matches that search. Try a malware family, a feed tag or a date.</p>
 <div class="more-row"><button class="btn btn-ghost" type="button" data-ti-more hidden><span class="btn-label">Show more</span></button></div>` : html`<p class="empty">The first digest appears here after 7:00 a.m. Central.</p>`}
