@@ -251,6 +251,39 @@ export function sigmaAuthors(value) {
     .map((name) => ({ username: null, name }));
 }
 
+// A model id as a Sigma file may name it ("claude-opus-5-5"); anything else is not shown.
+const MODEL = /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,79}$/;
+
+/**
+ * Whether a rule was drafted by AI, from its Sigma keys: x_visi_ai_drafted: true,
+ * x_visi_drafted_by: "<model id>", x_visi_approved_by: "<hub username>". Returns null for a
+ * rule people wrote, else { model, approver } where either may be null when the file does
+ * not record a usable one. The approver's display name comes from owners.json when TIP has
+ * it; otherwise the username stands in (the hub card still finds them by username).
+ */
+export function aiDrafted(rule, names = {}) {
+  const flag = rule?.x_visi_ai_drafted;
+
+  if (!(flag === true || (typeof flag === 'string' && flag.trim().toLowerCase() === 'true'))) return null;
+
+  const model = typeof rule.x_visi_drafted_by === 'string' && MODEL.test(rule.x_visi_drafted_by.trim()) ? rule.x_visi_drafted_by.trim() : null;
+  const by = typeof rule.x_visi_approved_by === 'string' ? rule.x_visi_approved_by.trim() : '';
+  const username = USERNAME.test(by) ? by : null;
+
+  return { model, approver: username ? { username, name: names[username] ?? username } : null };
+}
+
+/** username -> display name, from every owner listed in owners.json. */
+export function ownerNames(owners) {
+  const out = {};
+
+  for (const list of Object.values(owners ?? {})) {
+    for (const o of list) if (o.username && !out[o.username]) out[o.username] = o.name;
+  }
+
+  return out;
+}
+
 export function loadSite({ detections, evidence = null, history = null, upstreamState = null }) {
   const warnings = [];
 
@@ -270,6 +303,7 @@ export function loadSite({ detections, evidence = null, history = null, upstream
   runs = (runs ?? []).filter((r) => r && typeof r === 'object').sort((a, b) => String(a.date ?? '').localeCompare(String(b.date ?? '')));
 
   const owners = readOwners(detections, warnings);
+  const names = ownerNames(owners);
   const state = upstreamState ? readJson(upstreamState, warnings) : null;
   const prState = state && typeof state.prs === 'object' && state.prs ? state.prs : {};
 
@@ -329,6 +363,7 @@ export function loadSite({ detections, evidence = null, history = null, upstream
       // Who looks after the rule: owners.json, else the Sigma author.
       owners: owners[slug] ?? sigmaAuthors(rule.author),
       ownersFrom: owners[slug] ? 'owners' : 'author',
+      ai: aiDrafted(rule, names),
       upstream: upstream
         .filter((u) => u.rule === slug)
         .map((u) => ({ ...u, state: u.url ? (prState[u.url]?.state ?? null) : 'not opened', checked: u.url ? (prState[u.url]?.checked ?? null) : null })),

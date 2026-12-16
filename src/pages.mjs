@@ -9,6 +9,9 @@ import { evidenceFiles, sigmaAuthors } from './load.mjs';
 import { evaluate, getField, highlight, markText, parseDetection } from './sigma.mjs';
 import { apDay, currentSelectionSince, currentVersion, digestNote, scoreExplanation, span, versionFor, weeklyNote } from './score.mjs';
 
+/** The weekly detections pack releases (tagged pack-*) of visi-detections. */
+export const PACKS = `${REPO}/releases?q=pack-`;
+
 const blob = (path) => `${REPO}/blob/main/${path.split('/').map(encodeURIComponent).join('/')}`;
 const rawFile = (path) => `${REPO}/raw/main/${path.split('/').map(encodeURIComponent).join('/')}`;
 
@@ -47,6 +50,13 @@ function paragraphs(text) {
 }
 
 const VISI_OWNER = { username: null, name: 'VISI' };
+
+/** The small label on AI-drafted rules (Sigma key x_visi_ai_drafted). */
+const aiLabel = (r) => (r.ai ? html` ${pill('ai', 'AI-drafted')}` : '');
+
+/** The rule page's disclosure: which model drafted it and who approved it. */
+const aiLine = (ai) =>
+  html`Drafted by AI${ai.model ? html` (<code>${ai.model}</code>)` : ''}, tested on the VISI range ${ai.approver ? html`and approved by ${person(ai.approver)}` : html`<span class="muted">(approver not recorded)</span>`}`;
 /** True when the rule's people come from owners.json (TIP), not the Sigma author fallback. */
 const hasOwners = (r) => r.ownersFrom === 'owners' && r.owners?.length > 0;
 /** The people listed for a rule: its owners, else its Sigma authors, else VISI. */
@@ -152,7 +162,7 @@ function rulesTable(site) {
     const base = baselineResult(r, site.manifest);
 
     return html`<tr>
-<td class="rule-cell"><a class="m-name text-link" href="/detections/${r.slug}/">${str(r.rule.title) || r.slug}</a><span class="m-sub">${r.slug}</span><span class="m-sub owners">${ownersLabel(r)}: ${people(ownersOf(r))}</span></td>
+<td class="rule-cell"><a class="m-name text-link" href="/detections/${r.slug}/">${str(r.rule.title) || r.slug}</a>${aiLabel(r)}<span class="m-sub">${r.slug}</span><span class="m-sub owners">${ownersLabel(r)}: ${people(ownersOf(r))}</span></td>
 <td>${techniques(r.rule).map((t, i) => html`${i ? raw('<br>') : ''}<a class="text-link" href="${t.url}">${t.id}</a>`)}<span class="m-sub">${tactics(r.rule).join(', ')}</span></td>
 <td>${str(r.rule.level)}</td>
 <td>${tp.length ? html`${pill(tp.every((f) => f.ok) ? 'pass' : 'fail')} <span class="num">${plural(tpTotal(r), 'match', 'matches')}</span>` : html`<span class="muted">not run yet</span>`}</td>
@@ -186,6 +196,7 @@ export function detectionsPage(site) {
     actions: [
       { href: '/replay/', label: 'Rerun it yourself' },
       { href: REPO, label: 'Rules on GitHub', kind: 'ghost' },
+      { href: PACKS, label: 'Weekly detections pack', kind: 'ghost' },
     ],
     current: '/detections/',
   })}
@@ -638,6 +649,7 @@ export function rulePage(site, r) {
 <dt>Status</dt><dd>${str(rule.status) || '-'}</dd>
 <dt>${ruleOwners(r).length === 1 ? 'Owner' : 'Owners'}</dt><dd class="owners">${people(ruleOwners(r))}</dd>
 <dt>Author</dt><dd>${sigmaAuthors(rule.author).length ? people(sigmaAuthors(rule.author)) : '-'}</dd>
+${r.ai ? html`<dt>Drafted</dt><dd class="ai-drafted">${aiLine(r.ai)}</dd>` : ''}
 <dt>Date</dt><dd>${day(rule.date) || str(rule.date) || '-'}${rule.modified ? html` <span class="muted">modified ${day(rule.modified) || str(rule.modified)}</span>` : ''}</dd>
 <dt>Log source</dt><dd>${logsource || '-'}</dd>
 <dt>Sigma id</dt><dd><code class="wrap">${str(rule.id) || '-'}</code></dd>
@@ -693,7 +705,7 @@ ${panel('Downloads', downloads(r))}
 
   return html`${articleHero({
     trail: [['/detections/', 'Detections'], [null, r.slug]],
-    meta: [{ label: 'Detection' }, { label, tone: status === 'pass' ? 'ok' : status === 'fail' ? 'bad' : 'off' }, rule.level ? { icon: 'shield', text: `${str(rule.level)} level` } : null, { icon: 'person', text: html`<span class="owners">${people(ownersOf(r))}</span>` }, rule.date ? { icon: 'calendar', text: day(String(rule.date).replaceAll('/', '-')) || str(rule.date) } : null],
+    meta: [{ label: 'Detection' }, { label, tone: status === 'pass' ? 'ok' : status === 'fail' ? 'bad' : 'off' }, r.ai ? { label: 'AI-drafted', tone: 'off' } : null, rule.level ? { icon: 'shield', text: `${str(rule.level)} level` } : null, { icon: 'person', text: html`<span class="owners">${people(ownersOf(r))}</span>` }, rule.date ? { icon: 'calendar', text: day(String(rule.date).replaceAll('/', '-')) || str(rule.date) } : null],
     title: str(rule.title) || r.slug,
     lede: clip(String(rule.description ?? '').replace(/\s+/g, ' ').trim(), 300) || null,
     byline: html`<code>${r.slug}</code>`,
