@@ -156,7 +156,7 @@ function replayLine(site) {
 
   if (!s) return 'The replay has not run yet, so no results are shown.';
 
-  return `Results from the replay of ${when(s.generated) || 'an unknown date'}${s.zircolite && s.zircolite !== 'unknown' ? `, Zircolite ${s.zircolite}` : ''}.`;
+  return `Results from the replay of ${when(s.generated) || 'an unknown date'}${s.zircolite && s.zircolite !== 'unknown' ? `, Zircolite ${String(s.zircolite).slice(0, 12)}` : ''}.`;
 }
 
 export function detectionsPage(site) {
@@ -774,7 +774,7 @@ export function replayPage(site) {
   const sha = site.zircoliteSha;
 
   return html`${pageHero({ title: 'Rerun it', blurb: 'Check our results on your own machine, or run our rules over your own logs.', current: '/replay/' })}${sheet(html`
-${panel('Replay our tests', html`${codeBlock(`docker run --rm ${IMAGE} test`, { lang: 'sh' })}<p class="note">Replays every rule over its recorded lab emulation, its benign tests and the benign baseline (once collected), then prints a table of results. Add rule names after <code>test</code> to run only those. The image is built from <a class="text-link" href="${REPO}">visi-detections</a> on every push to main, tagged <code>latest</code>, <code>sha-</code> and the commit.</p>`)}
+${panel('Replay our tests', html`${codeBlock(`docker run --rm ${IMAGE} test`, { lang: 'sh' })}<p class="note">Replays every rule over its recorded lab emulation, its benign tests and the benign baseline (once collected), then prints a table of results. Add rule names after <code>test</code> to run only those. The image is built from <a class="text-link" href="${REPO}">visi-detections</a> on every push to main, tagged <code>latest</code> and by commit: <code>sha-</code> followed by the short or the full commit hash.</p>`)}
 ${panel('Rerun a published result exactly', exactReplay(site))}
 ${panel('Scan your own logs', html`${codeBlock(`docker run --rm -v "$PWD:/logs:ro" ${IMAGE} scan /logs/sysmon.log\n\n# One rule only\ndocker run --rm -v "$PWD:/logs:ro" ${IMAGE} scan /logs/sysmon.log --rule linux_xmrig_style_miner_execution`, { lang: 'sh' })}<p class="note">Takes Sysmon for Linux logs with one XML event per line, plain or gzip. Prints which rules fired and the key fields of the matching events. It reads the files read-only and never uploads anything.</p>`)}
 ${panel('Without Docker', html`${codeBlock(`git clone https://github.com/visiutrgv/visi-detections.git
@@ -808,7 +808,7 @@ export function methodologyPage() {
 <p>Benign tests check the edges we thought of. They do not prove the rule is quiet on everything else.</p>
 </section>
 <section class="panel prose"><h2 class="section-head">The benign baseline</h2>
-<p>The <a class="text-link" href="/baseline/">baseline</a> is a larger, shared body of ordinary activity from lab hosts running scripted workloads. Every rule is replayed against all of it. Its size is stated as events, hours and hosts, so "0 hits" always comes with "out of how much".</p>
+<p>The <a class="text-link" href="/baseline/">baseline</a> is a larger, shared body of ordinary activity from lab hosts running scripted workloads. Once it is collected, every rule will be replayed against all of it. Its size is stated as events, hours and hosts, so "0 hits" always comes with "out of how much".</p>
 <p>Lab workloads are not production. A rule with no baseline hits can still be noisy somewhere else, and we say "0 hits in N events", never "no false positives".</p>
 </section>
 <section class="panel prose"><h2 class="section-head">How results are produced</h2>
@@ -934,7 +934,7 @@ export function tiPage(ti) {
   const oldSel = score.versions.filter((v) => v.selection.id !== curSel.id).at(-1) ?? null;
   const recent = digests.filter((d) => d.date >= since).slice(0, 30);
   const recentTotal = recent.reduce((a, d) => a + (d.indicators ?? 0), 0);
-  const recentAvg = recent.length ? Math.floor(recentTotal / recent.length) : 0;
+  const recentAvg = recent.length ? Math.round(recentTotal / recent.length) : 0;
   const archiveSize = digests.length + reports.length + weeks.length;
   const months = [...new Set([...digests, ...reports, ...weeks].map((x) => monthOf(x.date)))].sort().reverse();
 
@@ -992,10 +992,10 @@ ${reports.length ? html`<section class="ti-section" id="highlighted-reports" ari
 ${feeds}
 <section class="ti-section" id="archive" aria-labelledby="archive-title">
 <div class="ti-head"><h2 id="archive-title">Archive</h2><span class="label">TLP:CLEAR</span></div>
-<p>Every digest and report published here. Search by malware family, feed tag, date or author. ${oldSel ? `Each digest says how it was counted: up to ${apDay(oldSel.to)}, ${oldSel.selection.label}; from ${apDay(since)}, ${curSel.label}.` : ''}</p>
+<p>Every digest and report published here. Search by malware family, feed tag, date or author. ${oldSel ? `Each digest says how it was counted: up to ${apDay(oldSel.to)}, ${oldSel.selection.label}; from ${apDay(since)}, ${curSel.label.replace(/^All/, 'all')}.` : ''}</p>
 <form class="ti-filters" role="search" data-ti-filters hidden>
 <label class="ti-search"><span class="visually-hidden">Search the archive</span>${icon('search', 16)}<input type="search" name="q" placeholder="Search, e.g. mirai, SmartLoader, Nov 28" autocomplete="off"></label>
-<label><span class="visually-hidden">Type</span><select name="type"><option value="">All types</option><option value="weekly">Weekly reports</option><option value="digest">Daily digests</option><option value="report">Highlighted reports</option></select></label>
+<label><span class="visually-hidden">Type</span><select name="type"><option value="">All types</option><option value="weekly">Weekly reports</option><option value="digest">Daily digests</option>${reports.length ? html`<option value="report">Highlighted reports</option>` : ''}</select></label>
 <label><span class="visually-hidden">Month</span><select name="month"><option value="">All months</option>${months.map((m) => html`<option value="${m}">${monthName.format(new Date(`${m}-01T00:00:00Z`))}</option>`)}</select></label>
 </form>
 <p class="meta-count" data-ti-count aria-live="polite"></p>

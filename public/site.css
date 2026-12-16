@@ -101,7 +101,7 @@ main:focus { outline: none; }
 .hero-grid { display: grid; grid-template-columns: minmax(0, 515px) minmax(0, 515px); justify-content: space-between; gap: 40px; }
 .hero h1 { font-size: 50px; line-height: 1.1; letter-spacing: normal; }
 .kicker { font-size: 12px; line-height: 1.2; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); margin-bottom: 16px; }
-.hero-blurb { color: #fff; font-size: 18px; line-height: 1.4; }
+.hero-blurb { color: #fff; font-size: 18px; line-height: 1.4; overflow-wrap: anywhere; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
 .hero-side .btn-row:first-child { margin-top: 0; }
 
