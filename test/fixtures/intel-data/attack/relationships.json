@@ -1,0 +1,23 @@
+[
+ {
+  "from": "G0001",
+  "rel": "uses",
+  "to": "T1059.006",
+  "procedure": "Fixture Group ran Python from <DOMAIN>."
+ },
+ {
+  "from": "G0001",
+  "rel": "uses",
+  "to": "T1566"
+ },
+ {
+  "from": "G0001",
+  "rel": "uses",
+  "to": "S0001"
+ },
+ {
+  "from": "C0001",
+  "rel": "attributed-to",
+  "to": "G0001"
+ }
+]

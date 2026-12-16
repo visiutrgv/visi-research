@@ -1,0 +1,20 @@
+[
+ {
+  "id": "v1",
+  "name": "CVE-2026-0001",
+  "cisa_kev": true,
+  "targeted_by": [
+   "oc-actor-1"
+  ],
+  "reported_with": [
+   "oc-actor-1"
+  ]
+ },
+ {
+  "id": "v2",
+  "name": "CVE-2026-0002",
+  "cisa_kev": true,
+  "targeted_by": [],
+  "reported_with": []
+ }
+]

@@ -1,0 +1,120 @@
+{
+ "source": "VISI evidence",
+ "notes": "Hand-written.",
+ "countries": [
+  {
+   "iso2": "US",
+   "name": "United States",
+   "reports": 5,
+   "actors": [
+    {
+     "id": "school-spider",
+     "name": "School Spider",
+     "count": 4,
+     "reports": [
+      "r1",
+      "r2",
+      "r3",
+      "r4"
+     ]
+    }
+   ],
+   "malware": [
+    {
+     "id": "fixtureloader",
+     "opencti_id": "oc-mal-1",
+     "name": "FixtureLoader",
+     "attack_id": "S0001",
+     "count": 2,
+     "reports": [
+      "r1",
+      "r4"
+     ]
+    },
+    {
+     "id": "abuseonlymalwarex",
+     "opencti_id": "oc-mal-abuse",
+     "name": "AbuseOnlyMalwareX",
+     "attack_id": null,
+     "count": 1,
+     "reports": [
+      "r5"
+     ]
+    }
+   ]
+  },
+  {
+   "iso2": "FR",
+   "name": "France",
+   "reports": 1,
+   "actors": [
+    {
+     "id": "school-spider",
+     "name": "School Spider",
+     "count": 1,
+     "reports": [
+      "r1"
+     ]
+    }
+   ],
+   "malware": []
+  },
+  {
+   "iso2": "zz",
+   "name": "Nowhere",
+   "reports": 1,
+   "actors": [],
+   "malware": []
+  }
+ ],
+ "sectors": [
+  {
+   "name": "Education",
+   "reports": 5,
+   "actors": [
+    {
+     "id": "school-spider",
+     "name": "School Spider",
+     "count": 5,
+     "reports": [
+      "r1",
+      "r3",
+      "r4",
+      "r5",
+      "r6"
+     ]
+    }
+   ],
+   "malware": [
+    {
+     "id": "fixtureloader",
+     "opencti_id": "oc-mal-1",
+     "name": "FixtureLoader",
+     "attack_id": "S0001",
+     "count": 2,
+     "reports": [
+      "r1",
+      "r4"
+     ]
+    },
+    {
+     "id": "abuseonlymalwarex",
+     "opencti_id": "oc-mal-abuse",
+     "name": "AbuseOnlyMalwareX",
+     "attack_id": null,
+     "count": 1,
+     "reports": [
+      "r5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "..",
+   "reports": 1,
+   "actors": [],
+   "malware": []
+  }
+ ],
+ "regions": []
+}

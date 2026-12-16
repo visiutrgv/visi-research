@@ -1,0 +1,13 @@
+[
+ {
+  "id": "S0001",
+  "name": "FixtureTool",
+  "type": "tool",
+  "aliases": [],
+  "platforms": [
+   "Windows"
+  ],
+  "description": "A fixture tool.",
+  "url": "https://attack.mitre.org/software/S0001"
+ }
+]

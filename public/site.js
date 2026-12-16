@@ -7,6 +7,9 @@
 // 6. The mobile menu closes on Escape and when a link in it is followed; while open it keeps focus and stops the page scrolling.
 // 7. People: hover, focus or tap a name to see the member's VISI profile card (from the hub's public
 //    author endpoint, as on visiutrgv.org's blog). A name with no public profile stays plain text.
+// 9. List filter (intel tables): search, select filters and sort over rows, synced to the URL.
+// 10. Metric switch: buttons that set data-metric on the element they control (the map).
+// 11. The "⋯" menu: Escape or a click outside closes it; "Copy link" copies the page address.
 (function () {
   'use strict';
 
@@ -449,4 +452,120 @@
   });
   window.addEventListener('scroll', function () { if (owner && card) place(owner); }, { passive: true });
   window.addEventListener('resize', function () { if (owner && card) place(owner); });
+})();
+
+/* 9. list filter */
+(function () {
+  'use strict';
+
+  var form = document.querySelector('form[data-list-filter]');
+  var body = document.querySelector('[data-list]');
+  if (!form || !body) return;
+  var count = document.querySelector('[data-list-count]');
+  var empty = document.querySelector('[data-list-empty]');
+  var rows = Array.prototype.slice.call(body.children);
+  var controls = Array.prototype.filter.call(form.elements, function (el) { return el.name; });
+
+  // Values come back from the URL only when the form offers them.
+  var params = new URLSearchParams(location.search);
+  controls.forEach(function (el) {
+    if (!params.has(el.name)) return;
+    var v = params.get(el.name);
+    if (el.tagName !== 'SELECT' || Array.prototype.some.call(el.options, function (o) { return o.value === v; })) el.value = v;
+  });
+
+  var tokens = function (row, name) { return (row.getAttribute('data-' + name) || '').split(' '); };
+
+  var render = function () {
+    var words = '';
+    var filters = [];
+    var sort = null;
+    controls.forEach(function (el) {
+      if (el.name === 'q') words = el.value.toLowerCase().trim();
+      else if (el.name === 'sort') sort = el.value;
+      else if (el.value) filters.push([el.name, el.value]);
+    });
+    var parts = words.split(/\s+/).filter(Boolean);
+    var shown = 0;
+    rows.forEach(function (row) {
+      var search = row.getAttribute('data-search') || '';
+      var ok = parts.every(function (w) { return search.indexOf(w) !== -1; }) &&
+        filters.every(function (f) { return tokens(row, f[0]).indexOf(f[1]) !== -1; });
+      row.hidden = !ok;
+      if (ok) shown++;
+    });
+    if (sort) {
+      var key = 'data-sort-' + sort;
+      var byName = function (a, b) { return (a.getAttribute('data-sort-name') || '').localeCompare(b.getAttribute('data-sort-name') || ''); };
+      rows.slice().sort(function (a, b) {
+        if (sort === 'name') return byName(a, b);
+        return (Number(b.getAttribute(key)) || 0) - (Number(a.getAttribute(key)) || 0) || byName(a, b);
+      }).forEach(function (row) { body.appendChild(row); });
+    }
+    if (count) {
+      var noun = function (n) { return n === 1 ? count.getAttribute('data-one') : count.getAttribute('data-many'); };
+      count.textContent = shown === rows.length ? rows.length + ' ' + noun(rows.length) : shown + ' of ' + rows.length + ' ' + noun(rows.length) + ' match';
+    }
+    if (empty) empty.hidden = shown > 0;
+
+    var next = new URLSearchParams();
+    controls.forEach(function (el) {
+      var first = el.tagName === 'SELECT' && el.options.length ? el.options[0].value : '';
+      if (el.value.trim() && el.value !== first) next.set(el.name, el.value.trim());
+    });
+    var query = next.toString();
+    history.replaceState(null, '', location.pathname + (query ? '?' + query : '') + location.hash);
+  };
+  form.addEventListener('input', render);
+  form.addEventListener('change', render);
+  form.addEventListener('submit', function (event) { event.preventDefault(); });
+  form.hidden = false;
+  render();
+})();
+
+/* 10. metric switch */
+(function () {
+  'use strict';
+
+  document.querySelectorAll('[data-metric-switch]').forEach(function (sw) {
+    var buttons = Array.prototype.slice.call(sw.querySelectorAll('button[data-value]'));
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function () {
+        var target = document.getElementById(b.getAttribute('aria-controls'));
+        if (target) target.setAttribute('data-metric', b.getAttribute('data-value'));
+        buttons.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      });
+    });
+    sw.hidden = false;
+  });
+})();
+
+/* 11. "⋯" menu */
+(function () {
+  'use strict';
+
+  var menus = Array.prototype.slice.call(document.querySelectorAll('details.more-menu'));
+  if (!menus.length) return;
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') return;
+    menus.forEach(function (m) {
+      if (!m.open) return;
+      m.open = false;
+      m.querySelector('summary').focus();
+    });
+  });
+  document.addEventListener('click', function (event) {
+    menus.forEach(function (m) { if (m.open && !m.contains(event.target)) m.open = false; });
+  });
+  if (!navigator.clipboard) return;
+  document.querySelectorAll('[data-copy-url]').forEach(function (b) {
+    b.hidden = false;
+    b.addEventListener('click', function () {
+      var label = b.textContent;
+      navigator.clipboard.writeText(location.href).then(function () {
+        b.textContent = 'Link copied';
+        setTimeout(function () { b.textContent = label; }, 1500);
+      });
+    });
+  });
 })();

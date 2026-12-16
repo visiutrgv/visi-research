@@ -1,6 +1,7 @@
 # data/
 
 Public data for the VISI Research intel app (visiutrgv.org/research/intel/).
+The site build reads this folder through `node build.mjs --intel data` (the Intel pages and `intel/data/*.json`).
 Everything here is published on a public site, so it is TLP:CLEAR only and
 carries no raw malware, credentials, e-mail addresses, private IPs or images.
 Third-party report text is not copied: titles, vendor names, dates, URLs and at

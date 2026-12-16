@@ -1,0 +1,24 @@
+[
+ {
+  "uuid": "misp-uuid-1",
+  "name": "Fixture Group",
+  "synonyms": [
+   "G0001"
+  ],
+  "attack_ids": [
+   "G0001"
+  ],
+  "country": "RU",
+  "country_name": "Russia",
+  "state_sponsor": null,
+  "attribution_confidence": 50,
+  "victims": [
+   "France"
+  ],
+  "target_categories": [
+   "Education"
+  ],
+  "incident_type": null,
+  "refs": []
+ }
+]

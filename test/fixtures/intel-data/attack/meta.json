@@ -1,0 +1,7 @@
+{
+ "source": "MITRE ATT&CK Enterprise",
+ "version": "20.1",
+ "attribution": "© 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation.",
+ "terms": "https://attack.mitre.org/resources/legal-and-branding/terms-of-use/",
+ "notes": "Fixture subset."
+}
