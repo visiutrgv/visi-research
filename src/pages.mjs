@@ -35,10 +35,48 @@ export function tactics(rule) {
     });
 }
 
-const techLinks = (rule, names) =>
-  techniques(rule).map(
-    (t, i) => html`${i ? ', ' : ''}<a class="text-link" href="${t.url}">${t.id}</a>${names?.[t.id] ? html` <span class="muted">${names[t.id]}</span>` : ''}`,
+// One technique per item. With the intel section built, a technique links to its page there
+// and ATT&CK's page is the second link, named for the technique.
+const techLinks = (rule, names, intel = null) =>
+  html`<ul class="chip-list">${techniques(rule).map((t) => {
+    const name = names?.[t.id] ?? intel?.techById?.get(t.id)?.name ?? null;
+
+    return intel?.techPages?.has(t.id)
+      ? html`<li><a class="text-link" href="/intel/attack/${t.id}/">${t.id}</a>${name ? html` <span class="muted">${name}</span>` : ''}<a class="m-sub" href="${t.url}" aria-label="${t.id} on ATT&amp;CK">On ATT&amp;CK</a></li>`
+      : html`<li><a class="text-link" href="${t.url}">${t.id}</a>${names?.[t.id] ? html` <span class="muted">${names[t.id]}</span>` : ''}</li>`;
+  })}</ul>`;
+
+/**
+ * The intel actors whose technique lists hold the rule's techniques: the top 10 by how
+ * many they hold, then by name. [{ actor, ids }].
+ */
+export function groupsForRule(rule, intel, { top = 10 } = {}) {
+  if (!intel?.actors) return [];
+
+  const ids = [...new Set(techniques(rule).map((t) => t.id))];
+
+  return intel.actors
+    .map((actor) => ({ actor, ids: ids.filter((id) => actor.techSet?.has(id)) }))
+    .filter((x) => x.ids.length)
+    .sort((a, b) => b.ids.length - a.ids.length || String(a.actor.name).localeCompare(String(b.actor.name)))
+    .slice(0, top);
+}
+
+function groupsPanel(rule, intel) {
+  const rows = groupsForRule(rule, intel);
+
+  if (!rows.length) return '';
+
+  const terms = safeUrl(intel.meta?.attack?.terms);
+
+  return panel(
+    'Groups known to use these techniques',
+    html`<div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Actor</th><th scope="col">Techniques matched</th></tr></thead><tbody>${rows.map(
+      ({ actor, ids }) => html`<tr><th scope="row"><a class="m-name text-link" href="/intel/actors/${actor.id}/">${actor.name}</a>${actor.ids?.attack ? html`<span class="m-sub">${actor.ids.attack}</span>` : ''}</th><td>${ids.join(', ')}</td></tr>`,
+    )}</tbody></table></div><p class="note">From each actor's ATT&amp;CK and VISI evidence technique lists. Using a technique is not the same as being seen by this rule. ${intel.meta?.attack?.attribution ?? ''}${terms ? html` <a class="text-link" href="${terms}">Terms of use</a>` : ''}</p>`,
+    { aside: html`<a class="text-link" href="/intel/actors/">All actors</a>` },
   );
+}
 
 /** Paragraphs from a YAML block scalar: blank lines split, single newlines join. */
 function paragraphs(text) {
@@ -630,7 +668,7 @@ function downloads(r) {
   }</ul>`;
 }
 
-export function rulePage(site, r) {
+export function rulePage(site, r, intel = null) {
   const rule = r.rule;
   const parsed = parseDetection(rule.detection);
   const status = ruleStatus(r, site.manifest);
@@ -643,7 +681,7 @@ export function rulePage(site, r) {
 
   const src = evidenceSource(site, r);
   const facts = html`<dl class="facts">
-<dt>ATT&amp;CK</dt><dd>${techniques(rule).length ? techLinks(rule, site.attackNames) : html`<span class="muted">none tagged</span>`}</dd>
+<dt>ATT&amp;CK</dt><dd>${techniques(rule).length ? techLinks(rule, site.attackNames, intel) : html`<span class="muted">none tagged</span>`}</dd>
 <dt>Tactic</dt><dd>${tactics(rule).join(', ') || '-'}</dd>
 <dt>Level</dt><dd>${str(rule.level) || '-'}</dd>
 <dt>Status</dt><dd>${str(rule.status) || '-'}</dd>
@@ -680,6 +718,7 @@ ${testList(r, 'benign') ? html`<h3 class="sub-head">By benign test</h3>${testLis
 ${fps.length ? html`<h3>Known false positives</h3><ul class="tight">${fps.map((f) => html`<li>${str(f)}</li>`)}</ul>` : ''}
 ${refs.length ? html`<h3>References</h3><ul class="tight refs">${refs.map((u) => html`<li><a class="text-link" href="${u}">${u}</a></li>`)}</ul>` : ''}
 </section>
+${groupsPanel(rule, intel)}
 ${panel('What it catches', html`${catches}${testList(r, 'true_positive') ? html`<h3 class="sub-head">By lab emulation step</h3>${testList(r, 'true_positive')}` : ''}`)}
 ${panel('Benign tests', benign)}
 ${baselineSample(r, parsed)}
@@ -849,14 +888,38 @@ export function methodologyPage() {
 </div>`)}`;
 }
 
-export function licensePage() {
+const ISC_NOTICE = `Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.`;
+
+/** The terms of the data the intel pages show, and the map's notices. */
+function thirdPartyData(intel) {
+  const m = intel.meta;
+  const attackTerms = safeUrl(m.attack?.terms);
+  const mispLicense = safeUrl(m.misp?.license_url);
+
+  return html`<section class="panel prose" id="third-party"><h2 class="section-head">Third-party data</h2>
+<ul class="tight">
+<li>MITRE ATT&amp;CK${m.attack?.version ? ` ${m.attack.version}` : ''}: ${m.attack?.attribution ?? 'The MITRE Corporation.'}${attackTerms ? html` <a class="text-link" href="${attackTerms}">Terms of use</a>` : ''}</li>
+<li>MISP Galaxy threat-actor data: dual-licensed CC0-1.0 or BSD-2-Clause.${mispLicense ? html` <a class="text-link" href="${mispLicense}">License</a>` : ''}</li>
+<li>CISA Known Exploited Vulnerabilities catalog: a U.S. Government work, public domain in the U.S.</li>
+<li>Map shapes: Natural Earth, public domain, through the world-atlas package${intel.geoVersion ? ` ${intel.geoVersion}` : ''}, under the ISC license below.</li>
+</ul>
+<h3 class="sub-head">world-atlas</h3>
+<p>Copyright 2013-2019 Michael Bostock</p>
+${ISC_NOTICE.split('\n\n').map((p) => html`<p>${p}</p>`)}
+</section>`;
+}
+
+export function licensePage(site = null, intel = null) {
   return html`${pageHero({ title: 'License', strip: false })}${sheet(html`<section class="panel prose">
 <p>The rules, tools and recorded data in <a class="text-link" href="${REPO}">visi-detections</a> are licensed under the <a class="text-link" href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>. See its <a class="text-link" href="${REPO}/blob/main/LICENSE">LICENSE</a> file.</p>
 <p>Data copied or derived from <a class="text-link" href="https://github.com/splunk/attack_data">splunk/attack_data</a> keeps that project's Apache-2.0 license and is marked where it is used.</p>
 <p>The pages on this site are built from that repository, so the rules, queries and events shown here are under the same license. You may use them, change them and share them, including commercially, as long as you keep the license and notices.</p>
 <p>Threat intelligence digests and reports are marked TLP:CLEAR: they may be shared publicly. TLP covers disclosure only; copyright and the terms of the source feeds still apply.</p>
 <p>The Plus Jakarta Sans typeface is used under the SIL Open Font License (<a class="text-link" href="/fonts/OFL.txt">OFL.txt</a>). Card artwork is drawn by this site's build; it is not photography.</p>
-</section>`)}`;
+</section>
+${intel ? thirdPartyData(intel) : ''}`)}`;
 }
 
 export function notFoundPage() {

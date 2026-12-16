@@ -1,0 +1,6 @@
+{
+ "source": "MISP Galaxy threat-actor cluster",
+ "commit": "af375c0418b4815159604c4d948c6ad3034b1052",
+ "license": "CC0-1.0 OR BSD-2-Clause (dual-licensed JSON, LICENSE.md at the pinned commit)",
+ "license_url": "https://github.com/MISP/misp-galaxy/blob/af375c0418b4815159604c4d948c6ad3034b1052/LICENSE.md"
+}

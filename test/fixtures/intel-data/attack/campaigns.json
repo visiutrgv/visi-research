@@ -1,0 +1,11 @@
+[
+ {
+  "id": "C0001",
+  "name": "Operation Fixture",
+  "aliases": [],
+  "first_seen": "2025-01-01",
+  "last_seen": "2025-02-01",
+  "description": "A fixture campaign.",
+  "url": "https://attack.mitre.org/campaigns/C0001"
+ }
+]

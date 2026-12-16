@@ -17,6 +17,7 @@ export const TURNSTILE_SITEKEY = '0x4AAAAAAGEpYMliJySXf9Ih';
 export const SECTIONS = [
   { href: '/detections/', label: 'Detections' },
   { href: '/threat-intelligence/', label: 'Threat Intelligence' },
+  { href: '/intel/', label: 'Intel' },
   { href: '/threat-intelligence/#weekly-reports', label: 'Weekly reports' },
   { href: '/threat-intelligence/#highlighted-reports', label: 'Highlighted reports' },
   { href: '/baseline/', label: 'Benign baseline' },
@@ -24,16 +25,19 @@ export const SECTIONS = [
   { href: '/methodology/', label: 'Methodology' },
 ];
 
-// Highlighted reports stay out of the shared navigation until the first one is published.
+// Highlighted reports stay out of the shared navigation until the first one is published,
+// and Intel until a build loads its data.
 let hasReports = true;
+let hasIntel = false;
 
-/** Called by the build before rendering: whether any highlighted report exists. */
-export function configureSections({ reports = true } = {}) {
+/** Called by the build before rendering: whether any highlighted report exists, and whether intel was loaded. */
+export function configureSections({ reports = true, intel = false } = {}) {
   hasReports = Boolean(reports);
+  hasIntel = Boolean(intel);
 }
 
 /** The sections shown in the strip and the menu. */
-export const sectionList = () => SECTIONS.filter((s) => hasReports || s.href !== '/threat-intelligence/#highlighted-reports');
+export const sectionList = () => SECTIONS.filter((s) => (hasReports || s.href !== '/threat-intelligence/#highlighted-reports') && (hasIntel || s.href !== '/intel/'));
 
 const PATHS = {
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
@@ -209,7 +213,7 @@ ${lists}
  * The page frame. recent: [{ href, title, meta }] for the footer.
  * url: the page's public URL, for canonical and Open Graph.
  */
-export function layout({ title, current = null, body, description = null, assets, recent = [], url = null, year = new Date().getUTCFullYear() }) {
+export function layout({ title, current = null, body, description = null, assets, recent = [], url = null, year = new Date().getUTCFullYear(), extraJs = [] }) {
   const fullTitle = title ? `${title} | VISI Research` : 'VISI Research: threat research and detections';
   const desc = description ?? 'Detection rules with their test evidence, daily indicators of compromise and weekly threat reports from VISI, a Texas nonprofit.';
   const menu = sectionList().map(({ href, label }) => html`<a class="menu-link"${current === href ? raw(' aria-current="page"') : ''} href="${href}">${label}</a>`);
@@ -284,7 +288,7 @@ ${subscribeForm()}
 </footer>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <script src="${esc(assets.js)}" defer></script>
-</body>
+${extraJs.map((name) => assets.extra?.[name]).filter(Boolean).map((src) => `<script src="${esc(src)}" defer></script>\n`).join('')}</body>
 </html>
 `;
 }

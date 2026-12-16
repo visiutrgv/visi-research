@@ -189,7 +189,7 @@ jobs:
         run: node tools/upstream.mjs --detections detections --out upstream-state.json
 
       - name: Build
-        run: node build.mjs --detections detections --evidence evidence --history history.json --upstream-state upstream-state.json --ti visi --base /research/ --out dist
+        run: node build.mjs --detections detections --evidence evidence --history history.json --upstream-state upstream-state.json --ti visi --intel data --base /research/ --out dist
 
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1,0 +1,368 @@
+[
+ {
+  "id": "fixture-group-g0001",
+  "name": "Fixture Group",
+  "aliases": [
+   "FG One",
+   "Testing Typhoon"
+  ],
+  "in_visi_evidence": false,
+  "in_opencti": false,
+  "ids": {
+   "attack": "G0001",
+   "opencti": [],
+   "misp": "misp-uuid-1"
+  },
+  "description": "Fixture Group sends mail from <DOMAIN> addresses to schools.",
+  "attack_url": "https://attack.mitre.org/groups/G0001",
+  "origin": {
+   "iso2": "RU",
+   "country": "Russia",
+   "label": "attributed origin",
+   "source": "MISP Galaxy",
+   "basis": "attack_id",
+   "state_sponsor": null,
+   "confidence": 50
+  },
+  "targeting": {
+   "source": "VISI evidence",
+   "evidence": null,
+   "countries": [],
+   "sectors": [],
+   "regions": []
+  },
+  "reference_targeting": {
+   "source": "MISP Galaxy (CFR)",
+   "victims": [
+    "France",
+    "Germany"
+   ],
+   "categories": [
+    "Education"
+   ]
+  },
+  "first_seen": null,
+  "last_seen": null,
+  "techniques": [
+   {
+    "id": "T1566",
+    "name": "Phishing",
+    "tactics": [
+     "initial-access"
+    ],
+    "sources": [
+     "attack"
+    ]
+   },
+   {
+    "id": "T1190",
+    "name": "Exploit Public-Facing Application",
+    "tactics": [
+     "initial-access"
+    ],
+    "sources": [
+     "attack"
+    ]
+   },
+   {
+    "id": "T1059",
+    "name": "Command and Scripting Interpreter",
+    "tactics": [
+     "execution"
+    ],
+    "sources": [
+     "attack"
+    ]
+   },
+   {
+    "id": "T1059.006",
+    "name": "Python",
+    "tactics": [
+     "execution"
+    ],
+    "sources": [
+     "attack"
+    ]
+   },
+   {
+    "id": "T1027",
+    "name": "Obfuscated Files or Information",
+    "tactics": [
+     "stealth"
+    ],
+    "sources": [
+     "attack"
+    ]
+   },
+   {
+    "id": "T1036",
+    "name": "Masquerading",
+    "tactics": [
+     "stealth"
+    ],
+    "sources": [
+     "attack"
+    ]
+   }
+  ],
+  "software": [
+   {
+    "id": "S0001",
+    "name": "FixtureTool"
+   }
+  ],
+  "campaigns": [
+   {
+    "id": "C0001",
+    "name": "Operation Fixture"
+   }
+  ]
+ },
+ {
+  "id": "school-spider",
+  "name": "School Spider",
+  "aliases": [
+   "Homework Kitten"
+  ],
+  "in_visi_evidence": true,
+  "in_opencti": true,
+  "ids": {
+   "attack": null,
+   "opencti": [
+    "oc-actor-1"
+   ],
+   "misp": null
+  },
+  "description": null,
+  "attack_url": null,
+  "origin": null,
+  "targeting": {
+   "source": "VISI evidence",
+   "evidence": 4,
+   "countries": [
+    {
+     "iso2": "US",
+     "name": "United States",
+     "count": 4,
+     "reports": [
+      "r1",
+      "r2",
+      "r3",
+      "r4"
+     ]
+    },
+    {
+     "iso2": "FR",
+     "name": "France",
+     "count": 1,
+     "reports": [
+      "r1"
+     ]
+    }
+   ],
+   "sectors": [
+    {
+     "name": "Education",
+     "count": 5,
+     "reports": [
+      "r1",
+      "r3",
+      "r4",
+      "r5",
+      "r6"
+     ]
+    }
+   ],
+   "regions": []
+  },
+  "reference_targeting": null,
+  "first_seen": null,
+  "last_seen": null,
+  "techniques": [
+   {
+    "id": "T1566",
+    "name": "Phishing",
+    "tactics": [
+     "initial-access"
+    ],
+    "sources": [
+     "attack"
+    ]
+   },
+   {
+    "id": "T1190",
+    "name": "Exploit Public-Facing Application",
+    "tactics": [
+     "initial-access"
+    ],
+    "sources": [
+     "attack"
+    ]
+   },
+   {
+    "id": "T1059",
+    "name": "Command and Scripting Interpreter",
+    "tactics": [
+     "execution"
+    ],
+    "sources": [
+     "attack"
+    ]
+   },
+   {
+    "id": "T1059.006",
+    "name": "Python",
+    "tactics": [
+     "execution"
+    ],
+    "sources": [
+     "attack"
+    ]
+   },
+   {
+    "id": "T1027",
+    "name": "Obfuscated Files or Information",
+    "tactics": [
+     "stealth"
+    ],
+    "sources": [
+     "attack"
+    ]
+   }
+  ],
+  "software": [],
+  "campaigns": []
+ },
+ {
+  "id": "hostile-panda",
+  "name": "<script>alert(1)</script> Panda",
+  "aliases": [
+   "<img src=x onerror=alert(2)>"
+  ],
+  "in_visi_evidence": false,
+  "in_opencti": false,
+  "ids": {
+   "attack": null,
+   "opencti": [],
+   "misp": "misp-uuid-2"
+  },
+  "description": null,
+  "attack_url": "javascript:alert(3)",
+  "origin": {
+   "iso2": "CN",
+   "country": "China",
+   "label": "attributed origin",
+   "source": "MISP Galaxy",
+   "basis": "name",
+   "state_sponsor": null,
+   "confidence": null
+  },
+  "targeting": {
+   "source": "VISI evidence",
+   "evidence": null,
+   "countries": [],
+   "sectors": [],
+   "regions": []
+  },
+  "reference_targeting": null,
+  "first_seen": null,
+  "last_seen": null,
+  "techniques": [
+   {
+    "id": "T1566",
+    "name": "Phishing",
+    "tactics": [
+     "initial-access"
+    ],
+    "sources": [
+     "attack"
+    ]
+   }
+  ],
+  "software": [],
+  "campaigns": []
+ },
+ {
+  "id": "old-bear",
+  "name": "Old Bear",
+  "aliases": [],
+  "in_visi_evidence": false,
+  "in_opencti": false,
+  "ids": {
+   "attack": null,
+   "opencti": [],
+   "misp": null
+  },
+  "description": null,
+  "attack_url": null,
+  "origin": {
+   "iso2": "RU",
+   "country": "Russia",
+   "label": "attributed origin",
+   "source": "MISP Galaxy",
+   "basis": "name",
+   "state_sponsor": "Russia",
+   "confidence": 70
+  },
+  "targeting": {
+   "source": "VISI evidence",
+   "evidence": null,
+   "countries": [],
+   "sectors": [],
+   "regions": []
+  },
+  "reference_targeting": null,
+  "first_seen": null,
+  "last_seen": null,
+  "techniques": [
+   {
+    "id": "T1562.001",
+    "name": null,
+    "tactics": [],
+    "sources": [
+     "visi"
+    ]
+   },
+   {
+    "id": "T1027",
+    "name": "Obfuscated Files or Information",
+    "tactics": [
+     "stealth"
+    ],
+    "sources": [
+     "attack"
+    ]
+   }
+  ],
+  "software": [],
+  "campaigns": []
+ },
+ {
+  "id": "Bad Name",
+  "name": "Bad id actor",
+  "aliases": [],
+  "in_visi_evidence": false,
+  "in_opencti": false,
+  "ids": {
+   "attack": null,
+   "opencti": [],
+   "misp": null
+  },
+  "description": null,
+  "attack_url": null,
+  "origin": null,
+  "targeting": {
+   "source": "VISI evidence",
+   "evidence": null,
+   "countries": [],
+   "sectors": [],
+   "regions": []
+  },
+  "reference_targeting": null,
+  "first_seen": null,
+  "last_seen": null,
+  "techniques": [],
+  "software": [],
+  "campaigns": []
+ }
+]

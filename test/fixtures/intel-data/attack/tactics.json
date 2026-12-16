@@ -1,0 +1,26 @@
+[
+ {
+  "id": "TA0001",
+  "name": "Initial Access",
+  "shortname": "initial-access",
+  "order": 2,
+  "description": "Getting in.",
+  "url": "https://attack.mitre.org/tactics/TA0001"
+ },
+ {
+  "id": "TA0002",
+  "name": "Execution",
+  "shortname": "execution",
+  "order": 3,
+  "description": "Running code.",
+  "url": "https://attack.mitre.org/tactics/TA0002"
+ },
+ {
+  "id": "TA0005",
+  "name": "Stealth",
+  "shortname": "stealth",
+  "order": 6,
+  "description": "Hiding.",
+  "url": "https://attack.mitre.org/tactics/TA0005"
+ }
+]

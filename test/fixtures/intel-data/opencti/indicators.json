@@ -1,0 +1,9 @@
+[
+ {
+  "value": "evilfixture[.]example",
+  "type": "Domain-Name",
+  "feeds": [
+   "fixture"
+  ]
+ }
+]

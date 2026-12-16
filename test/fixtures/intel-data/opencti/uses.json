@@ -1,0 +1,72 @@
+[
+ {
+  "id": "u1",
+  "type": "uses",
+  "from": {
+   "id": "oc-actor-1",
+   "type": "Intrusion-Set",
+   "name": "School Spider"
+  },
+  "to": {
+   "id": "oc-mal-1",
+   "type": "Malware",
+   "name": "FixtureLoader"
+  },
+  "created_by": "AlienVault",
+  "marking": "TLP:CLEAR",
+  "evidence": [
+   {
+    "report_id": "r1"
+   },
+   {
+    "report_id": "r4"
+   }
+  ],
+  "reports_total": 2
+ },
+ {
+  "id": "u2",
+  "type": "uses",
+  "from": {
+   "id": "oc-actor-1",
+   "type": "Intrusion-Set",
+   "name": "School Spider"
+  },
+  "to": {
+   "id": "oc-mal-abuse",
+   "type": "Malware",
+   "name": "AbuseOnlyMalwareX"
+  },
+  "created_by": "AlienVault",
+  "marking": "TLP:CLEAR",
+  "evidence": [
+   {
+    "report_id": "r5"
+   }
+  ],
+  "reports_total": 1
+ },
+ {
+  "id": "u3",
+  "type": "uses",
+  "from": {
+   "id": "oc-actor-1",
+   "type": "Intrusion-Set",
+   "name": "School Spider"
+  },
+  "to": {
+   "id": "ap-1",
+   "type": "Attack-Pattern",
+   "name": "T1059.006",
+   "mitre_id": "T1059.006"
+  },
+  "created_by": "AlienVault",
+  "marking": "TLP:CLEAR",
+  "evidence": [
+   {
+    "report_id": "r1"
+   }
+  ],
+  "reports_total": 1
+ }
+]

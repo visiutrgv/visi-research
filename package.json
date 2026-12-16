@@ -13,5 +13,8 @@
   "dependencies": {
     "marked": "^15.0.12",
     "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "world-atlas": "2.0.2"
   }
 }
