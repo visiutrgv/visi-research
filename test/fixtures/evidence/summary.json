@@ -1,0 +1,7 @@
+{
+ "generated": "2026-12-16T06:00:00Z",
+ "zircolite": "v4.11.0",
+ "rules": {
+  "test_rule_alpha": {"passed": true, "tp_files": 1, "tp_matches": 3, "benign_files": 1, "benign_matches": 0, "baseline_matches": 0, "failures": 0}
+ }
+}

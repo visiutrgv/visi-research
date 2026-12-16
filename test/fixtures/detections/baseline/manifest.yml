@@ -1,0 +1,22 @@
+about: Fixture baseline <hosts>.
+max_matches: 0
+hosts:
+  - {name: base-web-01, role: "Web <server>", os: Debian 13}
+  - {name: base-build-01, role: Build server, os: Debian 13}
+chunks:
+  - path: 2026-12-16/base-web-01-sysmon_linux.log.gz
+    url: https://github.com/visiutrgv/visi-detections/releases/download/baseline-linux/2026-12-16_base-web-01-sysmon_linux.log.gz
+    sha256: 1111111111111111111111111111111111111111111111111111111111111111
+    host: base-web-01
+    format: sysmon_linux
+    start: '2026-12-16T00:00:00Z'
+    end: '2026-12-17T00:00:00Z'
+    events: 50000
+  - path: 2026-12-16/base-build-01-sysmon_linux.log.gz
+    url: javascript:alert(1)
+    sha256: 2222222222222222222222222222222222222222222222222222222222222222
+    host: base-build-01
+    format: sysmon_linux
+    start: '2026-12-16T00:00:00Z'
+    end: '2026-12-18T00:00:00Z'
+    events: 70000

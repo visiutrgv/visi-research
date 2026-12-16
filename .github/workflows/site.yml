@@ -1,0 +1,108 @@
+name: site
+# Builds research.visiutrgv.org. The site reruns the replay itself before each
+# build, so the results it shows are the ones anyone gets from the same data.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  # Fallback only: the build reads the pin from visi-detections' own workflow.
+  ZIRCOLITE_SHA: b5e15df09eb0e1eb9d812b36a11a8ecef97817e3 # v4.11.0
+
+jobs:
+  build:
+    name: Replay and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The branch shown is main; the repository variable DETECTIONS_REF can
+      # point at another branch while a change waits to merge.
+      - name: Check out visi-detections
+        uses: actions/checkout@v4
+        with:
+          repository: visiutrgv/visi-detections
+          ref: ${{ vars.DETECTIONS_REF || 'main' }}
+          path: detections
+          lfs: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Use the Zircolite commit visi-detections pins
+        run: |
+          sha=$(grep -oE 'ZIRCOLITE_SHA:[[:space:]]*[0-9a-f]{40}' detections/.github/workflows/detections.yml | grep -oE '[0-9a-f]{40}' || true)
+          if [ -n "$sha" ]; then echo "ZIRCOLITE_SHA=$sha" >> "$GITHUB_ENV"; fi
+
+      - name: Install Zircolite
+        run: |
+          git clone -q https://github.com/wagga40/Zircolite.git /tmp/zircolite
+          git -C /tmp/zircolite checkout -q "$ZIRCOLITE_SHA"
+          python -m venv /tmp/zv && /tmp/zv/bin/pip install -q /tmp/zircolite pyyaml
+
+      - name: Cache baseline downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/visi-baseline
+          key: baseline-${{ hashFiles('detections/baseline/manifest.yml') }}
+          restore-keys: baseline-
+
+      # A failing rule must still publish its red result, so this step may fail
+      # without stopping the build. Without evidence the pages say "not run yet".
+      - name: Replay every rule
+        continue-on-error: true
+        working-directory: detections
+        run: |
+          /tmp/zv/bin/python tools/sigma_test.py --zircolite /tmp/zircolite/zircolite.py \
+            --evidence "$GITHUB_WORKSPACE/evidence" --baseline-cache "$HOME/.cache/visi-baseline"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test
+
+      - name: CI history
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/history.mjs --branch "${{ vars.DETECTIONS_REF || 'main' }}" --out history.json
+
+      - name: Upstream state
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/upstream.mjs --detections detections --out upstream-state.json
+
+      - name: Build
+        run: node build.mjs --detections detections --evidence evidence --history history.json --upstream-state upstream-state.json --out dist
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

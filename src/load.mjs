@@ -1,0 +1,263 @@
+// Reads everything the site is built from: the visi-detections checkout, the
+// evidence the replay wrote, and the optional CI history and upstream state.
+// Every input may be missing or broken; what can't be read becomes null and a
+// warning, and the pages then say "not run yet" instead of guessing.
+
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { parse } from 'yaml';
+
+/** Rule names become URL paths and file names, so only plain ones are used. */
+export const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,120}$/;
+
+function readText(path) {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+function readYaml(path, warnings) {
+  const text = readText(path);
+
+  if (text === null) return null;
+
+  try {
+    return parse(text);
+  } catch (e) {
+    warnings.push(`${path}: not valid YAML (${e.message.split('\n')[0]})`);
+
+    return null;
+  }
+}
+
+function readJson(path, warnings) {
+  const text = readText(path);
+
+  if (text === null) return null;
+
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    warnings.push(`${path}: not valid JSON (${e.message})`);
+
+    return null;
+  }
+}
+
+const isDir = (p) => {
+  try {
+    return statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+/** First file named `name` anywhere under `dir`. */
+function findFile(dir, name) {
+  if (!isDir(dir)) return null;
+
+  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    const p = join(dir, entry.name);
+
+    if (entry.isDirectory()) {
+      const hit = findFile(p, name);
+
+      if (hit) return hit;
+    } else if (entry.name === name) {
+      return p;
+    }
+  }
+
+  return null;
+}
+
+const posix = (p) => p.replaceAll('\\', '/');
+
+/** "true_positive", "True positive" -> "true positive". */
+export const normCase = (c) => String(c ?? '').toLowerCase().replaceAll('_', ' ').trim();
+
+/** The upstream file is a list of entries, or an object with them under a key or by rule. */
+function upstreamEntries(data) {
+  if (!data) return [];
+
+  let list = Array.isArray(data) ? data : Array.isArray(data.entries) ? data.entries : Array.isArray(data.submissions) ? data.submissions : null;
+
+  if (!list && typeof data === 'object') {
+    list = Object.entries(data).flatMap(([rule, v]) => (Array.isArray(v) ? v : [v]).map((e) => ({ rule, ...(e && typeof e === 'object' ? e : {}) })));
+  }
+
+  return (list ?? []).filter((e) => e && typeof e === 'object' && e.rule);
+}
+
+/** Wall-clock hours the chunks cover; chunks that overlap (several hosts, same day) count once, as in sigma_test.py. */
+export function coveredHours(chunks) {
+  const spans = chunks
+    .map((c) => [Date.parse(c.start), Date.parse(c.end)])
+    .filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && b > a)
+    .sort((x, y) => x[0] - y[0]);
+  let total = 0;
+  let cur = null;
+
+  for (const [a, b] of spans) {
+    if (!cur || a > cur[1]) {
+      if (cur) total += cur[1] - cur[0];
+      cur = [a, b];
+    } else {
+      cur[1] = Math.max(cur[1], b);
+    }
+  }
+
+  if (cur) total += cur[1] - cur[0];
+
+  return Math.round((total / 3_600_000) * 100) / 100;
+}
+
+/** The baseline manifest, with each chunk's hours and the totals worked out. */
+export function summarizeManifest(manifest) {
+  if (!manifest || typeof manifest !== 'object') return null;
+
+  const chunks = (Array.isArray(manifest.chunks) ? manifest.chunks : []).filter((c) => c && typeof c === 'object').map((c) => {
+    const start = Date.parse(c.start);
+    const end = Date.parse(c.end);
+    const hours = Number.isFinite(start) && Number.isFinite(end) && end > start ? (end - start) / 3_600_000 : null;
+
+    return { ...c, hours, events: Number.isFinite(Number(c.events)) ? Number(c.events) : null };
+  });
+  const starts = chunks.map((c) => Date.parse(c.start)).filter(Number.isFinite);
+  const ends = chunks.map((c) => Date.parse(c.end)).filter(Number.isFinite);
+
+  return {
+    about: manifest.about ?? '',
+    maxMatches: manifest.max_matches ?? 0,
+    hosts: (Array.isArray(manifest.hosts) ? manifest.hosts : []).filter((h) => h && typeof h === 'object'),
+    chunks,
+    totals: {
+      chunks: chunks.length,
+      events: chunks.reduce((a, c) => a + (c.events ?? 0), 0),
+      hours: coveredHours(chunks),
+      hosts: new Set(chunks.map((c) => c.host).filter(Boolean)).size,
+      first: starts.length ? new Date(Math.min(...starts)).toISOString() : null,
+      last: ends.length ? new Date(Math.max(...ends)).toISOString() : null,
+    },
+  };
+}
+
+/** CI results of one rule in one run: 'pass', 'fail' or null (not in that run). */
+export function ciStatus(run, rule) {
+  const mine = (run?.results ?? []).filter((r) => r && r.rule === rule && (r.engine ?? 'sigma') === 'sigma');
+
+  if (!mine.length) return null;
+  if (mine.some((r) => r.result === 'fail')) return 'fail';
+  if (mine.some((r) => r.result === 'pass')) return 'pass';
+
+  return 'skip';
+}
+
+export function loadSite({ detections, evidence = null, history = null, upstreamState = null }) {
+  const warnings = [];
+
+  if (!detections || !isDir(detections)) throw new Error(`--detections ${detections}: not a folder`);
+
+  const attackNames = readYaml(join(detections, 'tools', 'attack_names.yml'), warnings) ?? {};
+  const manifest = summarizeManifest(readYaml(join(detections, 'baseline', 'manifest.yml'), warnings));
+  const upstream = upstreamEntries(readYaml(join(detections, 'upstream.yml'), warnings));
+  const summary = evidence ? readJson(join(evidence, 'summary.json'), warnings) : null;
+  let runs = history ? readJson(history, warnings) : null;
+
+  if (runs !== null && !Array.isArray(runs)) {
+    warnings.push(`${history}: expected a list of runs`);
+    runs = null;
+  }
+
+  runs = (runs ?? []).filter((r) => r && typeof r === 'object').sort((a, b) => String(a.date ?? '').localeCompare(String(b.date ?? '')));
+
+  const state = upstreamState ? readJson(upstreamState, warnings) : null;
+  const prState = state && typeof state.prs === 'object' && state.prs ? state.prs : {};
+
+  const sigmaDir = join(detections, 'sigma');
+  const files = isDir(sigmaDir) ? readdirSync(sigmaDir).filter((f) => /\.ya?ml$/.test(f)).sort() : [];
+  const rules = [];
+
+  for (const file of files) {
+    const slug = file.replace(/\.ya?ml$/, '');
+
+    if (!SAFE_NAME.test(slug)) {
+      warnings.push(`sigma/${file}: name not usable in a URL, skipped`);
+      continue;
+    }
+
+    const source = readText(join(sigmaDir, file));
+    let rule;
+
+    try {
+      rule = parse(source);
+    } catch (e) {
+      warnings.push(`sigma/${file}: not valid YAML, skipped (${e.message.split('\n')[0]})`);
+      continue;
+    }
+
+    if (!rule || typeof rule !== 'object') {
+      warnings.push(`sigma/${file}: empty, skipped`);
+      continue;
+    }
+
+    const dsDir = join(detections, 'datasets', slug);
+    const dataset = readYaml(join(dsDir, 'dataset.yml'), warnings);
+    const recording = readJson(join(dsDir, 'recording.json'), warnings);
+    const splunkPath = findFile(join(detections, 'content', 'detections'), `${slug}.yml`);
+    const s1Dir = join(detections, 'sentinelone', `${slug}-latest`);
+    const s1File = isDir(s1Dir) ? readdirSync(s1Dir).filter((f) => f.endsWith('.conf')).sort()[0] : null;
+    const ev = evidence ? readJson(join(evidence, `${slug}.json`), warnings) : null;
+    const emulation = existsSync(join(detections, 'emulation', `${slug}.yaml`)) ? `emulation/${slug}.yaml` : null;
+
+    rules.push({
+      slug,
+      file: `sigma/${file}`,
+      rule,
+      source,
+      dataset: dataset && typeof dataset === 'object' ? dataset : null,
+      recording: recording && typeof recording === 'object' ? recording : null,
+      emulation,
+      splunk: splunkPath ? { path: posix(splunkPath.slice(detections.length + 1)), text: readText(splunkPath) } : null,
+      s1: s1File ? { path: `sentinelone/${slug}-latest/${s1File}`, text: readText(join(s1Dir, s1File)) } : null,
+      evidence: ev && typeof ev === 'object' && !Array.isArray(ev) ? ev : null,
+      summary: summary?.rules && typeof summary.rules === 'object' ? (summary.rules[slug] ?? null) : null,
+      ci: runs.map((run) => ({ run, status: ciStatus(run, slug) })),
+      upstream: upstream
+        .filter((u) => u.rule === slug)
+        .map((u) => ({ ...u, state: u.url ? (prState[u.url]?.state ?? null) : 'not opened', checked: u.url ? (prState[u.url]?.checked ?? null) : null })),
+    });
+  }
+
+  return {
+    detections,
+    rules,
+    attackNames,
+    manifest,
+    summary: summary && typeof summary === 'object' ? summary : null,
+    runs,
+    upstream,
+    upstreamChecked: state?.generated ?? null,
+    warnings,
+  };
+}
+
+/** Evidence files of one case, each joined with its thresholds from dataset.yml. */
+export function evidenceFiles(r, kind) {
+  const files = (r.evidence?.files ?? []).filter((f) => f && normCase(f.case) === kind);
+  const entries = kind === 'true positive' ? (r.dataset?.true_positive ?? []) : (r.dataset?.benign ?? []);
+
+  return files.map((f) => {
+    const entry = entries.find((d) => d && basename(String(d.path)) === basename(String(f.path ?? '').replaceAll('\\', '/'))) ?? null;
+    const matches = f.matches === null || f.matches === undefined ? NaN : Number(f.matches);
+    const lo = kind === 'true positive' ? Number(entry?.min_matches ?? 1) : null;
+    const hi = kind === 'benign' ? Number(entry?.max_matches ?? 0) : null;
+    const computed = Number.isFinite(matches) && (lo === null || matches >= lo) && (hi === null || matches <= hi);
+    // The replay's own verdict wins; the thresholds here only fill in when it is missing.
+    const ok = typeof f.passed === 'boolean' ? f.passed && !f.error : computed && !f.error;
+
+    return { ...f, name: basename(String(f.path ?? '').replaceAll('\\', '/')), matches: Number.isFinite(matches) ? matches : null, lo, hi, ok };
+  });
+}

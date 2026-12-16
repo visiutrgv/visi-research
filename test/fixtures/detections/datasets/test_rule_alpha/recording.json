@@ -1,0 +1,8 @@
+{
+ "rule": "test_rule_alpha",
+ "tests": [
+  {"kind": "true_positive", "n": 1, "name": "miner with <pool> flags", "sysmon_events": 40},
+  {"kind": "benign", "n": 1, "name": "curl with -o and -u", "sysmon_events": 30},
+  {"kind": "benign", "n": 2, "name": "real ssh client", "sysmon_events": 31}
+ ]
+}

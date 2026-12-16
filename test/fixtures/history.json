@@ -1,0 +1,8 @@
+[
+ {"run_id": 3, "sha": "cccccccccccccccccccccccccccccccccccccccc", "date": "2026-12-16T05:00:00Z", "url": "https://github.com/visiutrgv/visi-detections/actions/runs/3", "conclusion": "success",
+  "results": [{"engine": "sigma", "rule": "test_rule_alpha", "case": "true positive", "file": "tp-sysmon_linux.log", "result": "pass", "observed": 3, "threshold": ">= 3"}]},
+ {"run_id": 1, "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "date": "2026-12-14T05:00:00Z", "url": "https://github.com/visiutrgv/visi-detections/actions/runs/1", "conclusion": "failure",
+  "results": [{"engine": "sigma", "rule": "test_rule_alpha", "case": "benign", "file": "benign-sysmon_linux.log", "result": "fail", "observed": 2, "threshold": "<= 0"}]},
+ {"run_id": 2, "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "date": "2026-12-15T05:00:00Z", "url": "javascript:alert(1)", "conclusion": "success",
+  "results": [{"engine": "sigma", "rule": "test_rule_alpha", "case": "true positive", "file": "tp-sysmon_linux.log", "result": "pass", "observed": 3, "threshold": ">= 3"}]}
+]

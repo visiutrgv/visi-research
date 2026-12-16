@@ -1,0 +1,5 @@
+title: Skipped because its file name has a space
+detection:
+    selection:
+        Image: x
+    condition: selection

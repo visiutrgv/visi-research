@@ -1,0 +1,7 @@
+/node_modules/
+/dist/
+/evidence/
+/detections/
+/history.json
+/upstream-state.json
+/results-sigma.json

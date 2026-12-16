@@ -1,0 +1,35 @@
+title: <script>alert("title")</script> Alpha Miner
+id: 00000000-0000-4000-8000-000000000001
+status: test
+description: |
+    Fixture rule. Its description holds <b>markup</b> that must be escaped.
+
+    Second paragraph & an ampersand.
+references:
+    - https://example.org/ref
+    - javascript:alert(1)
+author: Fixture <author@example.org>
+date: 2026-12-15
+tags:
+    - attack.impact
+    - attack.t1496.001
+logsource:
+    product: linux
+    category: process_creation
+detection:
+    selection_flags:
+        CommandLine|contains:
+            - '--donate-level'
+            - 'stratum+tcp://'
+    selection_pool_url:
+        CommandLine|re: '\s-o \S+:3333(\s|$)'
+    selection_pool_user:
+        CommandLine|contains: ' -u '
+    selection_xmrig:
+        Image|endswith: '/xmrig'
+    filter_main_real_ssh:
+        Image: '/usr/bin/ssh'
+    condition: (selection_flags or (selection_pool_url and selection_pool_user) or selection_xmrig) and not filter_main_real_ssh
+falsepositives:
+    - A <i>researcher</i> running a miner
+level: high

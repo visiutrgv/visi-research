@@ -1,0 +1,33 @@
+{
+ "generated": "2026-12-15T23:30:00Z",
+ "zircolite": "unknown",
+ "rules": {
+  "linux_competing_cryptominer_purge": {
+   "passed": true,
+   "tp_files": 1,
+   "tp_matches": 37,
+   "benign_files": 1,
+   "benign_matches": 0,
+   "baseline_matches": null,
+   "failures": 0
+  },
+  "linux_python_hidden_extensionless_script": {
+   "passed": true,
+   "tp_files": 1,
+   "tp_matches": 6,
+   "benign_files": 1,
+   "benign_matches": 0,
+   "baseline_matches": null,
+   "failures": 0
+  },
+  "linux_xmrig_style_miner_execution": {
+   "passed": true,
+   "tp_files": 1,
+   "tp_matches": 10,
+   "benign_files": 1,
+   "benign_matches": 0,
+   "baseline_matches": null,
+   "failures": 0
+  }
+ }
+}

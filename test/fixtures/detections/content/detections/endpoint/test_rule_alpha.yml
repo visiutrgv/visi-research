@@ -1,0 +1,2 @@
+name: Alpha Miner
+search: '| tstats count WHERE Processes.process="*--donate-level*" | where x < 3'

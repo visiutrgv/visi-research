@@ -1,0 +1,112 @@
+{
+ "rule": "linux_python_hidden_extensionless_script",
+ "files": [
+  {
+   "case": "true positive",
+   "path": "datasets/linux_python_hidden_extensionless_script/tp-sysmon_linux.log",
+   "want": ">= 6",
+   "passed": true,
+   "matches": 6,
+   "events_total": 555,
+   "sample": [
+    {
+     "EventID": 1,
+     "Computer": "lab-linux-01",
+     "UtcTime": "2026-12-15 22:52:21.820",
+     "ProcessId": "733",
+     "Image": "/usr/bin/python3.13",
+     "CommandLine": "python3 /home/victim/.sysinfo",
+     "CurrentDirectory": "/home/labadmin",
+     "User": "victim",
+     "ParentProcessId": "732",
+     "ParentImage": "/usr/sbin/runuser",
+     "ParentCommandLine": "runuser"
+    },
+    {
+     "EventID": 1,
+     "Computer": "lab-linux-01",
+     "UtcTime": "2026-12-15 22:52:34.724",
+     "ProcessId": "807",
+     "Image": "/usr/bin/python3.13",
+     "CommandLine": "python3 -u /home/victim/.n2/pay",
+     "CurrentDirectory": "/home/labadmin",
+     "User": "victim",
+     "ParentProcessId": "806",
+     "ParentImage": "/usr/sbin/runuser",
+     "ParentCommandLine": "runuser"
+    },
+    {
+     "EventID": 1,
+     "Computer": "lab-linux-01",
+     "UtcTime": "2026-12-15 22:52:47.835",
+     "ProcessId": "884",
+     "Image": "/home/victim/.pyp/python",
+     "CommandLine": "/home/victim/.pyp/python /home/victim/.sysinfo",
+     "CurrentDirectory": "/home/labadmin",
+     "User": "victim",
+     "ParentProcessId": "883",
+     "ParentImage": "/usr/sbin/runuser",
+     "ParentCommandLine": "runuser"
+    },
+    {
+     "EventID": 1,
+     "Computer": "lab-linux-01",
+     "UtcTime": "2026-12-15 22:53:00.982",
+     "ProcessId": "960",
+     "Image": "/usr/bin/python3.13",
+     "CommandLine": "python3 /home/victim/.sysinfo",
+     "CurrentDirectory": "/home/labadmin",
+     "User": "victim",
+     "ParentProcessId": "959",
+     "ParentImage": "/tmp/visi-node/node",
+     "ParentCommandLine": "/tmp/visi-node/node"
+    },
+    {
+     "EventID": 1,
+     "Computer": "lab-linux-01",
+     "UtcTime": "2026-12-15 22:53:02.034",
+     "ProcessId": "964",
+     "Image": "/usr/bin/python3.13",
+     "CommandLine": "python3 /home/victim/.sysinfo",
+     "CurrentDirectory": "/home/labadmin",
+     "User": "victim",
+     "ParentProcessId": "963",
+     "ParentImage": "/usr/bin/dash",
+     "ParentCommandLine": "sh"
+    },
+    {
+     "EventID": 1,
+     "Computer": "lab-linux-01",
+     "UtcTime": "2026-12-15 22:53:14.888",
+     "ProcessId": "1034",
+     "Image": "/usr/bin/python3.13",
+     "CommandLine": "/usr/bin/python3.13 -B /root/.sysupd",
+     "CurrentDirectory": "/home/labadmin",
+     "User": "root",
+     "ParentProcessId": "1032",
+     "ParentImage": "/usr/bin/bash",
+     "ParentCommandLine": "bash"
+    }
+   ]
+  },
+  {
+   "case": "benign",
+   "path": "datasets/linux_python_hidden_extensionless_script/benign-sysmon_linux.log",
+   "want": "<= 0",
+   "passed": true,
+   "matches": 0,
+   "events_total": 749,
+   "sample": []
+  }
+ ],
+ "baseline": {
+  "chunks": 0,
+  "events": 0,
+  "hosts": 0,
+  "hours": 0,
+  "matches": null,
+  "max_matches": 0,
+  "host_names": [],
+  "status": "skip"
+ }
+}

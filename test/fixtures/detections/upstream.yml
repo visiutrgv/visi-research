@@ -1,0 +1,8 @@
+- rule: test_rule_alpha
+  target: SigmaHQ/sigma
+  url: https://github.com/SigmaHQ/sigma/pull/12345
+  note: extends a SigmaHQ rule
+- rule: test_rule_alpha
+  target: Sentinel-One/ai-siem
+  url: null
+  note: prepared, not opened

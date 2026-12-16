@@ -1,0 +1,7 @@
+rule: test_rule_alpha
+true_positive:
+- path: tp-sysmon_linux.log
+  min_matches: 3
+benign:
+- path: benign-sysmon_linux.log
+  max_matches: 0

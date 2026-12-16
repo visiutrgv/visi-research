@@ -1,0 +1,164 @@
+{
+ "rule": "linux_xmrig_style_miner_execution",
+ "files": [
+  {
+   "case": "true positive",
+   "path": "datasets/linux_xmrig_style_miner_execution/tp-sysmon_linux.log",
+   "want": ">= 10",
+   "passed": true,
+   "matches": 10,
+   "events_total": 729,
+   "sample": [
+    {
+     "EventID": 1,
+     "Computer": "lab-linux-01",
+     "UtcTime": "2026-12-15 22:48:49.083",
+     "ProcessId": "730",
+     "Image": "/tmp/.x/procq",
+     "CommandLine": "./procq -o 192.0.2.10:3333 -u 47TESTWALLETxxxxxxxx -p x -t 1",
+     "CurrentDirectory": "/tmp/.x",
+     "User": "root",
+     "ParentProcessId": "727",
+     "ParentImage": "/usr/bin/bash",
+     "ParentCommandLine": "bash"
+    },
+    {
+     "EventID": 1,
+     "Computer": "lab-linux-01",
+     "UtcTime": "2026-12-15 22:49:00.560",
+     "ProcessId": "801",
+     "Image": "/usr/bin/nohup",
+     "CommandLine": "nohup ./procq -o 192.0.2.10:443 -u 47TESTWALLETxxxxxxxx -p x --donate-level=0 --cpu-priority=0 --randomx-1gb-pages -B",
+     "CurrentDirectory": "/tmp/.x",
+     "User": "root",
+     "ParentProcessId": "798",
+     "ParentImage": "/usr/bin/bash",
+     "ParentCommandLine": "bash"
+    },
+    {
+     "EventID": 1,
+     "Computer": "lab-linux-01",
+     "UtcTime": "2026-12-15 22:49:00.560",
+     "ProcessId": "801",
+     "Image": "/tmp/.x/procq",
+     "CommandLine": "./procq -o 192.0.2.10:443 -u 47TESTWALLETxxxxxxxx -p x --donate-level=0 --cpu-priority=0 --randomx-1gb-pages -B",
+     "CurrentDirectory": "/tmp/.x",
+     "User": "root",
+     "ParentProcessId": "798",
+     "ParentImage": "/usr/bin/bash",
+     "ParentCommandLine": "bash"
+    },
+    {
+     "EventID": 1,
+     "Computer": "lab-linux-01",
+     "UtcTime": "2026-12-15 22:49:12.335",
+     "ProcessId": "872",
+     "Image": "/tmp/.x/procq",
+     "CommandLine": "./procq -o stratum+ssl://pool.invalid:443 --tls -u 47TESTWALLETxxxxxxxx -p x",
+     "CurrentDirectory": "/tmp/.x",
+     "User": "root",
+     "ParentProcessId": "869",
+     "ParentImage": "/usr/bin/bash",
+     "ParentCommandLine": "bash"
+    },
+    {
+     "EventID": 1,
+     "Computer": "lab-linux-01",
+     "UtcTime": "2026-12-15 22:49:24.173",
+     "ProcessId": "944",
+     "Image": "/var/tmp/.xlamb/xmrig",
+     "CommandLine": "/var/tmp/.xlamb/xmrig -c config.json",
+     "CurrentDirectory": "/var/tmp/.xlamb",
+     "User": "root",
+     "ParentProcessId": "940",
+     "ParentImage": "/usr/bin/bash",
+     "ParentCommandLine": "bash"
+    },
+    {
+     "EventID": 1,
+     "Computer": "lab-linux-01",
+     "UtcTime": "2026-12-15 22:49:35.743",
+     "ProcessId": "1015",
+     "Image": "/usr/bin/dash",
+     "CommandLine": "sh -c /tmp/.x/modprobe msr allow_writes=on",
+     "CurrentDirectory": "/home/labadmin",
+     "User": "root",
+     "ParentProcessId": "1012",
+     "ParentImage": "/usr/bin/bash",
+     "ParentCommandLine": "bash"
+    },
+    {
+     "EventID": 1,
+     "Computer": "lab-linux-01",
+     "UtcTime": "2026-12-15 22:49:35.744",
+     "ProcessId": "1016",
+     "Image": "/tmp/.x/modprobe",
+     "CommandLine": "/tmp/.x/modprobe msr allow_writes=on",
+     "CurrentDirectory": "/home/labadmin",
+     "User": "root",
+     "ParentProcessId": "1015",
+     "ParentImage": "/usr/bin/dash",
+     "ParentCommandLine": "sh"
+    },
+    {
+     "EventID": 1,
+     "Computer": "lab-linux-01",
+     "UtcTime": "2026-12-15 22:49:47.270",
+     "ProcessId": "1087",
+     "Image": "/tmp/.x/procq",
+     "CommandLine": "ssh -h ssh -lan 192.0.2.10",
+     "CurrentDirectory": "/home/labadmin",
+     "User": "root",
+     "ParentProcessId": "1084",
+     "ParentImage": "/usr/bin/bash",
+     "ParentCommandLine": "bash"
+    },
+    {
+     "EventID": 1,
+     "Computer": "lab-linux-01",
+     "UtcTime": "2026-12-15 22:49:58.928",
+     "ProcessId": "1161",
+     "Image": "/usr/sbin/runuser",
+     "CommandLine": "runuser -u victim -- /dev/shm/.k/kworker -a rx/0 -o 192.0.2.10:14444 -u 47TESTWALLETxxxxxxxx -p x",
+     "CurrentDirectory": "/",
+     "User": "root",
+     "ParentProcessId": "1155",
+     "ParentImage": "/usr/bin/bash",
+     "ParentCommandLine": "bash"
+    },
+    {
+     "EventID": 1,
+     "Computer": "lab-linux-01",
+     "UtcTime": "2026-12-15 22:49:58.936",
+     "ProcessId": "1162",
+     "Image": "/dev/shm/.k/kworker",
+     "CommandLine": "/dev/shm/.k/kworker -a rx/0 -o 192.0.2.10:14444 -u 47TESTWALLETxxxxxxxx -p x",
+     "CurrentDirectory": "/",
+     "User": "victim",
+     "ParentProcessId": "1161",
+     "ParentImage": "/usr/sbin/runuser",
+     "ParentCommandLine": "runuser"
+    }
+   ]
+  },
+  {
+   "case": "benign",
+   "path": "datasets/linux_xmrig_style_miner_execution/benign-sysmon_linux.log",
+   "want": "<= 0",
+   "passed": true,
+   "matches": 0,
+   "events_total": 899,
+   "sample": []
+  }
+ ],
+ "baseline": {
+  "chunks": 0,
+  "events": 0,
+  "hosts": 0,
+  "hours": 0,
+  "matches": null,
+  "max_matches": 0,
+  "host_names": [],
+  "status": "skip"
+ }
+}

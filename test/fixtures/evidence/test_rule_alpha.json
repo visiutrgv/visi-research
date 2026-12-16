@@ -1,0 +1,28 @@
+{
+ "rule": "test_rule_alpha",
+ "files": [
+  {
+   "case": "true positive",
+   "path": "datasets/test_rule_alpha/tp-sysmon_linux.log",
+   "want": ">= 3",
+   "passed": true,
+   "matches": 3,
+   "events_total": 120,
+   "sample": [
+    {"UtcTime": "2026-12-15 22:48:49.083", "Image": "/tmp/.x/procq", "CommandLine": "./procq --DONATE-LEVEL=1 -o stratum+tcp://pool.invalid:3333 <img src=x onerror=alert(1)>", "User": "root"},
+    {"UtcTime": "2026-12-15 22:48:50.001", "Image": "/tmp/.x/procq", "CommandLine": "./procq -o 192.0.2.10:3333 -u wallet -p x", "User": "root"},
+    {"UtcTime": "2026-12-15 22:48:51.002", "Image": "/opt/xmrig", "CommandLine": "xmrig -u not-a-pool-url", "User": "victim"}
+   ]
+  },
+  {
+   "case": "benign",
+   "path": "datasets/test_rule_alpha/benign-sysmon_linux.log",
+   "want": "<= 0",
+   "passed": true,
+   "matches": 0,
+   "events_total": 61,
+   "sample": []
+  }
+ ],
+ "baseline": {"chunks": 2, "events": 120000, "hosts": 2, "hours": 48, "matches": 0, "max_matches": 0, "host_names": ["base-build-01", "base-web-01"], "status": "pass", "per_chunk": [0, 0], "sample": []}
+}
