@@ -57,6 +57,31 @@ const PATHS = {
 export const icon = (name, size = 16) =>
   raw(`<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${PATHS[name]}</svg>`);
 
+// Names that are VISI itself, not a member, so no profile is looked up for them.
+const NOT_PEOPLE = new Set(['visi', 'visi research', 'vaquero information security initiative']);
+
+/**
+ * A person's name. Hovering, focusing or tapping it shows their VISI member card
+ * (site.js, from the hub's public author endpoint); a name with no public profile
+ * stays plain text. who: a name, or { username, name }.
+ */
+export function person(who) {
+  const name = typeof who === 'string' ? who : (who?.name ?? who?.username ?? '');
+  const key = typeof who === 'object' && who?.username ? who.username : name;
+
+  if (!name) return '';
+  if (NOT_PEOPLE.has(name.trim().toLowerCase())) return html`<span class="person-name">${name}</span>`;
+
+  return html`<span class="person-name person" data-author="${key}" data-hub="${HUB}" tabindex="0">${name}</span>`;
+}
+
+/** Several people: "A", "A and B", "A, B and C". */
+export function people(list) {
+  const items = (list ?? []).filter((w) => w && (typeof w === 'string' ? w : w.name || w.username));
+
+  return html`${items.map((w, i) => html`${i === 0 ? '' : i === items.length - 1 ? ' and ' : ', '}${person(w)}`)}`;
+}
+
 /** The small square arrow next to a strip label, and the larger accent one on cards. */
 export const arrowBox = (cls = 'arrow-sq') => html`<span class="${cls}" aria-hidden="true">${icon('arrow', cls === 'arrow-sq' ? 14 : 18)}</span>`;
 

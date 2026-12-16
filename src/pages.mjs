@@ -3,9 +3,9 @@
 
 import { day, esc, html, num, plural, raw, safeUrl, when } from './html.mjs';
 import { art } from './art.mjs';
-import { arrowBox, articleHero, codeBlock, FEED, HUB, icon, IMAGE, ISSUES, MAIN, metaLine, pageHero, panel, pill, REPO, sheet, subscribeForm, tile } from './layout.mjs';
+import { arrowBox, articleHero, codeBlock, FEED, HUB, icon, IMAGE, ISSUES, MAIN, metaLine, pageHero, panel, people, person, pill, REPO, sheet, subscribeForm, tile } from './layout.mjs';
 import { renderMarkdown } from './ti.mjs';
-import { evidenceFiles } from './load.mjs';
+import { evidenceFiles, sigmaAuthors } from './load.mjs';
 import { evaluate, getField, highlight, markText, parseDetection } from './sigma.mjs';
 import { apDay, currentSelectionSince, currentVersion, digestNote, scoreExplanation, span, versionFor, weeklyNote } from './score.mjs';
 
@@ -45,6 +45,12 @@ function paragraphs(text) {
     .filter(Boolean)
     .map((p) => html`<p>${p}</p>`);
 }
+
+/** A rule's owners, or VISI when neither owners.json nor the Sigma author names anyone. */
+const ownersOf = (r) => (r.owners?.length ? r.owners : [{ username: null, name: 'VISI' }]);
+const ownerNames = (r) => ownersOf(r).map((o) => o.name).join(' ');
+/** "Owner" or "Owners". */
+const ownersLabel = (r) => (ownersOf(r).length === 1 ? 'Owner' : 'Owners');
 
 const str = (v) => (v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
@@ -135,7 +141,7 @@ function rulesTable(site) {
     const base = baselineResult(r, site.manifest);
 
     return html`<tr>
-<td class="rule-cell"><a class="m-name text-link" href="/detections/${r.slug}/">${str(r.rule.title) || r.slug}</a><span class="m-sub">${r.slug}</span></td>
+<td class="rule-cell"><a class="m-name text-link" href="/detections/${r.slug}/">${str(r.rule.title) || r.slug}</a><span class="m-sub">${r.slug}</span><span class="m-sub owners">${ownersLabel(r)}: ${people(ownersOf(r))}</span></td>
 <td>${techniques(r.rule).map((t, i) => html`${i ? raw('<br>') : ''}<a class="text-link" href="${t.url}">${t.id}</a>`)}<span class="m-sub">${tactics(r.rule).join(', ')}</span></td>
 <td>${str(r.rule.level)}</td>
 <td>${tp.length ? html`${pill(tp.every((f) => f.ok) ? 'pass' : 'fail')} <span class="num">${plural(tpTotal(r), 'match', 'matches')}</span>` : html`<span class="muted">not run yet</span>`}</td>
@@ -214,8 +220,8 @@ export function posts(site, ti) {
       title: str(r.rule.title) || r.slug,
       desc: String(r.rule.description ?? '').replace(/\s+/g, ' ').trim(),
       date,
-      meta: [{ icon: 'person', text: str(r.rule.author) || 'VISI' }, { icon: 'grid', text: status ? (status === 'pass' ? 'lab replay passing' : 'lab replay failing') : 'not run yet' }],
-      search: `${r.slug} ${str(r.rule.title)} ${techniques(r.rule).map((t) => t.id).join(' ')} detection rule`,
+      meta: [{ icon: 'person', text: html`<span class="owners">${people(ownersOf(r))}</span>` }, { icon: 'grid', text: status ? (status === 'pass' ? 'lab replay passing' : 'lab replay failing') : 'not run yet' }],
+      search: `${r.slug} ${str(r.rule.title)} ${ownerNames(r)} ${techniques(r.rule).map((t) => t.id).join(' ')} detection rule`,
     });
   }
   for (const w of ti?.weeks ?? []) {
@@ -226,7 +232,7 @@ export function posts(site, ti) {
       title: w.title,
       desc: w.summary,
       date: w.date,
-      meta: [w.indicators !== null ? { icon: 'grid', text: `${num(w.indicators)} indicators` } : null],
+      meta: [w.indicators !== null ? { icon: 'grid', text: `${num(w.indicators)} indicators` } : null, w.author ? { icon: 'person', text: html`Prepared by ${person(w.author)}` } : null],
       downloads: weeklyDownloads(w),
       search: `${w.title} ${w.summary} weekly threat report`,
     });
@@ -240,7 +246,7 @@ export function posts(site, ti) {
       desc: p.description,
       date: p.date,
       image: p.image,
-      meta: [p.author ? { icon: 'person', text: p.author } : null, { icon: 'clock', text: `${p.minutes} min read` }],
+      meta: [p.author ? { icon: 'person', text: person(p.author) } : null, { icon: 'clock', text: `${p.minutes} min read` }],
       search: `${p.title} ${p.description} ${p.author} ${p.tags.join(' ')} highlighted report`,
     });
   }
@@ -252,7 +258,7 @@ export function posts(site, ti) {
       title: d.title,
       desc: d.summary,
       date: d.date,
-      meta: [d.indicators !== null ? { icon: 'grid', text: `${num(d.indicators)} indicators` } : null],
+      meta: [d.indicators !== null ? { icon: 'grid', text: `${num(d.indicators)} indicators` } : null, d.author ? { icon: 'person', text: html`Prepared by ${person(d.author)}` } : null],
       downloads: digestDownloads(d),
       search: `${d.title} ${d.summary} daily ioc digest`,
     });
@@ -619,7 +625,8 @@ export function rulePage(site, r) {
 <dt>Tactic</dt><dd>${tactics(rule).join(', ') || '-'}</dd>
 <dt>Level</dt><dd>${str(rule.level) || '-'}</dd>
 <dt>Status</dt><dd>${str(rule.status) || '-'}</dd>
-<dt>Author</dt><dd>${str(rule.author) || '-'}</dd>
+<dt>${ownersLabel(r)}</dt><dd class="owners">${people(ownersOf(r))}</dd>
+<dt>Author</dt><dd>${sigmaAuthors(rule.author).length ? people(sigmaAuthors(rule.author)) : '-'}</dd>
 <dt>Date</dt><dd>${day(rule.date) || str(rule.date) || '-'}${rule.modified ? html` <span class="muted">modified ${day(rule.modified) || str(rule.modified)}</span>` : ''}</dd>
 <dt>Log source</dt><dd>${logsource || '-'}</dd>
 <dt>Sigma id</dt><dd><code class="wrap">${str(rule.id) || '-'}</code></dd>
@@ -675,7 +682,7 @@ ${panel('Downloads', downloads(r))}
 
   return html`${articleHero({
     trail: [['/detections/', 'Detections'], [null, r.slug]],
-    meta: [{ label: 'Detection' }, { label, tone: status === 'pass' ? 'ok' : status === 'fail' ? 'bad' : 'off' }, rule.level ? { icon: 'shield', text: `${str(rule.level)} level` } : null, rule.author ? { icon: 'person', text: str(rule.author) } : null, rule.date ? { icon: 'calendar', text: day(String(rule.date).replaceAll('/', '-')) || str(rule.date) } : null],
+    meta: [{ label: 'Detection' }, { label, tone: status === 'pass' ? 'ok' : status === 'fail' ? 'bad' : 'off' }, rule.level ? { icon: 'shield', text: `${str(rule.level)} level` } : null, { icon: 'person', text: html`<span class="owners">${people(ownersOf(r))}</span>` }, rule.date ? { icon: 'calendar', text: day(String(rule.date).replaceAll('/', '-')) || str(rule.date) } : null],
     title: str(rule.title) || r.slug,
     lede: clip(String(rule.description ?? '').replace(/\s+/g, ' ').trim(), 300) || null,
     byline: html`<code>${r.slug}</code>`,
@@ -870,14 +877,14 @@ function methodLine(m) {
 }
 
 function digestCard(d, size = 'sm', archive = false, score = null) {
-  const p = { kind: 'digest', seed: d.date, href: d.pdf ?? '#archive', title: d.title, desc: '', date: d.date, meta: [d.indicators !== null ? { icon: 'grid', text: `${num(d.indicators)} indicators` } : null, d.author ? { icon: 'person', text: `Prepared by ${d.author}` } : null] };
+  const p = { kind: 'digest', seed: d.date, href: d.pdf ?? '#archive', title: d.title, desc: '', date: d.date, meta: [d.indicators !== null ? { icon: 'grid', text: `${num(d.indicators)} indicators` } : null, d.author ? { icon: 'person', text: html`Prepared by ${person(d.author)}` } : null] };
   const extra = html`${d.summary ? html`<p class="hcard-desc">${d.summary}</p>` : ''}${score ? methodLine(digestMethod(score, d)) : ''}${digestDownloads(d)}`;
 
   return hcard(p, { size, extra, attrs: !archive ? '' : archiveAttrs('digest', d.date, `${d.title} ${d.summary} ${d.author} daily ioc digest`) });
 }
 
 function weeklyCard(w, size = 'sm', archive = false, score = null) {
-  const p = { kind: 'weekly', seed: w.date, href: w.pdf ?? '#weekly-reports', title: w.title, desc: '', date: w.date, meta: [w.indicators !== null ? { icon: 'grid', text: `${num(w.indicators)} indicators` } : null] };
+  const p = { kind: 'weekly', seed: w.date, href: w.pdf ?? '#weekly-reports', title: w.title, desc: '', date: w.date, meta: [w.indicators !== null ? { icon: 'grid', text: `${num(w.indicators)} indicators` } : null, w.author ? { icon: 'person', text: html`Prepared by ${person(w.author)}` } : null] };
   const note = score ? weeklyNote(score, w.date) : null;
   const extra = html`${w.summary ? html`<p class="hcard-desc">${w.summary}</p>` : ''}${note ? html`<p class="method-note"><strong>Note:</strong> ${note.note}</p>` : ''}${weeklyDownloads(w)}`;
 
@@ -900,7 +907,7 @@ function scoreSection(score, latestDate) {
 }
 
 function reportCard(r, size = 'sm', archive = false) {
-  const p = { kind: 'report', seed: r.slug, href: `/threat-intelligence/${r.slug}/`, title: r.title, desc: '', date: r.date, image: r.image, meta: [r.author ? { icon: 'person', text: r.author } : null, { icon: 'clock', text: `${r.minutes} min read` }] };
+  const p = { kind: 'report', seed: r.slug, href: `/threat-intelligence/${r.slug}/`, title: r.title, desc: '', date: r.date, image: r.image, meta: [r.author ? { icon: 'person', text: person(r.author) } : null, { icon: 'clock', text: `${r.minutes} min read` }] };
   const extra = r.description ? html`<p class="hcard-desc">${r.description}</p>` : '';
 
   return hcard(p, { size, extra, attrs: !archive ? '' : archiveAttrs('report', r.date, `${r.title} ${r.description} ${r.author} ${r.tags.join(' ')} highlighted report weekly`) });
@@ -1023,7 +1030,7 @@ export function reportPage(ti, r, list) {
     meta: [{ label: 'Highlighted report' }, { icon: 'clock', text: `${r.minutes} min read` }, { icon: 'calendar', text: day(r.date) }],
     title: r.title,
     lede: r.description || null,
-    byline: r.author ? `By ${r.author}` : null,
+    byline: r.author ? html`By ${person(r.author)}` : null,
     media: r.image ? html`<div class="hero-art"><img src="${r.image}" alt=""></div>` : html`<div class="hero-art">${art('report', r.slug)}</div>`,
   })}
 ${sheet(html`<div class="article-layout has-side">

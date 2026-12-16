@@ -180,6 +180,74 @@ export function scenarioIds(recording, text, kind) {
   return out.reduce((a, x) => a + x.ids.size, 0) === lines.length ? out : null;
 }
 
+// A VISI username as the hub knows it, and the most of a name a page shows.
+const USERNAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+/** A display name with anything that looks like an email address taken out. */
+export function cleanName(value) {
+  return String(value ?? '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\S+@\S+/g, ' ')
+    .replace(/[()[\]]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100);
+}
+
+/**
+ * owners.json at the root of visi-detections, written by VISI TIP:
+ * { "<rule file stem>": [{ "username": "damian", "name": "Damian Villarreal" }, ...] }.
+ * Only the username and name are kept; a missing file is fine (owners then fall back to
+ * the Sigma author), a broken one is a warning.
+ */
+export function readOwners(detections, warnings) {
+  const path = join(detections, 'owners.json');
+
+  if (!existsSync(path)) return {};
+
+  const data = readJson(path, warnings);
+
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    if (data !== null) warnings.push(`${path}: expected an object of rule name to owners`);
+
+    return {};
+  }
+
+  const out = {};
+
+  for (const [rule, list] of Object.entries(data)) {
+    if (!SAFE_NAME.test(rule) || !Array.isArray(list)) continue;
+
+    const seen = new Set();
+    const owners = [];
+
+    for (const o of list) {
+      if (!o || typeof o !== 'object') continue;
+
+      const username = typeof o.username === 'string' && USERNAME.test(o.username) ? o.username : null;
+      const name = cleanName(o.name) || username;
+
+      if (!name || seen.has(username ?? name)) continue;
+      seen.add(username ?? name);
+      owners.push({ username, name });
+    }
+    if (owners.length) out[rule] = owners;
+  }
+
+  return out;
+}
+
+/** The people in a Sigma author field ("A, B and C <a@b.org>"), emails dropped. */
+export function sigmaAuthors(value) {
+  const text = value === null || value === undefined ? '' : Array.isArray(value) ? value.join(', ') : String(value);
+
+  return text
+    .split(/\s*(?:,|;|&|\band\b)\s*/i)
+    .map(cleanName)
+    .filter(Boolean)
+    .map((name) => ({ username: null, name }));
+}
+
 export function loadSite({ detections, evidence = null, history = null, upstreamState = null }) {
   const warnings = [];
 
@@ -198,6 +266,7 @@ export function loadSite({ detections, evidence = null, history = null, upstream
 
   runs = (runs ?? []).filter((r) => r && typeof r === 'object').sort((a, b) => String(a.date ?? '').localeCompare(String(b.date ?? '')));
 
+  const owners = readOwners(detections, warnings);
   const state = upstreamState ? readJson(upstreamState, warnings) : null;
   const prState = state && typeof state.prs === 'object' && state.prs ? state.prs : {};
 
@@ -254,6 +323,9 @@ export function loadSite({ detections, evidence = null, history = null, upstream
       evidence: ev && typeof ev === 'object' && !Array.isArray(ev) ? ev : null,
       summary: summary?.rules && typeof summary.rules === 'object' ? (summary.rules[slug] ?? null) : null,
       ci: runs.map((run) => ({ run, status: ciStatus(run, slug) })),
+      // Who looks after the rule: owners.json, else the Sigma author.
+      owners: owners[slug] ?? sigmaAuthors(rule.author),
+      ownersFrom: owners[slug] ? 'owners' : 'author',
       upstream: upstream
         .filter((u) => u.rule === slug)
         .map((u) => ({ ...u, state: u.url ? (prState[u.url]?.state ?? null) : 'not opened', checked: u.url ? (prState[u.url]?.checked ?? null) : null })),

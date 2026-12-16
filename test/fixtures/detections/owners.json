@@ -1,0 +1,10 @@
+{
+  "test_rule_alpha": [
+    { "username": "damian", "name": "Damian Villarreal", "sub": "00000000-aaaa-bbbb-cccc-000000000000", "email": "owner@example.org" },
+    { "username": "<script>bad</script>", "name": "<img src=x onerror=alert(1)> Second Owner <second@example.org>" },
+    { "username": "damian", "name": "Duplicate Damian" },
+    "not an object"
+  ],
+  "bad name": [{ "username": "damian", "name": "Damian Villarreal" }],
+  "test_rule_gone": [{ "username": "ghost", "name": "Ghost Owner" }]
+}
