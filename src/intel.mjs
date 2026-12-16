@@ -141,6 +141,10 @@ export function loadIntel(dir, { rules = [] } = {}) {
   }
 
   const isBlocked = (m) => blockedMalware.has(String(m?.opencti_id ?? m?.id ?? '')) || blockedMalware.has(String(m?.name ?? '').toLowerCase());
+  // Malware names by OpenCTI id, blocked ones left out (for the KEV join).
+  const malwareById = new Map();
+
+  for (const m of malware) if (m?.id && m.name && !isBlocked(m)) malwareById.set(String(m.id), String(m.name));
 
   const reportsById = new Map();
 
@@ -263,6 +267,8 @@ export function loadIntel(dir, { rules = [] } = {}) {
   sectors.sort((a, b) => b.reports - a.reports || byName(a, b));
 
   const rulesByTech = rulesByTechnique(rules, techById.keys());
+  const attack = attackIndex({ techById, tacticsInOrder, groups, software, campaigns, relationships, rulesByTech });
+  const kevRows = kevIndex(list(kev.vulnerabilities), vulnerabilities, { actorByOpenctiId, malwareById });
 
   return {
     loaded: true,
@@ -284,7 +290,11 @@ export function loadIntel(dir, { rules = [] } = {}) {
     campaigns,
     relationships,
     kev: list(kev.vulnerabilities),
+    kevRows,
     vulnerabilities,
+    malwareById,
+    attack,
+    techPages: attack.pages,
     reportsById,
     blockedMalware,
     isBlocked,
@@ -509,6 +519,188 @@ export function actorRules(intel, actor) {
   return [...rows.values()].sort((a, b) => (a.match === b.match ? b.techniques.length - a.techniques.length || a.title.localeCompare(b.title) : a.match === 'exact' ? -1 : 1));
 }
 
+/* ------------------------------------------------------------- ATT&CK */
+
+/**
+ * The matrix and technique pages' indexes, from ATT&CK's relationships and VISI's rules:
+ *   subsOf: parent id -> its sub-techniques, by name
+ *   groupsByTech: id -> Map(G-id -> procedure text or null), direct "uses" only
+ *   groupCount: id -> distinct groups using it (a parent counts its sub-techniques' groups too)
+ *   softwareByTech, campaignsByTech: id -> [{ id, name }], direct "uses" only, by name
+ *   ruleCount: id -> VISI rules covering it (exact and parent matches)
+ *   pages: ids that get a page (used by a group or covered by a rule, plus their parents)
+ *   hg, hd: heat buckets for groups and detections
+ *   columns: [{ tactic, techs: [{ tech, subs }] }] in kill-chain order, parents by name
+ */
+export function attackIndex({ techById, tacticsInOrder, groups = [], software = [], campaigns = [], relationships = [], rulesByTech = new Map() }) {
+  const groupById = new Map(groups.filter((g) => g?.id).map((g) => [g.id, g]));
+  const softwareById = new Map(software.filter((s) => s?.id).map((s) => [s.id, s]));
+  const campaignById = new Map(campaigns.filter((c) => c?.id).map((c) => [c.id, c]));
+  const subsOf = new Map();
+
+  for (const t of techById.values()) {
+    if (!t.parent || !techById.has(t.parent)) continue;
+
+    const l = subsOf.get(t.parent) ?? [];
+
+    l.push(t);
+    subsOf.set(t.parent, l);
+  }
+  for (const l of subsOf.values()) l.sort(byName);
+
+  const groupsByTech = new Map();
+  const softwareByTech = new Map();
+  const campaignsByTech = new Map();
+  const push = (map, key, value) => {
+    const l = map.get(key) ?? [];
+
+    if (!l.some((x) => x.id === value.id)) l.push(value);
+    map.set(key, l);
+  };
+
+  for (const r of relationships) {
+    if (r?.rel !== 'uses' || !techById.has(r.to)) continue;
+
+    const from = String(r.from ?? '');
+
+    if (groupById.has(from)) {
+      const m = groupsByTech.get(r.to) ?? new Map();
+
+      if (!m.get(from)) m.set(from, r.procedure ? String(r.procedure) : null);
+      groupsByTech.set(r.to, m);
+    } else if (softwareById.has(from)) {
+      push(softwareByTech, r.to, { id: from, name: String(softwareById.get(from).name ?? from) });
+    } else if (campaignById.has(from)) {
+      push(campaignsByTech, r.to, { id: from, name: String(campaignById.get(from).name ?? from) });
+    }
+  }
+  for (const m of [softwareByTech, campaignsByTech]) for (const l of m.values()) l.sort(byName);
+
+  const groupCount = new Map();
+  const ruleCount = new Map();
+
+  for (const t of techById.values()) {
+    const ids = new Set(groupsByTech.get(t.id)?.keys() ?? []);
+
+    for (const s of subsOf.get(t.id) ?? []) for (const g of groupsByTech.get(s.id)?.keys() ?? []) ids.add(g);
+    groupCount.set(t.id, ids.size);
+    ruleCount.set(t.id, (rulesByTech.get(t.id) ?? []).length);
+  }
+
+  const pages = new Set();
+
+  for (const t of techById.values()) {
+    if (!(groupsByTech.get(t.id)?.size || ruleCount.get(t.id))) continue;
+    pages.add(t.id);
+    if (t.parent && techById.has(t.parent)) pages.add(t.parent);
+  }
+
+  const columns = tacticsInOrder.map((tactic) => {
+    const has = (t) => (Array.isArray(t.tactics) ? t.tactics : []).includes(tactic.shortname);
+    const techs = [...techById.values()]
+      .filter((t) => !t.parent && has(t))
+      .sort(byName)
+      .map((tech) => {
+        const subs = subsOf.get(tech.id) ?? [];
+        const inColumn = subs.filter((s) => has(s) || !(s.tactics ?? []).length);
+
+        return { tech, subs: inColumn.length ? inColumn : subs };
+      });
+
+    return { tactic, techs };
+  });
+
+  return {
+    groupById,
+    subsOf,
+    groupsByTech,
+    groupCount,
+    softwareByTech,
+    campaignsByTech,
+    ruleCount,
+    pages,
+    hg: heatBuckets(groupCount),
+    hd: heatBuckets(ruleCount),
+    columns,
+  };
+}
+
+/* ---------------------------------------------------------------- KEV */
+
+export const isCve = (v) => typeof v === 'string' && /^CVE-\d{4}-\d{4,}$/.test(v);
+
+/** "Microsoft Windows Win32k Privilege Escalation Vulnerability" -> "Win32k Privilege Escalation Vulnerability" (vendor and product have their own column). */
+export function kevShortName(v) {
+  const name = String(v?.name ?? '');
+  const prefix = `${v?.vendor ?? ''} ${v?.product ?? ''} `;
+
+  return name.length > prefix.length && name.toLowerCase().startsWith(prefix.toLowerCase()) ? name.slice(prefix.length) : name;
+}
+
+/**
+ * KEV entries joined to VISI evidence, newest first: [{ cve, vendor, product, name, short,
+ * added, due, ransomware, cwes, actors: [actor], malware: [name] }]. The join: an OpenCTI
+ * vulnerability with the same CVE, its targeted_by ids read as actors, else as malware
+ * (blocked malware is already out of malwareById).
+ */
+export function kevIndex(entries, vulnerabilities, { actorByOpenctiId = new Map(), malwareById = new Map() } = {}) {
+  const byCve = new Map();
+
+  for (const v of vulnerabilities ?? []) if (v?.name) byCve.set(String(v.name), v);
+
+  return (entries ?? [])
+    .filter((v) => v && typeof v.cve === 'string')
+    .map((v) => {
+      const actors = new Map();
+      const malware = new Set();
+
+      for (const id of byCve.get(v.cve)?.targeted_by ?? []) {
+        const a = actorByOpenctiId.get(String(id));
+
+        if (a) actors.set(a.id, a);
+        else if (malwareById.has(String(id))) malware.add(malwareById.get(String(id)));
+      }
+
+      return {
+        cve: v.cve,
+        vendor: String(v.vendor ?? ''),
+        product: String(v.product ?? ''),
+        name: String(v.name ?? ''),
+        short: kevShortName(v),
+        added: /^\d{4}-\d{2}-\d{2}$/.test(String(v.added ?? '')) ? v.added : '',
+        due: /^\d{4}-\d{2}-\d{2}$/.test(String(v.due ?? '')) ? v.due : '',
+        ransomware: v.ransomware === true,
+        cwes: (Array.isArray(v.cwes) ? v.cwes : []).map(String).filter((c) => /^CWE-\d+$|^NVD-CWE-/.test(c)),
+        actors: [...actors.values()].sort(byName),
+        malware: [...malware].sort((a, b) => collator.compare(a, b)),
+      };
+    })
+    .sort((a, b) => b.added.localeCompare(a.added) || b.cve.localeCompare(a.cve));
+}
+
+/** Counts for the KEV page: per year, top vendors and weaknesses, recent and ransomware. now: the build's clock. */
+export function kevStats(rows, { now = new Date(), top = 10 } = {}) {
+  const tally = (keyOf) => {
+    const m = new Map();
+
+    for (const r of rows) for (const k of [keyOf(r)].flat()) if (k) m.set(k, (m.get(k) ?? 0) + 1);
+
+    return [...m.entries()].sort((a, b) => b[1] - a[1] || collator.compare(String(a[0]), String(b[0])));
+  };
+  const since = new Date(now.getTime() - 30 * 864e5).toISOString().slice(0, 10);
+  const years = tally((r) => r.added.slice(0, 4)).sort((a, b) => b[0].localeCompare(a[0]));
+
+  return {
+    total: rows.length,
+    ransomware: rows.filter((r) => r.ransomware).length,
+    recent: rows.filter((r) => r.added && r.added > since).length,
+    visi: rows.filter((r) => r.actors.length || r.malware.length).length,
+    years,
+    vendors: tally((r) => r.vendor),
+    cwes: tally((r) => r.cwes).slice(0, top),
+  };
+}
+
 /* -------------------------------------------------------- public JSON */
 
 /** The fixed lines every intel page shows under "Sources and terms", as plain text. */
@@ -530,7 +722,8 @@ export const licenseShort = (l) => String(l ?? '').replace(/\s*\(.*$/, '').trim(
 
 /**
  * The slim public JSON for the intel pages' scripts: { 'meta.json', 'actors.json',
- * 'targets.json' } -> serialized text. Blocked malware never reaches it.
+ * 'targets.json', 'techniques.json', 'kev.json' } -> serialized text. Blocked malware
+ * never reaches it; kev.json gives only the number of malware links (m), not names.
  */
 export function slimIndex(intel, { now = new Date() } = {}) {
   const actors = intel.actors.map((a) => ({
@@ -550,7 +743,24 @@ export function slimIndex(intel, { now = new Date() } = {}) {
     countries: intel.countries.map((c) => ({ i: c.iso2, n: c.name, r: c.reports, a: pairs(c.actors, 'id'), m: pairs(c.malware, 'name'), o: c.originActors.length })),
     sectors: intel.sectors.map((s) => ({ i: s.slug, n: s.name, r: s.reports, a: pairs(s.actors, 'id'), m: pairs(s.malware, 'name') })),
   };
-  const files = { 'actors.json': [safeJson(actors), actors.length], 'targets.json': [safeJson(targets), targets.countries.length + targets.sectors.length] };
+  // techniques.json and kev.json are tables (field names once, then one array per row): as
+  // objects, kev.json alone would be over its 260 KB budget.
+  const techniques = {
+    fields: ['i', 'n', 'k', 'p', 'g', 'd', 'p1'],
+    rows: [...intel.techById.values()]
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((t) => [t.id, String(t.name ?? t.id), list(t.tactics).map(String), t.parent ?? null, intel.attack.groupCount.get(t.id) ?? 0, intel.attack.ruleCount.get(t.id) ?? 0, intel.techPages.has(t.id) ? 1 : 0]),
+  };
+  const kev = {
+    fields: ['c', 'v', 'p', 'n', 'a', 'd', 'r', 'w', 'x', 'm'],
+    rows: intel.kevRows.map((k) => [k.cve, k.vendor, k.product, k.short, k.added, k.due, k.ransomware ? 1 : 0, k.cwes, k.actors.map((a) => a.id), k.malware.length]),
+  };
+  const files = {
+    'actors.json': [safeJson(actors), actors.length],
+    'targets.json': [safeJson(targets), targets.countries.length + targets.sectors.length],
+    'techniques.json': [safeJson(techniques), techniques.rows.length],
+    'kev.json': [safeJson(kev), kev.rows.length],
+  };
   const meta = {
     generated: now.toISOString(),
     attack: { version: intel.meta.attack.version, attribution: intel.meta.attack.attribution, terms: intel.meta.attack.terms },

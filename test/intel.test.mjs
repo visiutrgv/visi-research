@@ -7,6 +7,7 @@ import { equalEarth, MAP_H, MAP_W, mapCountries, pathData, topoFeatures, wrapRin
 import { featureIso2, NUMERIC_TO_ISO2 } from '../src/iso-numeric.mjs';
 import {
   actorTechniques,
+  attackIndex,
   canonicalReports,
   countryName,
   heatBuckets,
@@ -14,6 +15,9 @@ import {
   isIso2,
   isTechId,
   jaccard,
+  kevIndex,
+  kevShortName,
+  kevStats,
   loadIntel,
   rulesByTechnique,
   sectorSlug,
@@ -279,7 +283,7 @@ describe('loadIntel', () => {
     const intel = loadIntel(`${FIX}intel-data`);
     const files = slimIndex(intel, { now: new Date('2026-12-16T00:00:00Z') });
 
-    assert.deepEqual(Object.keys(files).sort(), ['actors.json', 'meta.json', 'targets.json']);
+    assert.deepEqual(Object.keys(files).sort(), ['actors.json', 'kev.json', 'meta.json', 'targets.json', 'techniques.json']);
     for (const text of Object.values(files)) {
       assert.ok(!text.includes('AbuseOnlyMalwareX'));
       assert.ok(!text.includes('evilfixture'));
@@ -296,5 +300,104 @@ describe('loadIntel', () => {
     assert.equal(meta.files['actors.json'].records, 4);
     assert.equal(meta.files['actors.json'].bytes, Buffer.byteLength(files['actors.json']));
     assert.equal(meta.misp.license, 'CC0-1.0 OR BSD-2-Clause');
+  });
+});
+
+describe('ATT&CK matrix helpers', () => {
+  const T = (id, name, tactics, parent = null) => ({ id, name, tactics, parent, url: `https://attack.mitre.org/techniques/${id.replace('.', '/')}` });
+  const techs = [T('T1059', 'Command', ['execution']), T('T1059.001', 'PowerShell', ['execution'], 'T1059'), T('T1059.006', 'Python', ['execution'], 'T1059'), T('T1566', 'Phishing', ['initial-access']), T('T1027', 'Obfuscation', ['stealth', 'defense-impairment']), T('T1036', 'Masquerading', ['stealth'])];
+  const techById = new Map(techs.map((t) => [t.id, t]));
+  const tacticsInOrder = [
+    { shortname: 'initial-access', name: 'Initial Access', order: 2 },
+    { shortname: 'execution', name: 'Execution', order: 3 },
+    { shortname: 'stealth', name: 'Stealth', order: 6 },
+    { shortname: 'defense-impairment', name: 'Defense Impairment', order: 7 },
+  ];
+  const groups = [{ id: 'G0001', name: 'One' }, { id: 'G0002', name: 'Two' }, { id: 'G0003', name: 'Three' }];
+  const relationships = [
+    { from: 'G0001', rel: 'uses', to: 'T1059.001', procedure: 'One ran PowerShell.' },
+    { from: 'G0002', rel: 'uses', to: 'T1059.006' },
+    { from: 'G0002', rel: 'uses', to: 'T1059' },
+    { from: 'G0003', rel: 'uses', to: 'T1566' },
+    { from: 'G0003', rel: 'uses', to: 'T9999' },
+    { from: 'S0001', rel: 'uses', to: 'T1566' },
+    { from: 'C0001', rel: 'uses', to: 'T1566' },
+  ];
+  const rulesByTech = new Map([['T1036', [{ slug: 'r1', title: 'R1', match: 'exact' }, { slug: 'r2', title: 'R2', match: 'exact' }]]]);
+  const A = attackIndex({ techById, tacticsInOrder, groups, software: [{ id: 'S0001', name: 'Tool' }], campaigns: [{ id: 'C0001', name: 'Op' }], relationships, rulesByTech });
+
+  test('a parent counts its sub-techniques\' groups once each', () => {
+    assert.equal(A.groupCount.get('T1059'), 2);
+    assert.equal(A.groupCount.get('T1059.001'), 1);
+    assert.equal(A.groupCount.get('T1027'), 0);
+    assert.equal(A.groupsByTech.get('T1059.001').get('G0001'), 'One ran PowerShell.');
+    assert.ok(!A.groupsByTech.has('T9999'), 'unknown techniques are ignored');
+    assert.deepEqual(A.softwareByTech.get('T1566'), [{ id: 'S0001', name: 'Tool' }]);
+    assert.deepEqual(A.campaignsByTech.get('T1566'), [{ id: 'C0001', name: 'Op' }]);
+  });
+
+  test('pages: used by a group or covered by a rule, plus parents', () => {
+    assert.deepEqual([...A.pages].sort(), ['T1036', 'T1059', 'T1059.001', 'T1059.006', 'T1566']);
+  });
+
+  test('columns follow tactic order; parents by name; a technique sits under each of its tactics', () => {
+    assert.deepEqual(A.columns.map((c) => c.tactic.shortname), ['initial-access', 'execution', 'stealth', 'defense-impairment']);
+    assert.deepEqual(A.columns[2].techs.map((x) => x.tech.id), ['T1036', 'T1027']);
+    assert.deepEqual(A.columns[3].techs.map((x) => x.tech.id), ['T1027']);
+    assert.deepEqual(A.columns[1].techs[0].subs.map((s) => s.id), ['T1059.001', 'T1059.006']);
+  });
+
+  test('heat: groups and detections bucketed separately', () => {
+    assert.equal(A.hg.level('T1027'), 0);
+    assert.ok(A.hg.level('T1059') > A.hg.level('T1566'));
+    assert.equal(A.hd.level('T1036'), 1, 'one non-zero value lands in the first bucket');
+    assert.equal(A.ruleCount.get('T1036'), 2);
+  });
+});
+
+describe('KEV helpers', () => {
+  const actor = { id: 'school-spider', name: 'School Spider' };
+  const entries = [
+    { cve: 'CVE-2025-0003', vendor: 'Example', product: 'Server', name: 'Example Server Bad Vulnerability', added: '2025-06-01', due: '2025-06-22', ransomware: false, cwes: ['CWE-20'] },
+    { cve: 'CVE-2026-0001', vendor: 'Microsoft', product: 'Windows', name: 'Microsoft Windows Fixture Vulnerability', added: '2026-12-15', due: '2026-12-31', ransomware: true, cwes: ['CWE-20', 'CWE-787', 'javascript:x'] },
+    { cve: 'CVE-2026-0002', vendor: 'Fixture', product: 'Router', name: 'Other words', added: 'not a date', ransomware: false },
+  ];
+  const vulns = [{ name: 'CVE-2026-0001', targeted_by: ['oc-1', 'oc-mal', 'oc-blocked'] }];
+  const rows = kevIndex(entries, vulns, { actorByOpenctiId: new Map([['oc-1', actor]]), malwareById: new Map([['oc-mal', 'FixtureLoader']]) });
+
+  test('newest first, joined to actors and unblocked malware by CVE', () => {
+    assert.deepEqual(rows.map((r) => r.cve), ['CVE-2026-0001', 'CVE-2025-0003', 'CVE-2026-0002']);
+    assert.deepEqual(rows[0].actors, [actor]);
+    assert.deepEqual(rows[0].malware, ['FixtureLoader']);
+    assert.deepEqual(rows[0].cwes, ['CWE-20', 'CWE-787']);
+    assert.equal(rows[2].added, '', 'a bad date is dropped');
+  });
+
+  test('short names drop the vendor and product only when they lead', () => {
+    assert.equal(kevShortName(entries[0]), 'Bad Vulnerability');
+    assert.equal(kevShortName(entries[2]), 'Other words');
+    assert.equal(kevShortName({ vendor: 'A', product: 'B', name: 'A B ' }), 'A B ');
+  });
+
+  test('stats count against the given clock, not the real one', () => {
+    const st = kevStats(rows, { now: new Date('2026-12-16T00:00:00Z') });
+
+    assert.equal(st.total, 3);
+    assert.equal(st.ransomware, 1);
+    assert.equal(st.recent, 1);
+    assert.equal(st.visi, 1);
+    assert.deepEqual(st.years, [['2026', 1], ['2025', 1]]);
+    assert.deepEqual(st.cwes[0], ['CWE-20', 2]);
+    assert.equal(kevStats(rows, { now: new Date('2027-06-01T00:00:00Z') }).recent, 0);
+  });
+
+  test('loadIntel joins the fixture KEV and keeps blocked malware out', () => {
+    const intel = loadIntel(`${FIX}intel-data`);
+    const k = intel.kevRows.find((r) => r.cve === 'CVE-2026-0001');
+
+    assert.deepEqual(k.actors.map((a) => a.id), ['school-spider']);
+    assert.deepEqual(k.malware, ['FixtureLoader']);
+    assert.deepEqual(intel.kevRows.find((r) => r.cve === 'CVE-2026-0002').malware, []);
+    assert.deepEqual([...intel.techPages].sort(), ['T1059', 'T1059.006', 'T1566']);
   });
 });

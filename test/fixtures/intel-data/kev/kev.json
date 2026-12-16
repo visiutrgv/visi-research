@@ -6,7 +6,7 @@
  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
  "retrieved": "2026-12-16T00:00:00Z",
  "terms": "U.S. Government work; public domain in the U.S.",
- "count": 3,
+ "count": 4,
  "ransomware_known": 1,
  "vulnerabilities": [
   {
@@ -48,6 +48,18 @@
    "cwes": [
     "CWE-20"
    ],
+   "description": "Fixture description.",
+   "action": "Apply updates."
+  },
+  {
+   "cve": "CVE-bad",
+   "vendor": "Hostile",
+   "product": "<b>Box</b>",
+   "name": "Hostile <b>Box</b> <script>alert(3)</script> Vulnerability",
+   "added": "2024-02-01",
+   "due": "2024-02-22",
+   "ransomware": false,
+   "cwes": [],
    "description": "Fixture description.",
    "action": "Apply updates."
   }

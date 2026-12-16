@@ -19,5 +19,10 @@
   "from": "C0001",
   "rel": "attributed-to",
   "to": "G0001"
+ },
+ {
+  "from": "S0001",
+  "rel": "uses",
+  "to": "T1059.006"
  }
 ]

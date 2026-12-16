@@ -35,10 +35,45 @@ export function tactics(rule) {
     });
 }
 
-const techLinks = (rule, names) =>
-  techniques(rule).map(
-    (t, i) => html`${i ? ', ' : ''}<a class="text-link" href="${t.url}">${t.id}</a>${names?.[t.id] ? html` <span class="muted">${names[t.id]}</span>` : ''}`,
+// With the intel section built, a technique links to its page there and ATT&CK's page is the second link.
+const techLinks = (rule, names, intel = null) =>
+  techniques(rule).map((t, i) =>
+    intel?.techPages?.has(t.id)
+      ? html`${i ? ', ' : ''}<a class="text-link" href="/intel/attack/${t.id}/">${t.id}</a>${names?.[t.id] ?? intel.techById.get(t.id)?.name ? html` <span class="muted">${names?.[t.id] ?? intel.techById.get(t.id).name}</span>` : ''}<a class="m-sub" href="${t.url}">On ATT&amp;CK</a>`
+      : html`${i ? ', ' : ''}<a class="text-link" href="${t.url}">${t.id}</a>${names?.[t.id] ? html` <span class="muted">${names[t.id]}</span>` : ''}`,
   );
+
+/**
+ * The intel actors whose technique lists hold the rule's techniques: the top 10 by how
+ * many they hold, then by name. [{ actor, ids }].
+ */
+export function groupsForRule(rule, intel, { top = 10 } = {}) {
+  if (!intel?.actors) return [];
+
+  const ids = [...new Set(techniques(rule).map((t) => t.id))];
+
+  return intel.actors
+    .map((actor) => ({ actor, ids: ids.filter((id) => actor.techSet?.has(id)) }))
+    .filter((x) => x.ids.length)
+    .sort((a, b) => b.ids.length - a.ids.length || String(a.actor.name).localeCompare(String(b.actor.name)))
+    .slice(0, top);
+}
+
+function groupsPanel(rule, intel) {
+  const rows = groupsForRule(rule, intel);
+
+  if (!rows.length) return '';
+
+  const terms = safeUrl(intel.meta?.attack?.terms);
+
+  return panel(
+    'Groups known to use these techniques',
+    html`<div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Actor</th><th scope="col">Techniques matched</th></tr></thead><tbody>${rows.map(
+      ({ actor, ids }) => html`<tr><th scope="row"><a class="m-name text-link" href="/intel/actors/${actor.id}/">${actor.name}</a>${actor.ids?.attack ? html`<span class="m-sub">${actor.ids.attack}</span>` : ''}</th><td>${ids.join(', ')}</td></tr>`,
+    )}</tbody></table></div><p class="note">From each actor's ATT&amp;CK and VISI evidence technique lists. Using a technique is not the same as being seen by this rule. ${intel.meta?.attack?.attribution ?? ''}${terms ? html` <a class="text-link" href="${terms}">Terms of use</a>` : ''}</p>`,
+    { aside: html`<a class="text-link" href="/intel/actors/">All actors</a>` },
+  );
+}
 
 /** Paragraphs from a YAML block scalar: blank lines split, single newlines join. */
 function paragraphs(text) {
@@ -630,7 +665,7 @@ function downloads(r) {
   }</ul>`;
 }
 
-export function rulePage(site, r) {
+export function rulePage(site, r, intel = null) {
   const rule = r.rule;
   const parsed = parseDetection(rule.detection);
   const status = ruleStatus(r, site.manifest);
@@ -643,7 +678,7 @@ export function rulePage(site, r) {
 
   const src = evidenceSource(site, r);
   const facts = html`<dl class="facts">
-<dt>ATT&amp;CK</dt><dd>${techniques(rule).length ? techLinks(rule, site.attackNames) : html`<span class="muted">none tagged</span>`}</dd>
+<dt>ATT&amp;CK</dt><dd>${techniques(rule).length ? techLinks(rule, site.attackNames, intel) : html`<span class="muted">none tagged</span>`}</dd>
 <dt>Tactic</dt><dd>${tactics(rule).join(', ') || '-'}</dd>
 <dt>Level</dt><dd>${str(rule.level) || '-'}</dd>
 <dt>Status</dt><dd>${str(rule.status) || '-'}</dd>
@@ -680,6 +715,7 @@ ${testList(r, 'benign') ? html`<h3 class="sub-head">By benign test</h3>${testLis
 ${fps.length ? html`<h3>Known false positives</h3><ul class="tight">${fps.map((f) => html`<li>${str(f)}</li>`)}</ul>` : ''}
 ${refs.length ? html`<h3>References</h3><ul class="tight refs">${refs.map((u) => html`<li><a class="text-link" href="${u}">${u}</a></li>`)}</ul>` : ''}
 </section>
+${groupsPanel(rule, intel)}
 ${panel('What it catches', html`${catches}${testList(r, 'true_positive') ? html`<h3 class="sub-head">By lab emulation step</h3>${testList(r, 'true_positive')}` : ''}`)}
 ${panel('Benign tests', benign)}
 ${baselineSample(r, parsed)}

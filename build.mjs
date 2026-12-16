@@ -23,8 +23,8 @@ import { configureSections, layout, resetIds } from './src/layout.mjs';
 import { loadSite } from './src/load.mjs';
 import { baselinePage, detectionsPage, evidenceSource, homePage, licensePage, methodologyPage, notFoundPage, posts, recentPosts, replayPage, reportPage, rulePage, tiPage } from './src/pages.mjs';
 import { loadTi } from './src/ti.mjs';
-import { loadIntel, slimIndex } from './src/intel.mjs';
-import { actorPage, actorsPage, countriesPage, countryPage, intelHomePage, sectorPage, sectorsPage } from './src/intel-pages.mjs';
+import { isTechId, loadIntel, slimIndex } from './src/intel.mjs';
+import { actorPage, actorsPage, countriesPage, countryPage, intelHomePage, kevPage, matrixPage, queryPage, sectorPage, sectorsPage, techniquePage } from './src/intel-pages.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PUBLIC = join(HERE, 'public');
@@ -208,7 +208,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     write(`detections/${r.slug}/index.html`, {
       title: String(r.rule.title ?? r.slug),
       current: '/detections/',
-      body: rulePage(site, r),
+      body: rulePage(site, r, intel.loaded ? intel : null),
       description: String(r.rule.description ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) || null,
     });
   }
@@ -252,6 +252,23 @@ export function build({ detections, evidence = null, history = null, upstreamSta
       write(`intel/sectors/${s.slug}/index.html`, { title: s.name, current: '/intel/', body: sectorPage(intel, s), description: `Threat actors and malware VISI evidence shows targeting the ${s.name} sector.` });
       intelOut.sectors++;
     }
+
+    // Part 2: the ATT&CK matrix and technique pages, KEV and the query console. These load intel.js.
+    const scripts = ['intel-query', 'intel'];
+
+    write('intel/attack/index.html', { title: 'ATT&CK matrix', current: '/intel/', body: matrixPage(intel), extraJs: scripts, description: 'ATT&CK Enterprise techniques by tactic, shaded by how many groups use each one and by VISI detection coverage.' });
+    for (const id of [...intel.techPages].sort()) {
+      const t = intel.techById.get(id);
+
+      if (!t || !isTechId(id)) {
+        site.warnings.push(`technique ${JSON.stringify(String(id)).slice(0, 20)} has no usable id, no page`);
+        continue;
+      }
+      write(`intel/attack/${id}/index.html`, { title: `${t.name} (${id})`, current: '/intel/', body: techniquePage(intel, t), description: `${id} ${t.name}: the groups that use it, how, and the VISI detections that cover it.` });
+      intelOut.techniquePages++;
+    }
+    write('intel/kev/index.html', { title: 'Known exploited vulnerabilities', current: '/intel/', body: kevPage(intel, { now, files }), extraJs: scripts, description: "CISA's Known Exploited Vulnerabilities catalog, searchable, with the threat actors VISI evidence ties to each CVE." });
+    write('intel/query/index.html', { title: 'Query', current: '/intel/', body: queryPage(intel, { files }), extraJs: scripts, description: 'A small query language over the intel data: actors, techniques, countries, sectors and KEV.' });
   }
 
   write('baseline/index.html', { title: 'Benign baseline', current: '/baseline/', body: baselinePage(site) });
@@ -330,7 +347,7 @@ function main() {
   for (const w of result.warnings) console.warn(`warning: ${w}`);
   const n = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-  console.log(`built ${n(result.pages.length, 'page')} (${n(result.rules.length, 'rule')}, ${result.ti.loaded ? `${n(result.ti.digests, 'digest')}, ${n(result.ti.weeks, 'weekly report')}, ${n(result.ti.reports.length, 'highlighted report')}` : 'no threat intelligence'}${result.intel.loaded ? `, intel: ${n(result.intel.actors, 'actor')}, ${n(result.intel.countries, 'country', 'countries')}, ${n(result.intel.sectors, 'sector')}` : ''}) into ${values.out}`);
+  console.log(`built ${n(result.pages.length, 'page')} (${n(result.rules.length, 'rule')}, ${result.ti.loaded ? `${n(result.ti.digests, 'digest')}, ${n(result.ti.weeks, 'weekly report')}, ${n(result.ti.reports.length, 'highlighted report')}` : 'no threat intelligence'}${result.intel.loaded ? `, intel: ${n(result.intel.actors, 'actor')}, ${n(result.intel.countries, 'country', 'countries')}, ${n(result.intel.sectors, 'sector')}, ${n(result.intel.techniquePages, 'technique')}` : ''}) into ${values.out}`);
 
   return 0;
 }
