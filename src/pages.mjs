@@ -46,11 +46,22 @@ function paragraphs(text) {
     .map((p) => html`<p>${p}</p>`);
 }
 
-/** A rule's owners, or VISI when neither owners.json nor the Sigma author names anyone. */
-const ownersOf = (r) => (r.owners?.length ? r.owners : [{ username: null, name: 'VISI' }]);
+const VISI_OWNER = { username: null, name: 'VISI' };
+/** True when the rule's people come from owners.json (TIP), not the Sigma author fallback. */
+const hasOwners = (r) => r.ownersFrom === 'owners' && r.owners?.length > 0;
+/** The people listed for a rule: its owners, else its Sigma authors, else VISI. */
+const ownersOf = (r) => (r.owners?.length ? r.owners : [VISI_OWNER]);
 const ownerNames = (r) => ownersOf(r).map((o) => o.name).join(' ');
-/** "Owner" or "Owners". */
-const ownersLabel = (r) => (ownersOf(r).length === 1 ? 'Owner' : 'Owners');
+/**
+ * "Owner"/"Owners" for owners from TIP; "Author"/"Authors" when the names are the Sigma
+ * author fallback, so the page never claims ownership TIP did not record.
+ */
+const ownersLabel = (r) => {
+  const n = ownersOf(r).length === 1 ? '' : 's';
+  return hasOwners(r) || !r.owners?.length ? `Owner${n}` : `Author${n}`;
+};
+/** The rule page's Owner row: TIP's owners, else VISI (the Sigma author has its own row). */
+const ruleOwners = (r) => (hasOwners(r) ? r.owners : [VISI_OWNER]);
 
 const str = (v) => (v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
@@ -625,7 +636,7 @@ export function rulePage(site, r) {
 <dt>Tactic</dt><dd>${tactics(rule).join(', ') || '-'}</dd>
 <dt>Level</dt><dd>${str(rule.level) || '-'}</dd>
 <dt>Status</dt><dd>${str(rule.status) || '-'}</dd>
-<dt>${ownersLabel(r)}</dt><dd class="owners">${people(ownersOf(r))}</dd>
+<dt>${ruleOwners(r).length === 1 ? 'Owner' : 'Owners'}</dt><dd class="owners">${people(ruleOwners(r))}</dd>
 <dt>Author</dt><dd>${sigmaAuthors(rule.author).length ? people(sigmaAuthors(rule.author)) : '-'}</dd>
 <dt>Date</dt><dd>${day(rule.date) || str(rule.date) || '-'}${rule.modified ? html` <span class="muted">modified ${day(rule.modified) || str(rule.modified)}</span>` : ''}</dd>
 <dt>Log source</dt><dd>${logsource || '-'}</dd>

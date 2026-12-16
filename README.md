@@ -42,7 +42,11 @@ dsuyu1/visi (main): jekyll/_data/ioc_digests.json, weekly_reports.json,
 Rule owners come from `owners.json` at the root of visi-detections, written by VISI
 TIP: `{"<rule file stem>": [{"username": "damian", "name": "Damian Villarreal"}]}`.
 Only the username and name are read. A rule with no entry, or a checkout without the
-file, shows its Sigma author as its owner. Every person's name on the site (owners,
+file, is listed with its Sigma author labelled "Author" (never "Owner"), and its rule
+page shows VISI as the owner. The file is read from the visi-detections checkout the
+build uses, so while the repository variable `DETECTIONS_REF` points the build at
+another branch, owners only show if that branch has the file (TIP writes it to `main`);
+otherwise the pages quietly fall back as above. Every person's name on the site (owners,
 Sigma authors, the people who prepared a digest or wrote a report) opens their VISI
 member card on hover, focus or tap, fetched in the browser from the hub's public
 author endpoint (`https://hub.visiutrgv.org/api/public/authors/<username or name>`,
