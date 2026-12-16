@@ -50,7 +50,7 @@ export const icon = (name, size = 16) =>
 export const arrowBox = (cls = 'arrow-sq') => html`<span class="${cls}" aria-hidden="true">${icon('arrow', cls === 'arrow-sq' ? 14 : 18)}</span>`;
 
 const wordmark = () =>
-  raw('<span class="wordmark"><img src="/img/visi-mark.png" alt="" width="34" height="34"><span class="wm-text"><span class="wm-visi">VISI</span><span class="wm-research">RESEARCH</span></span></span>');
+  raw('<span class="wordmark"><img src="/img/visi-mark.png" alt="" width="34" height="34"><span class="wm-text"><span class="wm-visi">VISI</span><span class="wm-research">research</span></span></span>');
 
 const SOCIAL = [
   [FEED, 'RSS feed', 'rss'],

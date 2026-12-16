@@ -1,6 +1,14 @@
 /* VISI Research. Dark only. Plus Jakarta Sans, self-hosted (latin, variable
    weight), under the SIL Open Font License: fonts/OFL.txt. */
 @font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
   font-display: swap;
@@ -69,7 +77,7 @@ main:focus { outline: none; }
 .wordmark img { width: 32px; height: 32px; }
 .wm-text { display: inline-flex; align-items: baseline; gap: 8px; font-size: 27px; line-height: 1; }
 .wm-visi { color: #fff; font-weight: 800; letter-spacing: 0.01em; }
-.wm-research { color: var(--purple); font-weight: 300; letter-spacing: 0.16em; }
+.wm-research { color: var(--purple); font-family: "JetBrains Mono", var(--mono); font-weight: 400; letter-spacing: -0.01em; text-transform: none; }
 .toplinks { display: flex; gap: 32px; }
 .toplinks a { color: #fff; font-size: 14px; line-height: 1.4; text-decoration: none; transition: color 0.15s; }
 .toplinks a:hover { color: var(--accent); }
