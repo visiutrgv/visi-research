@@ -45,6 +45,8 @@ describe('owners.json', () => {
     assert.deepEqual(sigmaAuthors('Fixture <author@example.org>'), [{ username: null, name: 'Fixture' }]);
     assert.deepEqual(sigmaAuthors('Ana Garza, Luis Peña and Sam (sam@example.org)').map((a) => a.name), ['Ana Garza', 'Luis Peña', 'Sam']);
     assert.deepEqual(sigmaAuthors(null), []);
+    // An affiliation in brackets is not part of the name the hub knows.
+    assert.deepEqual(sigmaAuthors('Damian Villarreal (VISI)'), [{ username: null, name: 'Damian Villarreal' }]);
     assert.equal(cleanName('x@y.org'), '');
   });
 
