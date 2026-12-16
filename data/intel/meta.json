@@ -1,0 +1,263 @@
+{
+  "generated": "2026-12-16T04:25:42.198Z",
+  "fixture": false,
+  "inputs": {
+    "attack": {
+      "version": "20.1",
+      "sha256": "539a843a7b53ed9749740b2123dddae3726b1a4831841c32aca740b011b910b5",
+      "attribution": "© 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation."
+    },
+    "misp": {
+      "commit": "af375c0418b4815159604c4d948c6ad3034b1052",
+      "license": "CC0-1.0 OR BSD-2-Clause (dual-licensed JSON, LICENSE.md at the pinned commit)"
+    },
+    "opencti": "data/opencti (export)"
+  },
+  "notes": "origin = MISP Galaxy attributed origin (not a VISI finding); origin.basis says whether it came through an ATT&CK G-id or a name. targeting = VISI evidence only, counted as distinct reports. reference_targeting = MISP/CFR, not VISI evidence. targeting.json = per country, sector and region, the actors and malware VISI evidence shows.",
+  "counts": {
+    "actors": 271,
+    "in_visi_evidence": 97,
+    "in_opencti": 97,
+    "with_origin": 130,
+    "with_visi_targeting": 81,
+    "with_visi_countries": 57,
+    "malware": 817,
+    "malware_with_countries": 268,
+    "targeting_countries": 95,
+    "targeting_sectors": 28,
+    "targeting_regions": 0,
+    "opencti_actors": 98,
+    "attack_by_id": 0,
+    "attack_by_name_or_alias": 0,
+    "attack_via_misp": 4,
+    "attack_unmatched": 94,
+    "misp_by_attack_id": 2,
+    "misp_by_name_or_alias": 27,
+    "misp_refused": 1,
+    "misp_unmatched": 69
+  },
+  "opencti_skipped": {
+    "targeting_without_evidence": 0,
+    "uses_without_evidence": 0,
+    "targeting_other": 0,
+    "name_review": 0
+  },
+  "name_review": {},
+  "dropped_countries": {
+    "IO": {
+      "links": 51,
+      "reason": "British Indian Ocean Territory: an upstream mis-mapping in AlienVault pulses (it appears next to India)"
+    }
+  },
+  "misp_name_matches": [
+    {
+      "actors": [
+        "Callisto"
+      ],
+      "misp": "Callisto",
+      "attack": "G1033"
+    },
+    {
+      "actors": [
+        "CoughingDown"
+      ],
+      "misp": "CoughingDown",
+      "attack": null
+    },
+    {
+      "actors": [
+        "Cyber Av3ngers"
+      ],
+      "misp": "Cyber Av3ngers",
+      "attack": null
+    },
+    {
+      "actors": [
+        "CyberXero"
+      ],
+      "misp": "CyberXero",
+      "attack": null
+    },
+    {
+      "actors": [
+        "DarkBlinders"
+      ],
+      "misp": "DarkBlinders",
+      "attack": null
+    },
+    {
+      "actors": [
+        "FrostyNeighbor"
+      ],
+      "misp": "FrostyNeighbor",
+      "attack": null
+    },
+    {
+      "actors": [
+        "Gorbag"
+      ],
+      "misp": "Gorbag",
+      "attack": null
+    },
+    {
+      "actors": [
+        "HAZY TIGER"
+      ],
+      "misp": "HAZY TIGER",
+      "attack": "G1002"
+    },
+    {
+      "actors": [
+        "k0t"
+      ],
+      "misp": "k0t",
+      "attack": null
+    },
+    {
+      "actors": [
+        "Luna Moth"
+      ],
+      "misp": "Luna Moth",
+      "attack": null
+    },
+    {
+      "actors": [
+        "N0n"
+      ],
+      "misp": "n0n",
+      "attack": null
+    },
+    {
+      "actors": [
+        "Orova"
+      ],
+      "misp": "Orova",
+      "attack": null
+    },
+    {
+      "actors": [
+        "SpaceBears"
+      ],
+      "misp": "SpaceBears",
+      "attack": null
+    },
+    {
+      "actors": [
+        "Storm-0940"
+      ],
+      "misp": "Storm-0940",
+      "attack": null
+    },
+    {
+      "actors": [
+        "Storm-2603"
+      ],
+      "misp": "Storm-2603",
+      "attack": null
+    },
+    {
+      "actors": [
+        "Storm-3358"
+      ],
+      "misp": "Storm-3358",
+      "attack": null
+    },
+    {
+      "actors": [
+        "TA4922"
+      ],
+      "misp": "TA4922",
+      "attack": null
+    },
+    {
+      "actors": [
+        "TraderTraitor"
+      ],
+      "misp": "TraderTraitor",
+      "attack": null
+    },
+    {
+      "actors": [
+        "UAC-0099"
+      ],
+      "misp": "UAC-0099",
+      "attack": null
+    },
+    {
+      "actors": [
+        "UAT-7810"
+      ],
+      "misp": "UAT-7810",
+      "attack": null
+    },
+    {
+      "actors": [
+        "CL-STA-0954"
+      ],
+      "misp": "UNC5820",
+      "attack": null
+    },
+    {
+      "actors": [
+        "UTA0178"
+      ],
+      "misp": "UTA0178",
+      "attack": null
+    },
+    {
+      "actors": [
+        "VAPOR PANDA"
+      ],
+      "misp": "Vapor Panda",
+      "attack": null
+    },
+    {
+      "actors": [
+        "Void Arachne"
+      ],
+      "misp": "Void Arachne",
+      "attack": null
+    },
+    {
+      "actors": [
+        "Witchetty"
+      ],
+      "misp": "Witchetty",
+      "attack": null
+    },
+    {
+      "actors": [
+        "silent lynx",
+        "YoroTrooper"
+      ],
+      "misp": "YoroTrooper",
+      "attack": null
+    }
+  ],
+  "misp_refused": [
+    {
+      "actor": "DragonForce",
+      "misp": "DragonForce",
+      "reason": "VISI's DragonForce is the ransomware operation; MISP's DragonForce is the Malaysian hacktivist group"
+    }
+  ],
+  "misp_conflicts": [
+    {
+      "misp": "Lazarus Group",
+      "kept_for": "G0032",
+      "dropped_for": "G1036"
+    },
+    {
+      "misp": "MUSTANG PANDA",
+      "kept_for": "G0129",
+      "dropped_for": "G1014"
+    },
+    {
+      "misp": "Earth Lusca",
+      "kept_for": "G1006",
+      "dropped_for": "G0143"
+    }
+  ],
+  "ambiguous_aliases": [],
+  "unresolved_countries": []
+}

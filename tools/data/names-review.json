@@ -1,0 +1,40 @@
+{
+  "_about": "Hand review of OpenCTI actor and malware names before they go on the public site. Keys are matched case-insensitively against the OpenCTI name. deny: never publish (with the reason). rename: publish under a corrected name. allow: publish even though an automatic rule (file name, company suffix, cut-off text, description) would hold it back. Names held by a rule and not listed here are left out and listed in <out>.review.json for review. Used by tools/data/opencti_export.py and tools/data/join.mjs.",
+  "actors": {
+    "deny": {
+      "Ltd.": "parsing junk from an AlienVault pulse, not a name",
+      "The Group": "parsing junk, not a name",
+      "Trial Recovery": "not a threat actor name (parsing junk)",
+      "GreyNoise Threat 13": "a GreyNoise tag for scanning traffic, not an actor; names a security company",
+      "Azerbaijani government-linked actor": "a description, not a name",
+      "Brazilian Magecart group": "a description, not a name",
+      "Videostrong Technology Co.": "a company (device maker), not a threat actor",
+      "Robco SpA": "a company, not a threat actor"
+    },
+    "rename": {
+      "Black Owl (BO Team": { "name": "Black Owl", "aliases": ["BO Team"], "reason": "name cut off by the pulse parser" }
+    },
+    "allow": {}
+  },
+  "malware": {
+    "deny": {
+      "IPHLPAPI.DLL": "legitimate Windows DLL (side-loading target), not a malware family",
+      "rsaenh.dll": "legitimate Windows DLL, not a malware family",
+      "samcli.dll": "legitimate Windows DLL, not a malware family",
+      "RuntimeBroker.dll": "Windows component name, not a malware family",
+      "QtCore4.dll": "legitimate Qt library, not a malware family",
+      "WinRing0x64.sys": "legitimate (abused) driver, not a malware family",
+      "libSSL2.3.0.so": "library file name, not a malware family",
+      "Ltd.": "parsing junk, not a name"
+    },
+    "rename": {},
+    "allow": {}
+  },
+  "misp": {
+    "_about": "Name-only matches from an OpenCTI actor to a MISP Galaxy actor that are wrong (deny) or right but not caught by the rules (force). Keyed by the OpenCTI name.",
+    "deny": {
+      "DragonForce": { "misp_name": "DragonForce", "reason": "VISI's DragonForce is the ransomware operation; MISP's DragonForce is the Malaysian hacktivist group" }
+    },
+    "force": {}
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "attack": {
+    "name": "MITRE ATT&CK Enterprise (STIX 2.1)",
+    "repo": "mitre-attack/attack-stix-data",
+    "version": "20.1",
+    "tag": "v20.1",
+    "url": "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/v20.1/enterprise-attack/enterprise-attack-20.1.json",
+    "sha256": "539a843a7b53ed9749740b2123dddae3726b1a4831841c32aca740b011b910b5",
+    "index_url": "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/index.json",
+    "terms": "https://attack.mitre.org/resources/legal-and-branding/terms-of-use/",
+    "pinned": "2026-12-15"
+  },
+  "misp_galaxy": {
+    "name": "MISP Galaxy threat-actor cluster",
+    "repo": "MISP/misp-galaxy",
+    "path": "clusters/threat-actor.json",
+    "commit": "af375c0418b4815159604c4d948c6ad3034b1052",
+    "commit_date": "2026-12-10T14:26:03Z",
+    "url": "https://raw.githubusercontent.com/MISP/misp-galaxy/af375c0418b4815159604c4d948c6ad3034b1052/clusters/threat-actor.json",
+    "sha256": "c85a52c299fbdcec3d583850c6a04d8f7b3b4f753822b19af3d89e0b70c6afeb",
+    "license": "CC0-1.0 OR BSD-2-Clause (dual-licensed JSON, LICENSE.md at the pinned commit)",
+    "license_url": "https://github.com/MISP/misp-galaxy/blob/af375c0418b4815159604c4d948c6ad3034b1052/LICENSE.md",
+    "pinned": "2026-12-15"
+  },
+  "kev": {
+    "name": "CISA Known Exploited Vulnerabilities catalog",
+    "url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+    "pin": "none: live daily feed; each run records catalogVersion and sha256 in data/kev/kev.json",
+    "terms": "U.S. Government work (public domain in the U.S.); https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+  }
+}

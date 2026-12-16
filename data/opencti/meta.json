@@ -1,0 +1,180 @@
+{
+ "exported_at": "2026-12-16T04:17:16Z",
+ "opencti_version": "7.261117.0",
+ "counts": {
+  "actors": 98,
+  "malware": 817,
+  "targeting": 3290,
+  "uses": 637,
+  "reports": 998,
+  "vulnerabilities": 1914,
+  "indicators": 2019
+ },
+ "unmarked": {
+  "actors": 0,
+  "malware": 0,
+  "targeting": 0,
+  "uses": 0,
+  "reports": 0,
+  "vulnerabilities": 0,
+  "indicators": 0
+ },
+ "name_review": {
+  "actors rename": 1,
+  "actors deny": 8,
+  "malware deny": 7,
+  "malware hold": 15
+ },
+ "duplicate_reports": 35,
+ "files": {
+  "actors": {
+   "path": "actors.json",
+   "bytes": 43646
+  },
+  "malware": {
+   "path": "malware.json",
+   "bytes": 382983
+  },
+  "targeting": {
+   "path": "targeting.json",
+   "bytes": 3278466
+  },
+  "uses": {
+   "path": "uses.json",
+   "bytes": 641571
+  },
+  "reports": {
+   "path": "reports.json",
+   "bytes": 759583
+  },
+  "vulnerabilities": {
+   "path": "vulnerabilities.json",
+   "bytes": 997475
+  },
+  "indicators": {
+   "path": "indicators.json",
+   "bytes": 1307122
+  }
+ },
+ "indicator_selection": {
+  "rule": "daily IoC digest (ctidigest.mjs): 24 h window ending 07:00 America/Chicago, valid_from in window, valid_until after its end, created by its end, not revoked, TLP:CLEAR or unmarked, VISI score >= 55",
+  "days": 90,
+  "scanned": 152851,
+  "per_day": {
+   "2026-12-15": {
+    "digest_count": 6431,
+    "published": 246
+   },
+   "2026-12-14": {
+    "digest_count": 10509,
+    "published": 11
+   },
+   "2026-12-13": {
+    "digest_count": 2522,
+    "published": 0
+   },
+   "2026-12-12": {
+    "digest_count": 2446,
+    "published": 28
+   },
+   "2026-12-11": {
+    "digest_count": 2834,
+    "published": 333
+   },
+   "2026-12-10": {
+    "digest_count": 10359,
+    "published": 26
+   },
+   "2026-12-09": {
+    "digest_count": 15317,
+    "published": 0
+   },
+   "2026-12-08": {
+    "digest_count": 29289,
+    "published": 190
+   },
+   "2026-12-07": {
+    "digest_count": 27808,
+    "published": 0
+   },
+   "2026-12-06": {
+    "digest_count": 5795,
+    "published": 1
+   },
+   "2026-12-05": {
+    "digest_count": 5376,
+    "published": 163
+   },
+   "2026-12-04": {
+    "digest_count": 3228,
+    "published": 85
+   },
+   "2026-12-03": {
+    "digest_count": 3274,
+    "published": 245
+   },
+   "2026-12-02": {
+    "digest_count": 3043,
+    "published": 47
+   },
+   "2026-12-01": {
+    "digest_count": 4566,
+    "published": 502
+   },
+   "2026-11-30": {
+    "digest_count": 1975,
+    "published": 44
+   },
+   "2026-11-29": {
+    "digest_count": 4088,
+    "published": 1
+   },
+   "2026-11-28": {
+    "digest_count": 2488,
+    "published": 0
+   },
+   "2026-11-27": {
+    "digest_count": 2274,
+    "published": 65
+   },
+   "2026-11-26": {
+    "digest_count": 9170,
+    "published": 32
+   }
+  },
+  "site_differences": "Email-Addr indicators and values containing @ are left out; URL, domain and IP values are defanged",
+  "abuse_ch": "exclude"
+ },
+ "dropped": {
+  "Intrusion-Set held back by the name review (deny)": 8,
+  "Malware held back by the name review (deny)": 7,
+  "Malware held back by the name review (hold)": 15,
+  "targets Intrusion-Set->Sector: end not shared for publishing": 52,
+  "targets Malware->Sector: end not shared for publishing": 99,
+  "targets relationship to a name held back by the review": 103,
+  "targets Malware->Country: end not shared for publishing": 78,
+  "targets Intrusion-Set->Country: end not shared for publishing": 37,
+  "uses Intrusion-Set->Attack-Pattern: end not shared for publishing": 1975,
+  "uses Malware->Attack-Pattern: end not shared for publishing": 13520,
+  "uses relationship to a name held back by the review": 73,
+  "uses Intrusion-Set->Malware: end not shared for publishing": 95,
+  "targets Malware->Vulnerability: end not shared for publishing": 101,
+  "targets Intrusion-Set->Vulnerability: end not shared for publishing": 69,
+  "indicator from abuse.ch feeds (held until abuse.ch permits redistribution)": 150770,
+  "indicator value containing @ (credentials or e-mail)": 2,
+  "indicator private/reserved IP": 1
+ },
+ "graphql_calls": 451,
+ "seconds": 589.4,
+ "license_notes": {
+  "reports": "Titles, vendor names, dates and links only; no report text.",
+  "mitre": "Text from MITRE ATT&CK, where present, is used under the ATT&CK Terms of Use.",
+  "alienvault": "Actors, targeting and most malware come from AlienVault OTX pulses (LevelBlue); see https://otx.alienvault.com/ and LevelBlue terms. Facts and links only, no pulse text.",
+  "abuse_ch": "URLhaus, ThreatFox and MalwareBazaar indicators are left out until abuse.ch permits redistribution (abuse.ch terms of use, https://abuse.ch/terms-of-use/).",
+  "feeds": "Every indicator names its feeds (feeds, source, source_terms)."
+ },
+ "gate": {
+  "problems": 0,
+  "examples": []
+ }
+}

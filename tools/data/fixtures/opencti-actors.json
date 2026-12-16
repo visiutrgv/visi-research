@@ -1,0 +1,47 @@
+{
+  "note": "TEST FIXTURE ONLY. Made-up names and evidence counts in the single-file shape tools/data/join.mjs accepts. Never publish.",
+  "actors": [
+    {
+      "id": "intrusion-set--00000000-0000-4000-8000-000000000001",
+      "name": "Fixture Bear",
+      "x_mitre_id": "G9001",
+      "aliases": ["Fixture Alpha"],
+      "tlp": "TLP:CLEAR",
+      "report_count": 3,
+      "first_seen": "2026-03-01",
+      "last_seen": "2026-11-20",
+      "countries": [{ "name": "United States", "count": 3 }, { "iso2": "MX", "count": 1 }],
+      "sectors": [{ "name": "Education", "count": 2 }],
+      "techniques": [{ "id": "T1566.001", "count": 2 }, "T1110.003"]
+    },
+    {
+      "id": "intrusion-set--00000000-0000-4000-8000-000000000002",
+      "name": "Fixture Blizzard",
+      "report_count": 1,
+      "last_seen": "2026-12-01",
+      "targets": { "countries": ["US"], "sectors": ["Government"] },
+      "attack_patterns": ["T1566.001"]
+    },
+    {
+      "id": "intrusion-set--00000000-0000-4000-8000-000000000003",
+      "name": "Fixture Tempest",
+      "marking": "TLP:CLEAR",
+      "report_count": 2,
+      "targeted_countries": ["Mexico", "Canada"],
+      "targeted_sectors": [{ "name": "Higher Education", "count": 2 }]
+    },
+    {
+      "id": "intrusion-set--00000000-0000-4000-8000-000000000004",
+      "name": "Fixture Border Crew",
+      "report_count": 1,
+      "countries": [{ "name": "Mexico", "count": 1 }, { "name": "Atlantis", "count": 1 }],
+      "sectors": ["K-12"]
+    },
+    {
+      "id": "intrusion-set--00000000-0000-4000-8000-000000000005",
+      "name": "Fixture Amber Actor",
+      "tlp": "TLP:AMBER",
+      "countries": ["US"]
+    }
+  ]
+}
