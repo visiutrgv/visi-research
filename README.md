@@ -53,6 +53,14 @@ author endpoint (`https://hub.visiutrgv.org/api/public/authors/<username or name
 which allows `https://visiutrgv.org`). A name without a public profile, or one the hub
 won't answer for (a local preview on another origin), stays plain text.
 
+AI-drafted rules are disclosed. A Sigma file may carry `x_visi_ai_drafted: true`,
+`x_visi_drafted_by: "<model id>"` and `x_visi_approved_by: "<hub username>"`. Such a
+rule gets an "AI-drafted" label in the detections list and its page header, and a
+"Drafted" fact on its rule page: "Drafted by AI (<model>), tested on the VISI range and
+approved by <approver>", where the approver's name comes from `owners.json` (else the
+username) and opens their member card. The detections page also links the weekly
+detections pack, the `pack-*` releases of visi-detections.
+
 The digests' and reports' files (PDF, CSV, STIX, ZIP) stay on visiutrgv.org; the
 pages link them there with absolute `https://visiutrgv.org/assets/...` URLs.
 Highlighted reports are rendered here from their Markdown (with
