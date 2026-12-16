@@ -183,12 +183,15 @@ export function scenarioIds(recording, text, kind) {
 // A VISI username as the hub knows it, and the most of a name a page shows.
 const USERNAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
-/** A display name with anything that looks like an email address taken out. */
+/**
+ * A display name: anything that looks like an email address, and anything in brackets
+ * (an affiliation such as "(VISI)", an address in <...>), taken out.
+ */
 export function cleanName(value) {
   return String(value ?? '')
-    .replace(/<[^>]*>/g, ' ')
+    .replace(/<[^>]*>|\([^)]*\)|\[[^\]]*\]/g, ' ')
     .replace(/\S+@\S+/g, ' ')
-    .replace(/[()[\]]/g, ' ')
+    .replace(/[()[\]<>]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 100);
