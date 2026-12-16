@@ -220,3 +220,73 @@ function legend(metric, title, ranges) {
 
   return html`<div class="heat-legend-row" data-for="${metric}"><span class="m-sub">${title}</span><ol class="heat-legend">${items}</ol></div>`;
 }
+
+/** Shoelace area of a projected ring (absolute value, px squared). */
+function ringArea(pts) {
+  let a = 0;
+
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += (pts[j][0] + pts[i][0]) * (pts[j][1] - pts[i][1]);
+
+  return Math.abs(a / 2);
+}
+
+const shapeCache = new WeakMap();
+
+/**
+ * One country's outline as a small inline SVG, framed on its main landmass: far-off
+ * islands and territories (French Guiana for France, Hawaii for the United States)
+ * are left out so the country fills the frame. '' when the topology lacks the country
+ * (very small states are not in the 110m map).
+ */
+export function countryShape(topo, iso2, { name = iso2 } = {}) {
+  if (!topo || !/^[A-Z]{2}$/.test(String(iso2))) return '';
+  if (!shapeCache.has(topo)) shapeCache.set(topo, new Map(mapCountries(topo).map((c) => [c.iso2, c])));
+
+  const feature = shapeCache.get(topo).get(iso2);
+
+  if (!feature) return '';
+
+  // Project each polygon's outer ring once, its longitudes made continuous (Chukotka stays with Russia).
+  const polys = feature.polygons
+    .map((poly) => {
+      const rings = poly.map((ring) => wrapRing(ring)[0].map(equalEarth));
+      const outer = rings[0] ?? [];
+      const xs = outer.map((p) => p[0]);
+      const ys = outer.map((p) => p[1]);
+
+      return { rings, area: ringArea(outer), box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
+    })
+    .filter((p) => p.rings[0]?.length >= 3);
+
+  if (!polys.length) return '';
+
+  const main = polys.reduce((a, b) => (b.area > a.area ? b : a));
+  const [mx0, my0, mx1, my1] = main.box;
+  const reach = Math.max(0.35 * Math.max(mx1 - mx0, my1 - my0), 8);
+  // Keep polygons near the main landmass (within about a third of its size).
+  const kept = polys.filter((p) => p === main || (p.box[2] >= mx0 - reach && p.box[0] <= mx1 + reach && p.box[3] >= my0 - reach && p.box[1] <= my1 + reach));
+  const x0 = Math.min(...kept.map((p) => p.box[0]));
+  const y0 = Math.min(...kept.map((p) => p.box[1]));
+  const x1 = Math.max(...kept.map((p) => p.box[2]));
+  const y1 = Math.max(...kept.map((p) => p.box[3]));
+  const w = x1 - x0;
+  const h = y1 - y0;
+  // Fit the 16:9 hero frame with a margin.
+  const pad = Math.max(w, h) * 0.12;
+  let vw = w + 2 * pad;
+  let vh = h + 2 * pad;
+
+  if (vw / vh < 16 / 9) vw = (vh * 16) / 9;
+  else vh = (vw * 9) / 16;
+
+  const vx = x0 + w / 2 - vw / 2;
+  const vy = y0 + h / 2 - vh / 2;
+  const k = 1000 / vw; // path data in a 1000-wide frame keeps precision without long numbers
+  const fmt = (v) => String(Math.round(v * 10) / 10);
+  const d = kept
+    .flatMap((p) => p.rings)
+    .map((ring) => `M${ring.map(([x, y]) => `${fmt((x - vx) * k)} ${fmt((y - vy) * k)}`).join('L')}Z`)
+    .join('');
+
+  return html`<svg class="country-shape" viewBox="0 0 1000 ${fmt(vh * k)}" role="img" aria-label="Outline of ${name}"><path d="${d}"/></svg>`;
+}

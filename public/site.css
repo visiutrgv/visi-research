@@ -481,6 +481,8 @@ a.feed:hover .feed-icon { background: var(--accent); }
   --h5: color-mix(in srgb, var(--accent) 88%, var(--bg-2));
 }
 .world-map { margin: 0; }
+.hero-art .country-shape { display: block; width: 100%; height: 100%; }
+.country-shape path { fill: color-mix(in srgb, var(--accent) 45%, var(--bg-2)); stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; fill-rule: evenodd; }
 .world-map svg { width: 100%; height: auto; }
 .world-map path { fill: var(--heat, var(--chip)); stroke: var(--bg); stroke-width: 0.4; fill-rule: evenodd; }
 .world-map a:focus-visible path, .world-map a:hover path { stroke: var(--accent); stroke-width: 1.2; }

@@ -8,7 +8,7 @@ import { art } from './art.mjs';
 import { day, html, num, plural, safeUrl } from './html.mjs';
 import { articleHero, icon, pageHero, panel, pill, sheet } from './layout.mjs';
 import { statStrip } from './pages.mjs';
-import { worldMap } from './geo.mjs';
+import { countryShape, worldMap } from './geo.mjs';
 import { actorMalware, actorRules, canonicalReports, defang, heatBuckets, isCve, kevStats, licenseShort, sectorSlug } from './intel.mjs';
 
 const CURRENT = '/intel/';
@@ -677,7 +677,7 @@ ${c.originActors.length ? panel(`Actors with attributed origin in ${c.name}`, ht
     trail: [['/intel/', 'Intel'], ['/intel/countries/', 'Countries'], [null, c.name]],
     meta: [{ label: 'Country', tone: 'off' }, { text: plural(c.reports, 'report') }, { text: plural(c.actors.length, 'actor') }],
     title: c.name,
-    media: html`<div class="hero-art">${art('intel', c.iso2)}</div>`,
+    media: html`<div class="hero-art">${countryShape(intel.geo, c.iso2, { name: c.name }) || art('intel', c.iso2)}</div>`,
   })}
 ${intelNav('countries')}
 ${sheet(html`<div class="rule-grid">${main}${rail}</div>
