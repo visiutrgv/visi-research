@@ -15,9 +15,9 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { layout, resetIds } from './src/layout.mjs';
+import { configureSections, layout, resetIds } from './src/layout.mjs';
 import { loadSite } from './src/load.mjs';
-import { baselinePage, detectionsPage, homePage, licensePage, methodologyPage, notFoundPage, posts, recentPosts, replayPage, reportPage, rulePage, tiPage } from './src/pages.mjs';
+import { baselinePage, detectionsPage, evidenceSource, homePage, licensePage, methodologyPage, notFoundPage, posts, recentPosts, replayPage, reportPage, rulePage, tiPage } from './src/pages.mjs';
 import { loadTi } from './src/ti.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -64,6 +64,10 @@ export function build({ detections, evidence = null, history = null, upstreamSta
 
   site.warnings.push(...ti.warnings);
   site.zircoliteSha = zircoliteSha(resolve(detections));
+  // What produced the published replay (sigma_test.py's source block), for the replay page.
+  site.pin = evidenceSource(site, {});
+  // Highlighted reports join the shared navigation once the first one exists.
+  configureSections({ reports: ti.reports.length > 0 });
 
   const dist = resolve(out);
   const inside = (child, parent) => {
@@ -129,6 +133,9 @@ export function build({ detections, evidence = null, history = null, upstreamSta
       if (r.evidence) writeFileSync(join(dist, 'evidence', `${r.slug}.json`), `${JSON.stringify(r.evidence, null, 1)}\n`);
     }
   }
+
+  // The VISI score versions the threat intelligence pages explain, as read (see src/score.mjs).
+  writeFileSync(join(dist, 'visi-score.json'), `${JSON.stringify(ti.score, null, 2)}\n`);
 
   write('index.html', { title: null, current: '/', body: homePage(site, ti, list), description: 'Threat research and detections from VISI, a Texas nonprofit: detection rules with their test evidence, daily indicators of compromise and weekly threat reports.' });
   write('detections/index.html', { title: 'Detections', current: '/detections/', body: detectionsPage(site) });

@@ -134,7 +134,7 @@ describe('full build from fixtures', () => {
     const beta = read(out, 'detections/test_rule_beta/index.html');
 
     assert.ok(beta.includes('Not run yet: the replay has not written evidence for this rule.'));
-    assert.ok(beta.includes('Baseline not collected yet.'));
+    assert.ok(beta.includes('Collection pending.'));
     assert.ok(beta.includes('No CI runs recorded yet.'));
     assert.ok(beta.includes('Not sent upstream yet.'));
     assert.ok(beta.includes('No Splunk version yet.'));
@@ -171,10 +171,10 @@ describe('full build from fixtures', () => {
     for (const label of ['Detections', 'Threat Intelligence', 'Weekly reports', 'Highlighted reports', 'Benign baseline', 'Rerun it', 'Methodology']) {
       assert.ok(home.includes(`<span class="strip-label">${label}</span>`), `${label} missing from the strip`);
     }
-    // The featured card is the newest weekly or highlighted report.
+    // The featured card is the newest highlighted report, else the newest detection.
     const featured = /<article class="icard icard-feature"[^>]*data-kind="(\w+)"/.exec(home);
 
-    assert.equal(featured?.[1], 'weekly');
+    assert.equal(featured?.[1], 'report');
     assert.ok(home.includes('href="https://visiutrgv.org/assets/threat-intel/weekly-2026-12-14.pdf"'));
     assert.ok(home.includes('href="/threat-intelligence/fixture-highlight/"'));
     assert.ok(home.includes('href="/detections/test_rule_alpha/"'));

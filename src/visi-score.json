@@ -1,0 +1,61 @@
+{
+  "about": "The VISI score and how daily digests pick indicators, version by version. The worker scores and explains from this file (src/worker/visiscore.mjs) and publishes a copy to the website repository as jekyll/_data/visi_score.json, which visiutrgv.org/research/ renders. Add a new version instead of changing a published one.",
+  "current": "2",
+  "versions": [
+    {
+      "version": "0",
+      "from": "2026-11-26",
+      "to": "2026-12-11",
+      "selection": { "id": "feed70", "label": "URLhaus URLs, feed score 70+", "text": "URLs whose feed (OpenCTI) score was 70 or more, which in practice meant Abuse.ch URLhaus URLs only" },
+      "scored": false
+    },
+    {
+      "version": "1",
+      "from": "2026-12-12",
+      "to": "2026-12-15",
+      "selection": { "id": "visi55", "label": "All feeds, VISI score 55+", "text": "indicators from every feed with a VISI score of 55 or more" },
+      "scored": true,
+      "min_score": 55,
+      "base": {
+        "urlhaus": 70,
+        "threatfox": { "offset": 30, "per_confidence": 0.4, "confidence": [50, 100], "default_confidence": 50 },
+        "other": 50
+      },
+      "rules": [
+        { "id": "family", "points": 10, "text": "a malware family is named" },
+        { "id": "second_feed", "points": 15, "scope": "feed", "text": "another feed reports the same indicator" },
+        { "id": "shared_host", "points": -15, "text": "a URL on a legitimate service such as GitHub" }
+      ],
+      "notes": ["URLhaus and ThreatFox counted as two feeds, although both are run by Abuse.ch."]
+    },
+    {
+      "version": "2",
+      "from": "2026-12-16",
+      "selection": { "id": "visi55", "label": "All feeds, VISI score 55+", "text": "indicators from every feed with a VISI score of 55 or more" },
+      "scored": true,
+      "min_score": 55,
+      "base": {
+        "urlhaus": 70,
+        "threatfox": { "offset": 30, "per_confidence": 0.4, "confidence": [50, 100], "default_confidence": 50 },
+        "other": 50
+      },
+      "orgs": { "URLhaus": "Abuse.ch", "ThreatFox": "Abuse.ch", "AlienVault": "LevelBlue" },
+      "rules": [
+        { "id": "family", "points": 10, "text": "a malware family is named" },
+        { "id": "second_org", "points": 15, "scope": "organization", "text": "a feed run by another organization reports the same indicator (URLhaus and ThreatFox are both Abuse.ch, so they don't confirm each other)" }
+      ],
+      "notes": ["Where a URL is hosted doesn't change its score: the CSV and STIX files name services such as GitHub in a shared_host field, so block that exact URL, not the domain."]
+    }
+  ],
+  "digest_notes": [
+    { "from": "2026-11-26", "to": "2026-11-27", "note": "Published before the VISI score: any downloads carry the feed's own score." },
+    { "from": "2026-11-28", "to": "2026-12-03", "files_version": "1", "files_selection": "visi55", "note": "The headline counts URLhaus URLs with a feed score of 70 or more. The CSV, STIX and SentinelOne files were made later, on Dec. 11, under VISI score v1 from every feed (55 or more), so they hold more indicators than the headline." },
+    { "from": "2026-12-04", "to": "2026-12-04", "files_version": "1", "files_selection": "mixed", "note": "The headline counts URLhaus URLs with a feed score of 70 or more. The files were made on Dec. 11 while the selection was changing: mostly URLhaus URLs, plus a few ThreatFox indicators, scored under VISI score v1." },
+    { "from": "2026-12-05", "to": "2026-12-11", "files_version": "1", "files_selection": "feed70", "note": "The headline counts URLhaus URLs with a feed score of 70 or more. The files were made on Dec. 11 for the same URLs with VISI score v1 added; a few days hold slightly fewer rows than the headline because feed scores had decayed by then." },
+    { "from": "2026-12-12", "to": "2026-12-15", "files_version": "1", "files_selection": "visi55", "note": "Scored under VISI score v1: a second feed added 15 even when both feeds were Abuse.ch, and a URL on a legitimate service such as GitHub lost 15." }
+  ],
+  "weekly_notes": [
+    { "date": "2026-12-14", "note": "Dec. 8 to 11 were counted the old way (URLhaus URLs with a feed score of 70 or more) and Dec. 12 to 14 from every feed with a VISI score of 55 or more. Scores in the ZIP are VISI score v1." }
+  ],
+  "weekly_total": "The weekly total counts each indicator once: it combines the seven daily download files, merges indicators that appeared on more than one day and keeps each one's highest score. It can be slightly lower than the sum of the daily headline numbers, which were counted at 7:00 a.m. each day; some indicators' feed scores had decayed by the time their files were exported."
+}

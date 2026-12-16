@@ -155,6 +155,31 @@ export function ciStatus(run, rule) {
   return 'skip';
 }
 
+/**
+ * Which recorded test wrote each event of datasets/<rule>/<prefix>-sysmon_linux.log,
+ * as tools/record.py lays it out (each test's events in order, counts in
+ * recording.json): [{ n, name, ids: Set(EventRecordID) }], or null when the
+ * file doesn't line up with the recording.
+ */
+export function scenarioIds(recording, text, kind) {
+  const tests = (Array.isArray(recording?.tests) ? recording.tests : []).filter((t) => t && t.kind === kind);
+  const lines = String(text ?? '').split(/\r?\n/).filter((l) => l.includes('<Event>'));
+
+  if (!tests.length || tests.reduce((a, t) => a + (Number(t.sysmon_events) || 0), 0) !== lines.length) return null;
+
+  let at = 0;
+  const out = tests.map((t) => {
+    const n = Number(t.sysmon_events) || 0;
+    const ids = new Set(lines.slice(at, at + n).map((l) => /<EventRecordID>(\d+)<\/EventRecordID>/.exec(l)?.[1]).filter(Boolean));
+
+    at += n;
+
+    return { n: t.n, name: String(t.name ?? ''), ids };
+  });
+
+  return out.reduce((a, x) => a + x.ids.size, 0) === lines.length ? out : null;
+}
+
 export function loadSite({ detections, evidence = null, history = null, upstreamState = null }) {
   const warnings = [];
 
@@ -206,6 +231,9 @@ export function loadSite({ detections, evidence = null, history = null, upstream
     const dsDir = join(detections, 'datasets', slug);
     const dataset = readYaml(join(dsDir, 'dataset.yml'), warnings);
     const recording = readJson(join(dsDir, 'recording.json'), warnings);
+    const scenarios = recording
+      ? { 'true positive': scenarioIds(recording, readText(join(dsDir, 'tp-sysmon_linux.log')), 'true_positive'), benign: scenarioIds(recording, readText(join(dsDir, 'benign-sysmon_linux.log')), 'benign') }
+      : null;
     const splunkPath = findFile(join(detections, 'content', 'detections'), `${slug}.yml`);
     const s1Dir = join(detections, 'sentinelone', `${slug}-latest`);
     const s1File = isDir(s1Dir) ? readdirSync(s1Dir).filter((f) => f.endsWith('.conf')).sort()[0] : null;
@@ -219,6 +247,7 @@ export function loadSite({ detections, evidence = null, history = null, upstream
       source,
       dataset: dataset && typeof dataset === 'object' ? dataset : null,
       recording: recording && typeof recording === 'object' ? recording : null,
+      scenarios,
       emulation,
       splunk: splunkPath ? { path: posix(splunkPath.slice(detections.length + 1)), text: readText(splunkPath) } : null,
       s1: s1File ? { path: `sentinelone/${slug}-latest/${s1File}`, text: readText(join(s1Dir, s1File)) } : null,

@@ -56,9 +56,31 @@ jobs:
       # when visi-detections does, so a scheduled run reuses the evidence of the
       # last replay of the same commit and skips Zircolite. Pushes and manual
       # runs always replay.
+      #
+      # The replay runs inside ghcr.io/visiutrgv/visi-replay pinned by digest, the
+      # image visi-detections' replay workflow built from this same commit, so
+      # every rule page can print the exact command that reproduces its result.
+      # Until that image exists (its workflow still running, or the package not
+      # public) it runs natively with the same pinned Zircolite, and the evidence
+      # says so (source.replay_image is null); such a run is cached under its own
+      # key and retried in the image once the image is there.
       - name: Detections commit
         id: det
         run: echo "sha=$(git -C detections rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Replay image for this commit
+        id: image
+        env:
+          SHA: ${{ steps.det.outputs.sha }}
+        run: |
+          ref="ghcr.io/visiutrgv/visi-replay:sha-$SHA"
+          digest=$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}' 2>/dev/null || true)
+          if printf '%s' "$digest" | grep -qE '^sha256:[0-9a-f]{64}$'; then
+            echo "pinned=ghcr.io/visiutrgv/visi-replay@$digest" >> "$GITHUB_OUTPUT"
+            echo "Replaying in ghcr.io/visiutrgv/visi-replay@$digest"
+          else
+            echo "::notice::$ref not available; replaying natively"
+          fi
 
       - name: Reuse this commit's replay
         id: replayed
@@ -66,28 +88,18 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: evidence
-          key: replay-${{ steps.det.outputs.sha }}
+          key: replay-img-${{ steps.det.outputs.sha }}
+          restore-keys: replay-native-${{ steps.det.outputs.sha }}
 
-      - uses: actions/setup-python@v5
-        if: steps.replayed.outputs.cache-hit != 'true'
-        with:
-          python-version: "3.12"
-
-      - name: Use the Zircolite commit visi-detections pins
-        if: steps.replayed.outputs.cache-hit != 'true'
+      - name: Decide whether to replay
+        id: need
         run: |
-          sha=$(grep -oE 'ZIRCOLITE_SHA:[[:space:]]*[0-9a-f]{40}' detections/.github/workflows/detections.yml | grep -oE '[0-9a-f]{40}' || true)
-          if [ -n "$sha" ]; then echo "ZIRCOLITE_SHA=$sha" >> "$GITHUB_ENV"; fi
-
-      - name: Install Zircolite
-        if: steps.replayed.outputs.cache-hit != 'true'
-        run: |
-          git clone -q https://github.com/wagga40/Zircolite.git /tmp/zircolite
-          git -C /tmp/zircolite checkout -q "$ZIRCOLITE_SHA"
-          python -m venv /tmp/zv && /tmp/zv/bin/pip install -q /tmp/zircolite pyyaml
+          if [ "${{ steps.replayed.outputs.cache-hit }}" = "true" ]; then echo "run=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "${{ steps.image.outputs.pinned }}" ] && [ -f evidence/summary.json ]; then echo "run=false" >> "$GITHUB_OUTPUT"
+          else rm -rf evidence; echo "run=true" >> "$GITHUB_OUTPUT"; fi
 
       - name: Cache baseline downloads
-        if: steps.replayed.outputs.cache-hit != 'true'
+        if: steps.need.outputs.run == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/visi-baseline
@@ -96,21 +108,52 @@ jobs:
 
       # A failing rule must still publish its red result, so this step may fail
       # without stopping the build. Without evidence the pages say "not run yet".
-      - name: Replay every rule
-        if: steps.replayed.outputs.cache-hit != 'true'
+      - name: Replay every rule in the pinned image
+        if: steps.need.outputs.run == 'true' && steps.image.outputs.pinned != ''
+        continue-on-error: true
+        env:
+          IMAGE: ${{ steps.image.outputs.pinned }}
+        run: |
+          mkdir -p evidence "$HOME/.cache/visi-baseline"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e VISI_REPLAY_IMAGE="$IMAGE" \
+            -e VISI_BASELINE_CACHE=/cache -v "$HOME/.cache/visi-baseline:/cache" \
+            -v "$GITHUB_WORKSPACE/evidence:/out" "$IMAGE" test --evidence /out
+
+      - uses: actions/setup-python@v5
+        if: steps.need.outputs.run == 'true' && steps.image.outputs.pinned == ''
+        with:
+          python-version: "3.12"
+
+      - name: Use the Zircolite commit visi-detections pins
+        if: steps.need.outputs.run == 'true' && steps.image.outputs.pinned == ''
+        run: |
+          sha=$(grep -oE 'ZIRCOLITE_SHA:[[:space:]]*[0-9a-f]{40}' detections/.github/workflows/detections.yml | grep -oE '[0-9a-f]{40}' || true)
+          if [ -n "$sha" ]; then echo "ZIRCOLITE_SHA=$sha" >> "$GITHUB_ENV"; fi
+
+      - name: Install Zircolite
+        if: steps.need.outputs.run == 'true' && steps.image.outputs.pinned == ''
+        run: |
+          git clone -q https://github.com/wagga40/Zircolite.git /tmp/zircolite
+          git -C /tmp/zircolite checkout -q "$ZIRCOLITE_SHA"
+          python -m venv /tmp/zv && /tmp/zv/bin/pip install -q /tmp/zircolite pyyaml
+
+      - name: Replay every rule natively
+        if: steps.need.outputs.run == 'true' && steps.image.outputs.pinned == ''
         continue-on-error: true
         working-directory: detections
+        env:
+          VISI_COMMIT: ${{ steps.det.outputs.sha }}
         run: |
           /tmp/zv/bin/python tools/sigma_test.py --zircolite /tmp/zircolite/zircolite.py \
             --evidence "$GITHUB_WORKSPACE/evidence" --baseline-cache "$HOME/.cache/visi-baseline"
 
       - name: Keep this commit's replay for the hourly runs
-        if: steps.replayed.outputs.cache-hit != 'true' && hashFiles('evidence/**') != ''
+        if: steps.need.outputs.run == 'true' && hashFiles('evidence/**') != ''
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: evidence
-          key: replay-${{ steps.det.outputs.sha }}
+          key: replay-${{ steps.image.outputs.pinned != '' && 'img' || 'native' }}-${{ steps.det.outputs.sha }}
 
       - uses: actions/setup-node@v4
         with:

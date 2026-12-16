@@ -24,6 +24,17 @@ export const SECTIONS = [
   { href: '/methodology/', label: 'Methodology' },
 ];
 
+// Highlighted reports stay out of the shared navigation until the first one is published.
+let hasReports = true;
+
+/** Called by the build before rendering: whether any highlighted report exists. */
+export function configureSections({ reports = true } = {}) {
+  hasReports = Boolean(reports);
+}
+
+/** The sections shown in the strip and the menu. */
+export const sectionList = () => SECTIONS.filter((s) => hasReports || s.href !== '/threat-intelligence/#highlighted-reports');
+
 const PATHS = {
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   rss: '<path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14"/><circle cx="6" cy="18" r="1.6" fill="currentColor" stroke="none"/>',
@@ -61,8 +72,8 @@ const SOCIAL = [
 const socialLinks = (cls) => html`${SOCIAL.map(([href, label, name]) => html`<a class="${cls}" href="${href}" aria-label="${label}" title="${label}">${icon(name, 16)}</a>`)}`;
 
 /** The category strip: a bordered cell per section, label underlined, a small arrow square. */
-export function categoryStrip(current = null) {
-  return html`<nav class="strip-wrap" aria-label="Sections"><ul class="strip">${SECTIONS.map(
+export function categoryStrip(current = null, cls = '') {
+  return html`<nav class="strip-wrap${cls ? ` ${cls}` : ''}" aria-label="Sections"><ul class="strip">${sectionList().map(
     ({ href, label }) => html`<li class="strip-item"><a class="strip-link"${current === href ? raw(' aria-current="page"') : ''} href="${href}"><span class="strip-label">${label}</span>${arrowBox()}</a></li>`,
   )}</ul></nav>`;
 }
@@ -71,7 +82,7 @@ export function categoryStrip(current = null) {
  * A section hero: large headline left, blurb and buttons right, then the strip.
  * actions: [{ href, label, kind: 'pill'|'ghost'|'rss', icon }]
  */
-export function pageHero({ title, blurb = null, actions = [], strip = true, current = null, kicker = null }) {
+export function pageHero({ title, blurb = null, actions = [], strip = true, current = null, kicker = null, stripCls = '' }) {
   const buttons = actions.map((a) =>
     a.kind === 'rss'
       ? html`<a class="btn-sq" href="${a.href}" aria-label="${a.label}" title="${a.label}">${icon('rss', 16)}</a>`
@@ -83,7 +94,7 @@ export function pageHero({ title, blurb = null, actions = [], strip = true, curr
 <div class="hero-title">${kicker ? html`<p class="kicker">${kicker}</p>` : ''}<h1>${title}</h1></div>
 <div class="hero-side">${blurb ? html`<p class="hero-blurb">${blurb}</p>` : ''}${buttons.length ? html`<div class="btn-row">${buttons}</div>` : ''}</div>
 </div>
-${strip ? html`<div class="container">${categoryStrip(current)}</div>` : ''}
+${strip ? html`<div class="container">${categoryStrip(current, stripCls)}</div>` : ''}
 </section>`;
 }
 
@@ -176,7 +187,7 @@ ${lists}
 export function layout({ title, current = null, body, description = null, assets, recent = [], url = null, year = new Date().getUTCFullYear() }) {
   const fullTitle = title ? `${title} | VISI Research` : 'VISI Research: threat research and detections';
   const desc = description ?? 'Detection rules with their test evidence, daily indicators of compromise and weekly threat reports from VISI, a Texas nonprofit.';
-  const menu = SECTIONS.map(({ href, label }) => html`<a class="menu-link"${current === href ? raw(' aria-current="page"') : ''} href="${href}">${label}</a>`);
+  const menu = sectionList().map(({ href, label }) => html`<a class="menu-link"${current === href ? raw(' aria-current="page"') : ''} href="${href}">${label}</a>`);
 
   return `<!doctype html>
 <html lang="en">
@@ -227,7 +238,7 @@ ${body}
 <div class="foot-cols">
 <div class="foot-about">
 <a class="brand" href="/" aria-label="VISI Research home">${wordmark()}</a>
-<p>VISI is a student-led cybersecurity nonprofit in Texas. VISI Research publishes the detection rules we write, the recorded attacks and benign activity we test them against, and the daily and weekly threat intelligence our analysts review. Everything here is free to use and share, and every result comes with the data to check it.</p>
+<p>VISI is a student-led cybersecurity nonprofit in Texas. VISI Research publishes the detection rules we write, the recorded lab emulations and benign activity we test them against, and the daily and weekly threat intelligence our analysts review. Everything here is free to use and share, and every result comes with the data to check it.</p>
 </div>
 <div class="foot-recent">
 <h2>Recent Posts</h2>

@@ -279,7 +279,7 @@ main:focus { outline: none; }
 .panel { padding: 40px 0; border-top: 1px solid var(--line); }
 .sheet .container > .panel:first-child, .sheet .container > .stats:first-child + .panel, .rule-main > .panel:first-child, .rule-rail > .panel:first-child { border-top: 0; padding-top: 0; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; font-size: 22px; line-height: 1.1; margin-bottom: 24px; }
-.count { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); text-align: right; }
+.count { min-width: 0; overflow-wrap: anywhere; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); text-align: right; }
 .count .text-link { text-transform: none; letter-spacing: 0; }
 .note { font-size: 14px; line-height: 1.5; color: var(--text-3); margin-top: 16px; }
 .empty { color: var(--text-3); padding: 24px 0; }
@@ -300,6 +300,20 @@ a.m-sub:hover { color: #fff; text-decoration: underline; }
 .downloads .m-sub { display: inline; margin-left: 8px; }
 .result-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; line-height: 1.5; }
 .tests { margin: 12px 0 0; padding-left: 1.4em; font-size: 14px; line-height: 1.6; }
+.tests li { margin-bottom: 4px; }
+.tests .pill { margin-left: 4px; }
+.sub-head { font-size: 15px; font-weight: 600; margin: 24px 0 8px; color: var(--text); }
+.coverage ul { margin: 0; padding-left: 1.2em; font-size: 15px; line-height: 1.6; color: var(--text-2); }
+.coverage li + li { margin-top: 6px; }
+.coverage strong { color: var(--text); font-weight: 600; }
+.method { position: relative; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; letter-spacing: 0.04em; color: var(--text-3); }
+.method-note { position: relative; z-index: 2; font-size: 13px; line-height: 1.5; color: var(--text-3); }
+.method-note strong { color: var(--text-2); font-weight: 600; }
+ul.versions { margin: 6px 0 0; padding-left: 1.1em; }
+ul.versions li + li { margin-top: 8px; }
+ul.versions { font-size: 15px; line-height: 1.6; color: var(--text-2); }
+ul.versions strong { color: var(--text); font-weight: 600; }
+.status-panel .pill { margin-left: 8px; vertical-align: middle; }
 
 /* stats strip (bordered cells, like the category strip) */
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 56px; padding: 1px 0 0 1px; }
@@ -464,7 +478,7 @@ a.feed:hover .feed-icon { background: var(--accent); }
 @media (max-width: 767px) {
   :root { --pad: 24px; }
   .wm-text { font-size: 24px; }
-  .hero .btn-row { flex-direction: column; align-items: flex-start; }
+  .hero .btn-row { flex-wrap: wrap; align-items: flex-start; }
   .strip-wrap { margin-top: 32px; }
   .strip { flex-direction: column; }
   .strip-link { padding: 24px 32px; }
@@ -502,6 +516,9 @@ a.feed:hover .feed-icon { background: var(--accent); }
   .page-head { flex-direction: column; }
   .section-head { flex-direction: column; align-items: flex-start; gap: 8px; }
   .count { text-align: left; }
+  /* The menu already lists the sections, so the home page leaves the long strip out on phones. */
+  .strip-wrap-home { display: none; }
+  .dl { min-height: 40px; padding: 8px 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
