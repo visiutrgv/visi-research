@@ -4,80 +4,125 @@ export const REPO = 'https://github.com/visiutrgv/visi-detections';
 export const SITE_REPO = 'https://github.com/visiutrgv/visi-research';
 export const ISSUES = `${REPO}/issues`;
 export const IMAGE = 'ghcr.io/visiutrgv/visi-replay';
+export const MAIN = 'https://visiutrgv.org';
+export const ORIGIN = MAIN;
+export const HUB = 'https://hub.visiutrgv.org';
+export const FEED = `${MAIN}/threat-intelligence/feed.xml`;
+export const LINKEDIN = 'https://www.linkedin.com/company/vaquero-information-security-initiative';
+export const INSTAGRAM = 'https://www.instagram.com/visiutrgv/';
+// Turnstile site key for visiutrgv.org (public by design, as in the main site's _config.yml).
+export const TURNSTILE_SITEKEY = '0x4AAAAAAGEpYMliJySXf9Ih';
 
-const NAV = [
+/** The sections, shown as the category strip under a section's hero and in the mobile menu. */
+export const SECTIONS = [
   { href: '/detections/', label: 'Detections' },
-  { href: '/baseline/', label: 'Baseline' },
+  { href: '/threat-intelligence/', label: 'Threat Intelligence' },
+  { href: '/threat-intelligence/#weekly-reports', label: 'Weekly reports' },
+  { href: '/threat-intelligence/#highlighted-reports', label: 'Highlighted reports' },
+  { href: '/baseline/', label: 'Benign baseline' },
   { href: '/replay/', label: 'Rerun it' },
   { href: '/methodology/', label: 'Methodology' },
 ];
 
-const ICON = {
-  sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
-  moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
-  monitor: 'M2 4h20v13H2zM8 21h8M12 17v4',
+const PATHS = {
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  rss: '<path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14"/><circle cx="6" cy="18" r="1.6" fill="currentColor" stroke="none"/>',
+  linkedin: '<rect x="4.5" y="9.5" width="3" height="10" rx=".5" fill="currentColor" stroke="none"/><circle cx="6" cy="5.8" r="1.8" fill="currentColor" stroke="none"/><path d="M11 19.5v-10M11 13.5c0-2.5 1.6-4.2 3.8-4.2s3.7 1.5 3.7 4.2v6" stroke-width="3" stroke-linecap="butt"/>',
+  instagram: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1.1" fill="currentColor" stroke="none"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  person: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-5.5 7-5.5s6 1.5 7 5.5"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/>',
+  shield: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
+  file: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>',
 };
 
-const svg = (name, size = 15) =>
-  raw(`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[name]}"/></svg>`);
+/** An inline icon (24-unit grid, stroked). */
+export const icon = (name, size = 16) =>
+  raw(`<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${PATHS[name]}</svg>`);
 
-// The house theme switch. Hidden until site.js wires it to theme.js, so a
-// page without script never shows buttons that do nothing.
-const themeSwitch = html`<div class="theme-switch" role="radiogroup" aria-label="Theme" hidden>${[
-  ['system', 'System', 'monitor'],
-  ['light', 'Light', 'sun'],
-  ['dark', 'Dark', 'moon'],
-].map(([value, label, icon]) => html`<button type="button" role="radio" aria-checked="false" data-value="${value}" title="${label}">${svg(icon)}<span class="visually-hidden">${label}</span></button>`)}</div>`;
+/** The small square arrow next to a strip label, and the larger accent one on cards. */
+export const arrowBox = (cls = 'arrow-sq') => html`<span class="${cls}" aria-hidden="true">${icon('arrow', cls === 'arrow-sq' ? 14 : 18)}</span>`;
 
-/** The page frame: top bar with the four sections, the page, the footer. */
-export function layout({ title, current = null, body, description = null, assets }) {
-  const nav = NAV.map(
-    ({ href, label }) => html`<a href="${href}"${current && current.startsWith(href) ? raw(' aria-current="page"') : ''}>${label}</a>`,
-  );
-  const fullTitle = title ? `${title} | VISI Research` : 'VISI Research: detections with receipts';
+const wordmark = () =>
+  raw('<span class="wordmark"><img src="/img/visi-mark.png" alt="" width="34" height="34"><span class="wm-text"><span class="wm-visi">VISI</span><span class="wm-research">RESEARCH</span></span></span>');
 
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(fullTitle)}</title>
-${description ? `<meta name="description" content="${esc(description)}">\n` : ''}<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" type="image/png" href="/img/visi-mark.png">
-<script src="${esc(assets.theme)}"></script>
-<link rel="stylesheet" href="${esc(assets.css)}">
-</head>
-<body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="topbar">
-  <a class="brand" href="/"><img src="/img/visi-mark.png" alt="" width="30" height="30"><span><span class="brand-kicker">VISI</span> Research</span></a>
-  <nav class="topnav" aria-label="Sections">${html`${nav}`}</nav>
-  ${themeSwitch}
-</header>
-<main id="main" tabindex="-1">
-${body}
-</main>
-<footer class="site-foot">
-  <div class="foot-org"><img src="/img/visi-mark.png" alt="" width="22" height="22"><span>VISI, a Texas nonprofit</span></div>
-  <nav class="foot-links" aria-label="Source and feedback">
-    <a href="${REPO}">Rules and data</a>
-    <a href="${SITE_REPO}">Site source</a>
-    <a href="/license/">License</a>
-    <a href="${ISSUES}">Report a problem</a>
-  </nav>
-</footer>
-<script src="${esc(assets.js)}" defer></script>
-</body>
-</html>
-`;
+const SOCIAL = [
+  [FEED, 'RSS feed', 'rss'],
+  [LINKEDIN, 'VISI on LinkedIn', 'linkedin'],
+  [INSTAGRAM, 'VISI on Instagram', 'instagram'],
+];
+
+const socialLinks = (cls) => html`${SOCIAL.map(([href, label, name]) => html`<a class="${cls}" href="${href}" aria-label="${label}" title="${label}">${icon(name, 16)}</a>`)}`;
+
+/** The category strip: a bordered cell per section, label underlined, a small arrow square. */
+export function categoryStrip(current = null) {
+  return html`<nav class="strip-wrap" aria-label="Sections"><ul class="strip">${SECTIONS.map(
+    ({ href, label }) => html`<li class="strip-item"><a class="strip-link"${current === href ? raw(' aria-current="page"') : ''} href="${href}"><span class="strip-label">${label}</span>${arrowBox()}</a></li>`,
+  )}</ul></nav>`;
 }
 
-/** Page title block: a large heading over a muted line, with an optional aside. */
+/**
+ * A section hero: large headline left, blurb and buttons right, then the strip.
+ * actions: [{ href, label, kind: 'pill'|'ghost'|'rss', icon }]
+ */
+export function pageHero({ title, blurb = null, actions = [], strip = true, current = null, kicker = null }) {
+  const buttons = actions.map((a) =>
+    a.kind === 'rss'
+      ? html`<a class="btn-sq" href="${a.href}" aria-label="${a.label}" title="${a.label}">${icon('rss', 16)}</a>`
+      : html`<a class="btn ${a.kind === 'ghost' ? 'btn-ghost' : 'btn-white'}" href="${a.href}"><span class="btn-label">${a.label}</span>${icon(a.icon ?? 'arrow', 14)}</a>`,
+  );
+
+  return html`<section class="hero">
+<div class="container hero-grid">
+<div class="hero-title">${kicker ? html`<p class="kicker">${kicker}</p>` : ''}<h1>${title}</h1></div>
+<div class="hero-side">${blurb ? html`<p class="hero-blurb">${blurb}</p>` : ''}${buttons.length ? html`<div class="btn-row">${buttons}</div>` : ''}</div>
+</div>
+${strip ? html`<div class="container">${categoryStrip(current)}</div>` : ''}
+</section>`;
+}
+
+/** Breadcrumb: Research home / ... / current. items: [[href, label], ..., [null, label]]. */
+export function crumbs(items) {
+  return html`<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Research home</a>${items.map(([href, label]) =>
+    href ? html`<span aria-hidden="true">/</span><a href="${href}">${label}</a>` : html`<span aria-hidden="true">/</span><span aria-current="page">${label}</span>`,
+  )}</nav>`;
+}
+
+/** A small-caps meta line: { label, tone } chips and { icon, text } items. */
+export function metaLine(items) {
+  return html`<div class="meta">${items.filter(Boolean).map((m) =>
+    m.label ? html`<span class="label"${m.tone ? html` data-tone="${m.tone}"` : ''}>${m.label}</span>` : html`<span class="meta-item">${m.icon ? icon(m.icon, 14) : ''}<span>${m.text}</span></span>`,
+  )}</div>`;
+}
+
+/** An article hero: breadcrumb, meta, big title and lede on the left, art or an aside on the right. */
+export function articleHero({ trail, meta = [], title, lede = null, byline = null, media = null, aside = null }) {
+  return html`<section class="article-hero">
+<div class="container">
+<div class="article-hero-top">${crumbs(trail)}${aside ?? ''}</div>
+<div class="article-hero-body${media ? '' : ' no-media'}">
+<div class="article-hero-copy">${metaLine(meta)}<h1>${title}</h1>${lede ? html`<p class="lede">${lede}</p>` : ''}${byline ? html`<p class="byline">${byline}</p>` : ''}</div>
+${media ? html`<div class="article-hero-media">${media}</div>` : ''}
+</div>
+</div>
+</section>`;
+}
+
+/** The body sheet under a hero (rounded top, hairline border). */
+export const sheet = (body, cls = '') => html`<section class="sheet${cls ? ` ${cls}` : ''}"><div class="container">${body}</div></section>`;
+
+/** Page title block inside a sheet: a heading over a muted line, with an optional aside. */
 export function pageHead(title, subtitle = null, aside = null) {
   return html`<header class="page-head"><div><h1>${title}</h1>${subtitle ? html`<p class="muted">${subtitle}</p>` : ''}</div>${aside ?? ''}</header>`;
 }
 
-/** A flat section on the canvas: heading, then content. */
+/** A flat section: heading, then content. */
 export function panel(title, body, { id = null, aside = null, cls = '' } = {}) {
   return html`<section class="panel${cls ? ` ${cls}` : ''}"${id ? html` id="${id}"` : ''}><h2 class="section-head">${title}${aside ? html`<span class="count">${aside}</span>` : ''}</h2>${body}</section>`;
 }
@@ -102,9 +147,108 @@ let copyId = 0;
 export function codeBlock(text, { label = 'Copy', lang = '' } = {}) {
   const id = `code-${++copyId}`;
 
-  return html`<div class="code"><pre id="${id}"${lang ? html` data-lang="${lang}"` : ''}><code>${text}</code></pre><button type="button" class="button quiet copy" data-copy="${id}" hidden>${label}</button></div>`;
+  return html`<div class="code"><pre id="${id}"${lang ? html` data-lang="${lang}"` : ''}><code>${text}</code></pre><button type="button" class="btn btn-small copy" data-copy="${id}" hidden>${label}</button></div>`;
 }
 
 export function resetIds() {
   copyId = 0;
+}
+
+/** The email sign-up, posting to the hub like the main site's Threat Intelligence form. */
+export function subscribeForm({ full = false } = {}) {
+  const lists = full
+    ? html`<fieldset class="nl-lists"><legend>Send me</legend><label class="nl-pick"><input type="checkbox" name="list" value="ioc" checked>The daily IoC digest</label><label class="nl-pick"><input type="checkbox" name="list" value="weekly" checked>The weekly threat report</label></fieldset>`
+    : html`<input type="hidden" name="list" value="ioc"><input type="hidden" name="list" value="weekly">`;
+
+  return html`<form class="nl-form${full ? ' nl-full' : ''}" action="${HUB}/newsletter/subscribe" method="post">
+<p class="form-status" data-nl-status role="status" hidden></p>
+${lists}
+<div class="nl-row"><label class="nl-email"><span class="visually-hidden">Email</span><input name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.org"></label><button class="btn btn-accent" type="submit"><span class="btn-label">Subscribe</span></button></div>
+<div class="hp" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
+<div class="cf-turnstile" data-sitekey="${TURNSTILE_SITEKEY}" data-action="newsletter-ioc" data-theme="dark"${full ? '' : raw(' data-appearance="interaction-only"')}></div>
+</form>`;
+}
+
+/**
+ * The page frame. recent: [{ href, title, meta }] for the footer.
+ * url: the page's public URL, for canonical and Open Graph.
+ */
+export function layout({ title, current = null, body, description = null, assets, recent = [], url = null, year = new Date().getUTCFullYear() }) {
+  const fullTitle = title ? `${title} | VISI Research` : 'VISI Research: threat research and detections';
+  const desc = description ?? 'Detection rules with their test evidence, daily indicators of compromise and weekly threat reports from VISI, a Texas nonprofit.';
+  const menu = SECTIONS.map(({ href, label }) => html`<a class="menu-link"${current === href ? raw(' aria-current="page"') : ''} href="${href}">${label}</a>`);
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(fullTitle)}</title>
+<meta name="description" content="${esc(desc)}">
+<meta name="theme-color" content="#1c1c1c">
+${url ? `<link rel="canonical" href="${esc(url)}">\n<meta property="og:url" content="${esc(url)}">\n` : ''}<meta property="og:type" content="website">
+<meta property="og:site_name" content="VISI Research">
+<meta property="og:title" content="${esc(title ?? 'VISI Research')}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:image" content="${ORIGIN}${esc(assets.base ?? '/')}img/visi-mark.png">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/img/visi-mark.png">
+<link rel="alternate" type="application/rss+xml" title="VISI threat intelligence" href="${FEED}">
+<link rel="preload" href="/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="${esc(assets.css)}">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+<div class="container topbar-inner">
+<a class="brand" href="/" aria-label="VISI Research home">${wordmark()}</a>
+<nav class="toplinks" aria-label="VISI">
+<a href="${MAIN}/about/">About</a>
+<a href="${MAIN}/support/">Contact</a>
+<a href="${MAIN}/">Visit visiutrgv.org</a>
+</nav>
+<div class="topsocial">${socialLinks('sq-link')}</div>
+<details class="menu">
+<summary class="menu-toggle" aria-label="Menu">${icon('menu', 18)}${icon('close', 18)}</summary>
+<div class="menu-panel">
+<nav aria-label="Sections">${html`${menu}`}</nav>
+<nav class="menu-ext" aria-label="VISI"><a class="menu-link" href="${MAIN}/about/">About</a><a class="menu-link" href="${MAIN}/support/">Contact</a><a class="menu-link" href="${MAIN}/">Visit visiutrgv.org</a></nav>
+<div class="menu-social">${socialLinks('sq-link')}</div>
+</div>
+</details>
+</div>
+</header>
+<main id="main" tabindex="-1">
+${body}
+</main>
+<footer class="site-foot">
+<div class="container">
+<div class="foot-cols">
+<div class="foot-about">
+<a class="brand" href="/" aria-label="VISI Research home">${wordmark()}</a>
+<p>VISI is a student-led cybersecurity nonprofit in Texas. VISI Research publishes the detection rules we write, the recorded attacks and benign activity we test them against, and the daily and weekly threat intelligence our analysts review. Everything here is free to use and share, and every result comes with the data to check it.</p>
+</div>
+<div class="foot-recent">
+<h2>Recent Posts</h2>
+${recent.length ? html`<ul>${recent.map((r) => html`<li><a href="${r.href}">${r.title}</a>${r.meta ? metaLine(r.meta) : ''}</li>`)}</ul>` : html`<p class="muted">Nothing published yet.</p>`}
+</div>
+<div class="foot-subscribe" id="stay-in-the-loop">
+<h2>Stay in the Loop</h2>
+<p>The daily IoC digest and the weekly threat report, by email. Free, TLP:CLEAR.</p>
+${subscribeForm()}
+<p class="legal">We email you a link to confirm; nothing is sent until you click it. See our <a href="${MAIN}/privacy/">Privacy Notice</a> for how we use your address.</p>
+</div>
+</div>
+<div class="foot-bottom">
+<div class="foot-legal"><span>&copy;${year} VISI, a Texas nonprofit</span><a href="/license/">License</a><a href="${REPO}">Rules and data</a><a href="${SITE_REPO}">Site source</a><a href="${ISSUES}">Report a problem</a><a href="${MAIN}/privacy/">Privacy</a></div>
+<div class="foot-social">${socialLinks('sq-link sq-lg')}</div>
+</div>
+</div>
+</footer>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<script src="${esc(assets.js)}" defer></script>
+</body>
+</html>
+`;
 }

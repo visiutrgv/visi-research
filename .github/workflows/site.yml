@@ -1,11 +1,14 @@
 name: site
-# Builds research.visiutrgv.org. The site reruns the replay itself before each
-# build, so the results it shows are the ones anyone gets from the same data.
+# Builds VISI Research, served at https://visiutrgv.org/research/ through the
+# proxy in proxy/worker.js. The site reruns the replay itself before each build,
+# so the results it shows are the ones anyone gets from the same data. Threat
+# intelligence (digests, weekly reports, highlighted reports) comes from the
+# main site's data in dsuyu1/visi.
 on:
   push:
     branches: [main]
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "23 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -36,22 +39,55 @@ jobs:
           path: detections
           lfs: true
 
+      # The main site's threat intelligence data; its files (PDF, CSV, STIX)
+      # stay on visiutrgv.org and are linked there.
+      - name: Check out visiutrgv.org data
+        uses: actions/checkout@v4
+        with:
+          repository: dsuyu1/visi
+          ref: main
+          path: visi
+          sparse-checkout: |
+            jekyll/_data
+            jekyll/_posts
+          sparse-checkout-cone-mode: true
+
+      # The hourly run is for fresh threat intelligence. The replay only changes
+      # when visi-detections does, so a scheduled run reuses the evidence of the
+      # last replay of the same commit and skips Zircolite. Pushes and manual
+      # runs always replay.
+      - name: Detections commit
+        id: det
+        run: echo "sha=$(git -C detections rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Reuse this commit's replay
+        id: replayed
+        if: github.event_name == 'schedule'
+        uses: actions/cache/restore@v4
+        with:
+          path: evidence
+          key: replay-${{ steps.det.outputs.sha }}
+
       - uses: actions/setup-python@v5
+        if: steps.replayed.outputs.cache-hit != 'true'
         with:
           python-version: "3.12"
 
       - name: Use the Zircolite commit visi-detections pins
+        if: steps.replayed.outputs.cache-hit != 'true'
         run: |
           sha=$(grep -oE 'ZIRCOLITE_SHA:[[:space:]]*[0-9a-f]{40}' detections/.github/workflows/detections.yml | grep -oE '[0-9a-f]{40}' || true)
           if [ -n "$sha" ]; then echo "ZIRCOLITE_SHA=$sha" >> "$GITHUB_ENV"; fi
 
       - name: Install Zircolite
+        if: steps.replayed.outputs.cache-hit != 'true'
         run: |
           git clone -q https://github.com/wagga40/Zircolite.git /tmp/zircolite
           git -C /tmp/zircolite checkout -q "$ZIRCOLITE_SHA"
           python -m venv /tmp/zv && /tmp/zv/bin/pip install -q /tmp/zircolite pyyaml
 
       - name: Cache baseline downloads
+        if: steps.replayed.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/visi-baseline
@@ -61,11 +97,20 @@ jobs:
       # A failing rule must still publish its red result, so this step may fail
       # without stopping the build. Without evidence the pages say "not run yet".
       - name: Replay every rule
+        if: steps.replayed.outputs.cache-hit != 'true'
         continue-on-error: true
         working-directory: detections
         run: |
           /tmp/zv/bin/python tools/sigma_test.py --zircolite /tmp/zircolite/zircolite.py \
             --evidence "$GITHUB_WORKSPACE/evidence" --baseline-cache "$HOME/.cache/visi-baseline"
+
+      - name: Keep this commit's replay for the hourly runs
+        if: steps.replayed.outputs.cache-hit != 'true' && hashFiles('evidence/**') != ''
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: evidence
+          key: replay-${{ steps.det.outputs.sha }}
 
       - uses: actions/setup-node@v4
         with:
@@ -87,7 +132,7 @@ jobs:
         run: node tools/upstream.mjs --detections detections --out upstream-state.json
 
       - name: Build
-        run: node build.mjs --detections detections --evidence evidence --history history.json --upstream-state upstream-state.json --out dist
+        run: node build.mjs --detections detections --evidence evidence --history history.json --upstream-state upstream-state.json --ti visi --base /research/ --out dist
 
       - uses: actions/upload-pages-artifact@v3
         with:

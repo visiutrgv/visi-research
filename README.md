@@ -1,14 +1,22 @@
 # visi-research
 
-The source of [research.visiutrgv.org](https://research.visiutrgv.org): a public
-page for every rule in [visi-detections](https://github.com/visiutrgv/visi-detections),
-with its receipts. Each page shows the Sigma rule and its Splunk and SentinelOne
+The source of [visiutrgv.org/research](https://visiutrgv.org/research/): VISI's
+threat research. It has a public page for every rule in
+[visi-detections](https://github.com/visiutrgv/visi-detections), with its receipts,
+and VISI's threat intelligence: the daily IoC digests, the weekly threat reports and
+the highlighted reports, read from the main site's data in
+[dsuyu1/visi](https://github.com/dsuyu1/visi). Each page shows the Sigma rule and its Splunk and SentinelOne
 versions, the recorded attack events it matched (with the matching text marked),
 its benign tests, its result on the shared benign baseline with the baseline's
 size stated, its CI history, ATT&CK technique, author, upstream status, and one
 command to rerun it yourself.
 
 VISI is an independent Texas nonprofit.
+
+The site is dark only and laid out like a threat research blog: a thin top bar, a
+large hero with a category strip, a featured card, a bordered grid of posts and a
+footer with recent posts and the email sign-up. Card art is drawn by the build
+(`src/art.mjs`), so there are no photos to license.
 
 ## How content flows
 
@@ -24,21 +32,32 @@ visi-detections (main)
         |                                                "visi-results sigma k/n" annotations)
         |  tools/upstream.mjs  -> upstream-state.json   (open, merged or closed, per PR in upstream.yml)
         v
-  build.mjs -> dist/  -> GitHub Pages
+  build.mjs --ti <dsuyu1/visi checkout> --base /research/ -> dist/ -> GitHub Pages
+        -> proxy/worker.js serves it at visiutrgv.org/research/
+
+dsuyu1/visi (main): jekyll/_data/ioc_digests.json, weekly_reports.json,
+                    jekyll/_posts/* tagged highlighted-report
 ```
 
+The digests' and reports' files (PDF, CSV, STIX, ZIP) stay on visiutrgv.org; the
+pages link them there with absolute `https://visiutrgv.org/assets/...` URLs.
+Highlighted reports are rendered here from their Markdown (with
+[marked](https://www.npmjs.com/package/marked)); raw HTML in a post is shown as
+text, and only `https`, `http`, `mailto`, anchor and main-site links are kept.
+
 [.github/workflows/site.yml](.github/workflows/site.yml) does all of this on every
-push to main, every six hours and on demand. It runs the replay itself instead of
+push to main, every hour and on demand. It runs the replay itself instead of
 trusting a stored result, so the site shows what anyone gets from the same data.
 A failing rule still publishes, with its red result.
 
 The build never guesses. If the evidence, history or upstream state is missing,
 the pages say "not run yet", "no CI runs recorded yet" or "baseline not collected
-yet".
+yet". Without `--ti` the threat intelligence page says the data was not loaded.
 
 ## Build it locally
 
-Node 24 or later. The only dependency is [yaml](https://www.npmjs.com/package/yaml).
+Node 24 or later. The dependencies are [yaml](https://www.npmjs.com/package/yaml)
+and [marked](https://www.npmjs.com/package/marked).
 
 ```sh
 npm ci
@@ -56,14 +75,22 @@ node tools/history.mjs --out history.json          # GITHUB_TOKEN optional; 60 r
 node tools/upstream.mjs --detections ../visi-detections --out upstream-state.json
 node build.mjs --detections ../visi-detections --evidence evidence --history history.json --upstream-state upstream-state.json --out dist
 
-node tools/serve.mjs dist 4321                     # then open http://127.0.0.1:4321/
+# As it is served, with threat intelligence, under /research/:
+git clone --depth 1 https://github.com/dsuyu1/visi.git ../visi
+node build.mjs --detections ../visi-detections --evidence evidence --ti ../visi --base /research/ --out dist
+node tools/serve.mjs dist 4321 /research/          # then open http://127.0.0.1:4321/research/
+# (Git Bash on Windows rewrites "/research/"; prefix the command with MSYS_NO_PATHCONV=1.)
 npm test
 ```
 
 `--out` is emptied before each build. The build only empties a folder that is
 missing, empty, or holds the `.visi-research-build` marker it writes. It refuses
-a folder that holds a repository or any of the `--evidence`, `--history` or
-`--upstream-state` inputs.
+a folder that holds a repository or any of the `--evidence`, `--history`,
+`--upstream-state` or `--ti` inputs.
+
+`--base /research/` puts every root-absolute `href`, `src` and `action` in the
+pages, and every `url("/...")` in the stylesheet, under that path. Canonical and
+Open Graph URLs are `https://visiutrgv.org/research/...`.
 
 ## Layout
 
@@ -71,16 +98,45 @@ a folder that holds a repository or any of the `--evidence`, `--history` or
 |---|---|
 | `build.mjs` | The build: reads the inputs, writes every page into `--out`. |
 | `src/load.mjs` | Reads the detections checkout, evidence, history and upstream state. Anything missing or broken becomes a warning. |
+| `src/ti.mjs` | Reads the threat intelligence from a dsuyu1/visi checkout and renders highlighted reports from Markdown. |
+| `src/art.mjs` | The abstract card art, one style per kind of post. |
 | `src/sigma.mjs` | Just enough Sigma to mark matched text: field modifiers, the condition, and which selections carried a match. Zircolite decides what matches; this only marks. |
 | `src/pages.mjs`, `src/layout.mjs` | The pages and the frame. |
 | `src/html.mjs` | The auto-escaping `html` tagged template. All rule text and events are untrusted input; only `https://` links become hrefs. |
 | `tools/history.mjs`, `tools/upstream.mjs` | Fetch CI history and upstream PR state from the GitHub API. |
 | `tools/serve.mjs` | A local static server for looking at `dist/`. |
-| `public/` | Copied as is: `site.css` (the house Snow stylesheet), `theme.js` (the shared VISI theme switch), `site.js` (copy buttons and the theme switch), the Inter font, favicon, logo and `CNAME`. |
+| `public/` | Copied as is: `site.css` (the dark stylesheet), `site.js` (copy buttons, post filters, archive search, sign-up status), the Plus Jakarta Sans font, favicon and logo. |
+| `proxy/worker.js`, `proxy/wrangler.toml` | The Cloudflare Worker (not deployed yet, see "Going live") that serves the GitHub Pages build at visiutrgv.org/research/ and redirects research.visiutrgv.org there. |
 | `test/` | `node --test` suites and fixtures, including a hostile rule tree. |
+
+## Going live
+
+The move from research.visiutrgv.org to visiutrgv.org/research/ needs these,
+in this order. Until then visiutrgv.org/research/ answers 404.
+
+1. Clear the GitHub Pages custom domain (repo Settings > Pages, or
+   `gh api -X PUT repos/visiutrgv/visi-research/pages -F cname=`). Deleting
+   `public/CNAME` does nothing for an Actions deploy. While it is set,
+   `visiutrgv.github.io/visi-research/` redirects to research.visiutrgv.org and
+   the Worker answers 503 instead of looping.
+2. Make sure the `research` DNS record in the visiutrgv.org zone is proxied
+   (orange cloud), so the Worker's `research.visiutrgv.org/*` route runs and old
+   links redirect to visiutrgv.org/research/.
+3. Deploy the Worker: `cd proxy && npx wrangler deploy` (routes in
+   `wrangler.toml`).
+4. Check: `curl -sI https://visiutrgv.org/research/` is 200, and
+   `curl -sI https://research.visiutrgv.org/detections/` is a 301 to
+   `https://visiutrgv.org/research/detections/`.
+
+The email sign-up posts to the hub, exactly as the main site's Threat
+Intelligence page does, and the hub decides where people land afterwards
+(today it sends them to `visiutrgv.org/threat-intelligence/`). The `?m=`
+message in `site.js` shows on whichever research page the hub sends them to,
+if it is changed to send them back here.
 
 ## License
 
 The rules, tools and data shown on the site come from visi-detections and are
-Apache-2.0, as that repository says. Inter is under the SIL Open Font License
+Apache-2.0, as that repository says. Threat intelligence is published by VISI as
+TLP:CLEAR. Plus Jakarta Sans is under the SIL Open Font License
 (`public/fonts/OFL.txt`).

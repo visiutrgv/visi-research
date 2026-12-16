@@ -1,0 +1,29 @@
+[
+  {
+    "date": "2026-12-15",
+    "title": "IoC digest Dec. 15, 2026",
+    "summary": "Sources reported 6,432 indicators. <b>DEVPOPPER</b> led.",
+    "pdf": "/assets/threat-intel/ioc-digest-2026-12-15.pdf",
+    "size_kb": 75,
+    "indicators": 6432,
+    "author": "Fixture Analyst",
+    "csv": "/assets/threat-intel/ioc-digest-2026-12-15.csv",
+    "csv_kb": 2022,
+    "stix": "/assets/threat-intel/ioc-digest-2026-12-15.stix.json",
+    "stix_kb": 4353,
+    "s1": "/assets/threat-intel/ioc-digest-2026-12-15.s1-1.csv",
+    "s1_kb": 976,
+    "s1_parts": [
+      { "url": "/assets/threat-intel/ioc-digest-2026-12-15.s1-1.csv", "kb": 976 },
+      { "url": "/assets/threat-intel/ioc-digest-2026-12-15.s1-2.csv", "kb": 288 }
+    ]
+  },
+  {
+    "date": "2026-11-30",
+    "title": "IoC digest Nov. 30, 2026",
+    "summary": "A quiet day.",
+    "pdf": "javascript:alert(1)",
+    "indicators": 100
+  },
+  { "title": "no date, skipped" }
+]

@@ -1,0 +1,12 @@
+[
+  {
+    "date": "2026-12-14",
+    "title": "Weekly threat report, Dec. 8 to 14, 2026",
+    "summary": "Sources reported 63,515 indicators.",
+    "pdf": "/assets/threat-intel/weekly-2026-12-14.pdf",
+    "size_kb": 91,
+    "zip": "/assets/threat-intel/weekly-2026-12-14-iocs.zip",
+    "zip_kb": 11124,
+    "indicators": 63515
+  }
+]

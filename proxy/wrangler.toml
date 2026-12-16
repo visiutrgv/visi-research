@@ -1,0 +1,13 @@
+# The Worker that serves visiutrgv.org/research/ from the GitHub Pages build.
+# Deploy from this folder with `npx wrangler deploy` after the steps in the
+# README ("Going live"): the Pages custom domain must be cleared first.
+name = "visi-research-proxy"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+routes = [
+  { pattern = "visiutrgv.org/research*", zone_name = "visiutrgv.org" },
+  # Old links: needs research.visiutrgv.org proxied through Cloudflare (orange cloud).
+  { pattern = "research.visiutrgv.org/*", zone_name = "visiutrgv.org" },
+]

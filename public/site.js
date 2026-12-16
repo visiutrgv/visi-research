@@ -1,19 +1,21 @@
 // Progressive enhancement only: every page works without this file.
 // 1. Copy buttons: <button data-copy="id"> copies the text of element #id.
-// 2. The theme switch in the top bar, wired to theme.js (window.visiTheme).
+// 2. Email sign-up: the hub sends people back with ?m=<result>; show what happened.
+// 3. Home: filter the posts by kind, a page at a time.
+// 4. Threat Intelligence archive: search and filter (?q=&type=&month=), a page at a time.
+// 5. "On this page": mark the section in view.
+// 6. The mobile menu closes on Escape and when a link in it is followed; while open it keeps focus and stops the page scrolling.
 (function () {
-  if (navigator.clipboard) {
-    document.querySelectorAll('button[data-copy]').forEach(function (button) {
-      button.hidden = false;
-    });
+  'use strict';
 
+  /* 1. copy */
+  if (navigator.clipboard) {
+    document.querySelectorAll('button[data-copy]').forEach(function (b) { b.hidden = false; });
     document.addEventListener('click', function (event) {
       var button = event.target.closest('button[data-copy]');
       if (!button) return;
-
       var source = document.getElementById(button.dataset.copy);
       if (!source) return;
-
       var label = button.textContent;
       navigator.clipboard.writeText(source.textContent).then(function () {
         button.textContent = 'Copied';
@@ -22,22 +24,144 @@
     });
   }
 
-  var themes = window.visiTheme;
-  var group = document.querySelector('.theme-switch');
-  if (!themes || !group) return;
-
-  function sync() {
-    var choice = themes.modeChoice();
-    group.querySelectorAll('button[data-value]').forEach(function (b) {
-      b.setAttribute('aria-checked', String(b.dataset.value === choice));
-    });
+  /* 2. sign-up result */
+  var messages = {
+    sent: 'Check your inbox. We sent a link to confirm your address; nothing is mailed until you click it.',
+    invalid: "That address doesn't look right. Check it and try again.",
+    busy: 'Too many sign-ups just now. Try again in an hour.',
+    off: "Sign-up opens soon. Email isn't sending yet.",
+    check: "We couldn't confirm you're a person. Wait for the check above the button to finish, then try again.",
+  };
+  var result = messages[new URLSearchParams(location.search).get('m')];
+  if (result) {
+    var statuses = document.querySelectorAll('[data-nl-status]');
+    statuses.forEach(function (s) { s.textContent = result; s.hidden = false; });
+    if (statuses[0] && !location.hash) statuses[0].closest('form').scrollIntoView({ block: 'center' });
   }
 
-  group.hidden = false;
-  sync();
-  group.addEventListener('click', function (event) {
-    var b = event.target.closest('button[data-value]');
-    if (b) themes.set(b.dataset.value);
-  });
-  document.addEventListener('visi:theme', sync);
+  /* 3. home filters */
+  var PAGE = 14;
+  var pills = document.querySelector('[data-post-filters]');
+  var grid = document.querySelector('[data-post-grid]');
+  if (pills && grid) {
+    var cells = Array.prototype.slice.call(grid.children);
+    var more = document.querySelector('[data-post-more]');
+    var empty = document.querySelector('[data-post-empty]');
+    var kind = '';
+    var shown = PAGE;
+    var draw = function () {
+      var matches = cells.filter(function (c) { return !kind || c.dataset.kind === kind; });
+      cells.forEach(function (c) { c.hidden = true; });
+      matches.slice(0, shown).forEach(function (c) { c.hidden = false; });
+      if (empty) empty.hidden = matches.length > 0;
+      if (more) {
+        more.hidden = matches.length <= shown;
+        (more.querySelector('.btn-label') || more).textContent = 'Show ' + Math.min(PAGE, matches.length - shown) + ' more';
+      }
+    };
+    pills.addEventListener('click', function (event) {
+      var b = event.target.closest('button[data-kind]');
+      if (!b) return;
+      kind = b.dataset.kind;
+      shown = PAGE;
+      pills.querySelectorAll('button[data-kind]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      draw();
+    });
+    if (more) more.addEventListener('click', function () { shown += PAGE; draw(); });
+    pills.hidden = false;
+    draw();
+  }
+
+  /* 4. archive */
+  var form = document.querySelector('[data-ti-filters]');
+  var list = document.querySelector('[data-ti-archive]');
+  if (form && list) {
+    var APAGE = 20;
+    var count = document.querySelector('[data-ti-count]');
+    var aempty = document.querySelector('[data-ti-empty]');
+    var amore = document.querySelector('[data-ti-more]');
+    var items = Array.prototype.slice.call(list.querySelectorAll('[data-archive-item]'));
+    var ashown = APAGE;
+
+    items.sort(function (a, b) { return b.dataset.date.localeCompare(a.dataset.date); }).forEach(function (i) { list.appendChild(i); });
+
+    var params = new URLSearchParams(location.search);
+    ['q', 'type', 'month'].forEach(function (name) {
+      if (params.has(name) && form.elements[name]) form.elements[name].value = params.get(name);
+    });
+
+    var render = function () {
+      var words = form.elements.q.value.toLowerCase().split(/\s+/).filter(Boolean);
+      var type = form.elements.type.value;
+      var month = form.elements.month.value;
+      var matches = items.filter(function (item) {
+        return (!type || item.dataset.kind === type) && (!month || item.dataset.month === month) &&
+          words.every(function (w) { return item.dataset.search.indexOf(w) !== -1; });
+      });
+      items.forEach(function (i) { i.hidden = true; });
+      matches.slice(0, ashown).forEach(function (i) { i.hidden = false; });
+      var filtered = words.length || type || month;
+      count.textContent = filtered
+        ? matches.length + ' of ' + items.length + ' ' + (items.length === 1 ? 'item' : 'items') + ' match'
+        : items.length + ' ' + (items.length === 1 ? 'item' : 'items') + ', newest first';
+      aempty.hidden = matches.length > 0;
+      amore.hidden = matches.length <= ashown;
+      (amore.querySelector('.btn-label') || amore).textContent = 'Show ' + Math.min(APAGE, matches.length - ashown) + ' more';
+
+      var next = new URLSearchParams();
+      if (words.length) next.set('q', form.elements.q.value.trim());
+      if (type) next.set('type', type);
+      if (month) next.set('month', month);
+      var query = next.toString();
+      history.replaceState(null, '', location.pathname + (query ? '?' + query : '') + location.hash);
+    };
+    var reset = function () { ashown = APAGE; render(); };
+    form.addEventListener('input', reset);
+    form.addEventListener('change', reset);
+    form.addEventListener('submit', function (event) { event.preventDefault(); });
+    amore.addEventListener('click', function () { ashown += APAGE; render(); });
+    form.hidden = false;
+    render();
+  }
+
+  /* 5. table of contents */
+  var toc = document.querySelector('.toc');
+  if (toc && 'IntersectionObserver' in window) {
+    var links = new Map();
+    toc.querySelectorAll('a[href^="#"]').forEach(function (a) { links.set(a.hash.slice(1), a); });
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        links.forEach(function (a) { a.removeAttribute('aria-current'); });
+        var a = links.get(entry.target.id);
+        if (a) a.setAttribute('aria-current', 'true');
+      });
+    }, { rootMargin: '-20% 0px -70% 0px' });
+    links.forEach(function (_, id) { var el = document.getElementById(id); if (el) observer.observe(el); });
+  }
+
+  /* 6. menu */
+  var menu = document.querySelector('details.menu');
+  if (menu) {
+    var toggle = menu.querySelector('summary');
+    // While it is open the page behind stays put and Tab stays inside the menu.
+    menu.addEventListener('toggle', function () {
+      document.documentElement.style.overflow = menu.open ? 'hidden' : '';
+      if (!menu.open && menu.contains(document.activeElement)) toggle.focus();
+    });
+    document.addEventListener('keydown', function (event) {
+      if (!menu.open) return;
+      if (event.key === 'Escape') { menu.open = false; toggle.focus(); return; }
+      if (event.key !== 'Tab') return;
+      var items = Array.prototype.filter.call(menu.querySelectorAll('summary, a[href]'), function (el) { return el.offsetParent !== null; });
+      var first = items[0];
+      var last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) { last.focus(); event.preventDefault(); }
+      else if (!event.shiftKey && document.activeElement === last) { first.focus(); event.preventDefault(); }
+      else if (!menu.contains(document.activeElement)) { first.focus(); event.preventDefault(); }
+    });
+    menu.addEventListener('click', function (event) { if (event.target.closest('a')) menu.open = false; });
+    // Back at desktop width the menu is hidden; don't leave the page locked.
+    if (window.matchMedia) window.matchMedia('(min-width: 1280px)').addEventListener('change', function (q) { if (q.matches) menu.open = false; });
+  }
 })();

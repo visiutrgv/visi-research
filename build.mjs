@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// Builds research.visiutrgv.org into a folder of static HTML.
+// Builds VISI Research (visiutrgv.org/research/) into a folder of static HTML.
 //
 //   node build.mjs --detections ../visi-detections --evidence evidence \
-//     [--history history.json] [--upstream-state upstream-state.json] --out dist
+//     [--history history.json] [--upstream-state upstream-state.json] \
+//     [--ti ../visi] [--base /research/] --out dist
 //
 // Only --detections is required. Missing evidence, history or upstream state
-// shows on the pages as "not run yet" rather than failing the build.
+// shows on the pages as "not run yet" rather than failing the build; without
+// --ti (a checkout of dsuyu1/visi) the threat intelligence pages say so.
 
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -15,7 +17,8 @@ import { parseArgs } from 'node:util';
 
 import { layout, resetIds } from './src/layout.mjs';
 import { loadSite } from './src/load.mjs';
-import { baselinePage, detectionsPage, homePage, licensePage, methodologyPage, notFoundPage, replayPage, rulePage } from './src/pages.mjs';
+import { baselinePage, detectionsPage, homePage, licensePage, methodologyPage, notFoundPage, posts, recentPosts, replayPage, reportPage, rulePage, tiPage } from './src/pages.mjs';
+import { loadTi } from './src/ti.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PUBLIC = join(HERE, 'public');
@@ -36,7 +39,7 @@ function zircoliteSha(detections) {
 
 const hashOf = (path) => createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 10);
 
-export function build({ detections, evidence = null, history = null, upstreamState = null, out }) {
+export function build({ detections, evidence = null, history = null, upstreamState = null, ti: tiDir = null, out, base: baseOpt = '/', origin = 'https://visiutrgv.org', now = new Date() }) {
   const resolveOpt = (p) => (p ? resolve(p) : null);
   const optional = (p, label, warnings) => {
     if (p && !existsSync(p)) {
@@ -56,6 +59,10 @@ export function build({ detections, evidence = null, history = null, upstreamSta
   });
 
   site.warnings.unshift(...early);
+
+  const ti = loadTi(optional(resolveOpt(tiDir), '--ti', site.warnings));
+
+  site.warnings.push(...ti.warnings);
   site.zircoliteSha = zircoliteSha(resolve(detections));
 
   const dist = resolve(out);
@@ -70,7 +77,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
   if (inside(HERE, dist) || inside(resolve(detections), dist) || existsSync(join(dist, '.git'))) {
     throw new Error(`--out ${out}: refusing to empty a folder that holds a repository`);
   }
-  for (const [flag, p] of [['--evidence', evidence], ['--history', history], ['--upstream-state', upstreamState]]) {
+  for (const [flag, p] of [['--evidence', evidence], ['--history', history], ['--upstream-state', upstreamState], ['--ti', tiDir]]) {
     if (p && inside(resolve(p), dist)) throw new Error(`--out ${out}: refusing to empty a folder that holds ${flag} ${p}`);
   }
   // Only empty a folder this build made: missing, empty, or carrying the marker it writes.
@@ -87,24 +94,30 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     }
   }
 
+  const base = normalizeBase(baseOpt);
   rmSync(dist, { recursive: true, force: true });
   mkdirSync(dist, { recursive: true });
   writeFileSync(join(dist, BUILD_MARKER), 'Written by visi-research build.mjs. The build empties this folder on every run.\n');
   cpSync(PUBLIC, dist, { recursive: true });
+  const css = join(dist, 'site.css');
+  writeFileSync(css, readFileSync(css, 'utf8').replaceAll('url("/', `url("${base}`));
 
   const assets = {
+    base,
     css: `/site.css?v=${hashOf(join(PUBLIC, 'site.css'))}`,
     js: `/site.js?v=${hashOf(join(PUBLIC, 'site.js'))}`,
-    theme: `/theme.js?v=${hashOf(join(PUBLIC, 'theme.js'))}`,
   };
+  const list = posts(site, ti);
+  const recent = recentPosts(list);
   const pages = [];
   const write = (path, page) => {
     resetIds();
 
     const file = join(dist, path);
+    const public_ = path === '404.html' ? null : `${origin}${base}${path.replace(/index\.html$/, '')}`;
 
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, layout({ ...page, assets }));
+    writeFileSync(file, withBase(layout({ ...page, assets, recent, url: public_, year: now.getUTCFullYear() }), base));
     pages.push(path.replaceAll('\\', '/'));
   };
 
@@ -117,7 +130,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     }
   }
 
-  write('index.html', { title: null, current: '/', body: homePage(site), description: 'Linux detection rules from VISI, each with the recorded attack it should catch, the benign activity it was tested against, and one command to rerun it.' });
+  write('index.html', { title: null, current: '/', body: homePage(site, ti, list), description: 'Threat research and detections from VISI, a Texas nonprofit: detection rules with their test evidence, daily indicators of compromise and weekly threat reports.' });
   write('detections/index.html', { title: 'Detections', current: '/detections/', body: detectionsPage(site) });
 
   for (const r of site.rules) {
@@ -129,13 +142,39 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     });
   }
 
+  write('threat-intelligence/index.html', {
+    title: 'Threat Intelligence',
+    current: '/threat-intelligence/',
+    body: tiPage(ti),
+    description: 'Daily indicators of compromise and analyst reports from VISI, collected and reviewed in OpenCTI. TLP:CLEAR, free to share.',
+  });
+  for (const r of ti.reports) {
+    write(`threat-intelligence/${r.slug}/index.html`, { title: r.title, current: '/threat-intelligence/', body: reportPage(ti, r, list), description: r.description || null });
+  }
+
   write('baseline/index.html', { title: 'Benign baseline', current: '/baseline/', body: baselinePage(site) });
   write('replay/index.html', { title: 'Rerun it', current: '/replay/', body: replayPage(site) });
   write('methodology/index.html', { title: 'Methodology', current: '/methodology/', body: methodologyPage(site) });
   write('license/index.html', { title: 'License', current: null, body: licensePage(site) });
   write('404.html', { title: 'Page not found', current: null, body: notFoundPage(site) });
 
-  return { pages, warnings: site.warnings, rules: site.rules.map((r) => r.slug) };
+  return { pages, warnings: site.warnings, rules: site.rules.map((r) => r.slug), ti: { loaded: ti.loaded, digests: ti.digests.length, weeks: ti.weeks.length, reports: ti.reports.map((r) => r.slug) } };
+}
+
+/** '/research' or 'research/' -> '/research/'; '' or '/' -> '/'. */
+export function normalizeBase(b) {
+  const parts = String(b ?? '/').split('/').filter(Boolean);
+
+  if (parts.some((p) => !/^[A-Za-z0-9._-]+$/.test(p) || p === '..' || p === '.')) throw new Error(`--base ${b}: use a plain path such as /research/`);
+
+  return parts.length ? `/${parts.join('/')}/` : '/';
+}
+
+/** Pages are written with root-absolute links; served under a path, every one gets that path in front. */
+export function withBase(html, base) {
+  if (base === '/') return html;
+
+  return html.replace(/\b(href|src|action)="\/(?!\/)/g, `$1="${base}`);
 }
 
 function main() {
@@ -145,15 +184,25 @@ function main() {
       evidence: { type: 'string' },
       history: { type: 'string' },
       'upstream-state': { type: 'string' },
+      ti: { type: 'string' },
       out: { type: 'string', default: 'dist' },
+      base: { type: 'string', default: '/' },
       help: { type: 'boolean', short: 'h' },
     },
   });
 
   if (values.help || !values.detections) {
-    console.error('usage: node build.mjs --detections <visi-detections checkout> [--evidence DIR] [--history history.json] [--upstream-state upstream-state.json] [--out dist]');
+    console.error('usage: node build.mjs --detections <visi-detections checkout> [--evidence DIR] [--history history.json] [--upstream-state upstream-state.json] [--ti <dsuyu1/visi checkout>] [--out dist] [--base /research/]');
 
     return values.help ? 0 : 2;
+  }
+
+  // A --ti folder that isn't there would quietly build a site with no threat
+  // intelligence (the page says "not loaded"); on the command line that's a mistake.
+  if (values.ti && !existsSync(resolve(values.ti))) {
+    console.error(`build failed: --ti ${values.ti} not found`);
+
+    return 1;
   }
 
   const result = build({
@@ -161,11 +210,15 @@ function main() {
     evidence: values.evidence,
     history: values.history,
     upstreamState: values['upstream-state'],
+    ti: values.ti,
     out: values.out,
+    base: values.base,
   });
 
   for (const w of result.warnings) console.warn(`warning: ${w}`);
-  console.log(`built ${result.pages.length} pages (${result.rules.length} rules) into ${values.out}`);
+  const n = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+
+  console.log(`built ${n(result.pages.length, 'page')} (${n(result.rules.length, 'rule')}, ${result.ti.loaded ? `${n(result.ti.digests, 'digest')}, ${n(result.ti.weeks, 'weekly report')}, ${n(result.ti.reports.length, 'highlighted report')}` : 'no threat intelligence'}) into ${values.out}`);
 
   return 0;
 }

@@ -15,3 +15,5 @@
   against real rules:
 
       node build.mjs --detections ../visi-detections --evidence test/fixtures/evidence-real --out dist
+
+`ti/` is a small copy of the main site's threat intelligence data (dsuyu1/visi `jekyll/_data` and `jekyll/_posts`): two digests (one with a `javascript:` PDF link that must be dropped), one weekly report, one highlighted-report post with raw HTML and bad links that must be neutralized, and one post that is not a highlighted report.
