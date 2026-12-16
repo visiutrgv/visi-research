@@ -270,15 +270,15 @@ export function aiDrafted(rule, names = {}) {
   const by = typeof rule.x_visi_approved_by === 'string' ? rule.x_visi_approved_by.trim() : '';
   const username = USERNAME.test(by) ? by : null;
 
-  return { model, approver: username ? { username, name: names[username] ?? username } : null };
+  return { model, approver: username ? { username, name: Object.hasOwn(names, username) ? names[username] : username } : null };
 }
 
 /** username -> display name, from every owner listed in owners.json. */
 export function ownerNames(owners) {
-  const out = {};
+  const out = Object.create(null);
 
   for (const list of Object.values(owners ?? {})) {
-    for (const o of list) if (o.username && !out[o.username]) out[o.username] = o.name;
+    for (const o of list) if (o.username && !Object.hasOwn(out, o.username)) out[o.username] = o.name;
   }
 
   return out;

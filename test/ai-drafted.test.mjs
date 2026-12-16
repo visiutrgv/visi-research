@@ -7,7 +7,7 @@ import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { build } from '../build.mjs';
-import { aiDrafted, loadSite } from '../src/load.mjs';
+import { aiDrafted, loadSite, ownerNames } from '../src/load.mjs';
 
 const FIX = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const SIGMA = join(FIX, 'ai-drafted', 'ai_drafted_rule.yml');
@@ -72,3 +72,15 @@ describe('AI-drafted rules on the pages', () => {
 });
 
 after(() => rmSync(tmp, { recursive: true, force: true }));
+
+test('an approver username that is an Object.prototype key is not read from the prototype', () => {
+  const rule = { x_visi_ai_drafted: true, x_visi_approved_by: 'constructor' };
+
+  assert.deepEqual(aiDrafted(rule, {}).approver, { username: 'constructor', name: 'constructor' });
+  assert.deepEqual(aiDrafted(rule, ownerNames({})).approver, { username: 'constructor', name: 'constructor' });
+
+  const names = ownerNames({ r: [{ username: 'constructor', name: 'Lab Analyst' }, { username: 'toString', name: 'Lab Lead' }] });
+  assert.equal(names.constructor, 'Lab Analyst');
+  assert.equal(names.toString, 'Lab Lead');
+  assert.equal(aiDrafted(rule, names).approver.name, 'Lab Analyst');
+});
