@@ -3,7 +3,7 @@
 
 import { day, esc, html, num, plural, raw, safeUrl, when } from './html.mjs';
 import { art } from './art.mjs';
-import { arrowBox, articleHero, codeBlock, FEED, HUB, icon, IMAGE, ISSUES, MAIN, metaLine, pageHero, panel, people, person, pill, REPO, sheet, subscribeForm, subscribeHref, tile } from './layout.mjs';
+import { arrowBox, articleHero, codeBlock, FEED, HUB, icon, IMAGE, ISSUES, LIBRARY, MAIN, metaLine, pageHero, panel, people, person, pill, REPO, REPORTS, REPORTS_LABEL, sheet, subscribeForm, subscribeHref, tile } from './layout.mjs';
 import { renderMarkdown } from './ti.mjs';
 import { evidenceFiles, sigmaAuthors } from './load.mjs';
 import { evaluate, getField, highlight, markText, parseDetection } from './sigma.mjs';
@@ -42,7 +42,7 @@ const techLinks = (rule, names, intel = null) =>
     const name = names?.[t.id] ?? intel?.techById?.get(t.id)?.name ?? null;
 
     return intel?.techPages?.has(t.id)
-      ? html`<li><a class="text-link" href="/intel/attack/${t.id}/">${t.id}</a>${name ? html` <span class="muted">${name}</span>` : ''}<a class="m-sub" href="${t.url}" aria-label="${t.id} on ATT&amp;CK">On ATT&amp;CK</a></li>`
+      ? html`<li><a class="text-link" href="${LIBRARY}attack/${t.id}/">${t.id}</a>${name ? html` <span class="muted">${name}</span>` : ''}<a class="m-sub" href="${t.url}" aria-label="${t.id} on ATT&amp;CK">On ATT&amp;CK</a></li>`
       : html`<li><a class="text-link" href="${t.url}">${t.id}</a>${names?.[t.id] ? html` <span class="muted">${names[t.id]}</span>` : ''}</li>`;
   })}</ul>`;
 
@@ -72,9 +72,9 @@ function groupsPanel(rule, intel) {
   return panel(
     'Groups known to use these techniques',
     html`<div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Actor</th><th scope="col">Techniques matched</th></tr></thead><tbody>${rows.map(
-      ({ actor, ids }) => html`<tr><th scope="row"><a class="m-name text-link" href="/intel/actors/${actor.id}/">${actor.name}</a>${actor.ids?.attack ? html`<span class="m-sub">${actor.ids.attack}</span>` : ''}</th><td>${ids.join(', ')}</td></tr>`,
+      ({ actor, ids }) => html`<tr><th scope="row"><a class="m-name text-link" href="${LIBRARY}actors/${actor.id}/">${actor.name}</a>${actor.ids?.attack ? html`<span class="m-sub">${actor.ids.attack}</span>` : ''}</th><td>${ids.join(', ')}</td></tr>`,
     )}</tbody></table></div><p class="note">From each actor's ATT&amp;CK and VISI evidence technique lists. Using a technique is not the same as being seen by this rule. ${intel.meta?.attack?.attribution ?? ''}${terms ? html` <a class="text-link" href="${terms}">Terms of use</a>` : ''}</p>`,
-    { aside: html`<a class="text-link" href="/intel/actors/">All actors</a>` },
+    { aside: html`<a class="text-link" href="${LIBRARY}actors/">All actors</a>` },
   );
 }
 
@@ -300,7 +300,7 @@ export function posts(site, ti) {
     out.push({
       kind: 'weekly',
       seed: w.date,
-      href: w.pdf ?? '/threat-intelligence/#weekly-reports',
+      href: w.pdf ?? `${REPORTS}#weekly-reports`,
       title: w.title,
       desc: w.summary,
       date: w.date,
@@ -313,7 +313,7 @@ export function posts(site, ti) {
     out.push({
       kind: 'report',
       seed: p.slug,
-      href: `/threat-intelligence/${p.slug}/`,
+      href: `${REPORTS}${p.slug}/`,
       title: p.title,
       desc: p.description,
       date: p.date,
@@ -326,7 +326,7 @@ export function posts(site, ti) {
     out.push({
       kind: 'digest',
       seed: d.date,
-      href: d.pdf ?? '/threat-intelligence/#archive',
+      href: d.pdf ?? `${REPORTS}#archive`,
       title: d.title,
       desc: d.summary,
       date: d.date,
@@ -403,7 +403,7 @@ export function homePage(site, ti, list) {
 ${latestRow(list)}
 <section class="all-posts"><div class="container">
 <div class="all-head"><h2>All VISI Research posts</h2></div>
-<div class="filter-bar">${filters}<a class="btn btn-search" href="/threat-intelligence/#archive">${icon('search', 14)}<span class="btn-label">Search threat intelligence archive</span></a></div>
+<div class="filter-bar">${filters}<a class="btn btn-search" href="${REPORTS}#archive">${icon('search', 14)}<span class="btn-label">Search the reports archive</span></a></div>
 ${grid}
 ${ti?.loaded ? '' : html`<p class="note">Threat intelligence was not loaded into this build, so only detections are listed.</p>`}
 </div></section>`;
@@ -999,7 +999,7 @@ ${intel ? thirdPartyData(intel) : ''}`)}`;
 }
 
 export function notFoundPage() {
-  return html`${pageHero({ title: 'Page not found', blurb: 'There is no page at this address.', actions: [{ href: '/', label: 'Research home' }] })}${sheet(html`<section class="panel prose"><p>Try the <a class="text-link" href="/detections/">list of detections</a>, <a class="text-link" href="/threat-intelligence/">threat intelligence</a> or the <a class="text-link" href="/">home page</a>. If a link on this site brought you here, please <a class="text-link" href="${ISSUES}">report it</a>.</p></section>`)}`;
+  return html`${pageHero({ title: 'Page not found', blurb: 'There is no page at this address.', actions: [{ href: '/', label: 'Research home' }] })}${sheet(html`<section class="panel prose"><p>Try the <a class="text-link" href="/detections/">list of detections</a>, the <a class="text-link" href="${REPORTS}">${REPORTS_LABEL}</a> page or the <a class="text-link" href="/">home page</a>. If a link on this site brought you here, please <a class="text-link" href="${ISSUES}">report it</a>.</p></section>`)}`;
 }
 
 /* ---------------------------------------------------- threat intelligence */
@@ -1069,7 +1069,7 @@ function scoreSection(score, latestDate) {
 }
 
 function reportCard(r, size = 'sm', archive = false) {
-  const p = { kind: 'report', seed: r.slug, href: `/threat-intelligence/${r.slug}/`, title: r.title, desc: '', date: r.date, image: r.image, meta: [r.author ? { icon: 'person', text: person(r.author) } : null, { icon: 'clock', text: `${r.minutes} min read` }] };
+  const p = { kind: 'report', seed: r.slug, href: `${REPORTS}${r.slug}/`, title: r.title, desc: '', date: r.date, image: r.image, meta: [r.author ? { icon: 'person', text: person(r.author) } : null, { icon: 'clock', text: `${r.minutes} min read` }] };
   const extra = r.description ? html`<p class="hcard-desc">${r.description}</p>` : '';
 
   return hcard(p, { size, extra, attrs: !archive ? '' : archiveAttrs('report', r.date, `${r.title} ${r.description} ${r.author} ${r.tags.join(' ')} highlighted report weekly`) });
@@ -1079,14 +1079,14 @@ export function tiPage(ti) {
   const score = ti?.score;
   const hero = (latest) =>
     pageHero({
-      title: 'VISI Threat Intelligence',
+      title: REPORTS_LABEL,
       blurb: 'Indicators of compromise and analyst reports, collected and reviewed in OpenCTI and published every morning. TLP:CLEAR, free to share.',
       actions: [
         latest?.pdf ? { href: latest.pdf, label: 'Read the latest digest' } : null,
         { href: '#subscribe', label: 'Get it by email', kind: 'ghost', icon: 'mail' },
         { href: '#archive', label: 'Search the archive', kind: 'ghost', icon: 'search' },
       ].filter(Boolean),
-      current: '/threat-intelligence/',
+      current: REPORTS,
     });
 
   if (!ti?.loaded) {
@@ -1163,7 +1163,7 @@ ${feeds}
 <div class="ti-head"><h2 id="archive-title">Archive</h2><span class="label">TLP:CLEAR</span></div>
 <p>Every digest and report published here. Search by malware family, feed tag, date or author. ${oldSel ? `Each digest says how it was counted: up to ${apDay(oldSel.to)}, ${oldSel.selection.label}; from ${apDay(since)}, ${curSel.label.replace(/^All/, 'all')}.` : ''}</p>
 <form class="ti-filters" role="search" data-ti-filters hidden>
-<label class="ti-search"><span class="visually-hidden">Search threat intelligence</span>${icon('search', 16)}<input type="search" name="q" placeholder="Search, e.g. mirai, SmartLoader, Nov 28" autocomplete="off"></label>
+<label class="ti-search"><span class="visually-hidden">Search reports</span>${icon('search', 16)}<input type="search" name="q" placeholder="Search, e.g. mirai, SmartLoader, Nov 28" autocomplete="off"></label>
 <label><span class="visually-hidden">Type</span><select name="type"><option value="">All types</option><option value="weekly">Weekly reports</option><option value="digest">Daily digests</option>${reports.length ? html`<option value="report">Highlighted reports</option>` : ''}</select></label>
 <label><span class="visually-hidden">Month</span><select name="month"><option value="">All months</option>${months.map((m) => html`<option value="${m}">${monthName.format(new Date(`${m}-01T00:00:00Z`))}</option>`)}</select></label>
 </form>
@@ -1185,10 +1185,10 @@ ${sheet(html`<div class="article-layout ti-layout"><aside class="toc"><h2>On thi
 
 export function reportPage(ti, r, list) {
   const { html: body, toc } = renderMarkdown(r.body, { title: r.title, base: r.mainUrl });
-  const others = list.filter((p) => p.href !== `/threat-intelligence/${r.slug}/` && p.kind !== 'detection').slice(0, 4);
+  const others = list.filter((p) => p.href !== `${REPORTS}${r.slug}/` && p.kind !== 'detection').slice(0, 4);
 
   return html`${articleHero({
-    trail: [['/threat-intelligence/', 'Threat Intelligence'], [null, r.title]],
+    trail: [[REPORTS, REPORTS_LABEL], [null, r.title]],
     meta: [{ label: 'Highlighted report' }, { icon: 'clock', text: `${r.minutes} min read` }, { icon: 'calendar', text: day(r.date) }],
     title: r.title,
     lede: r.description || null,

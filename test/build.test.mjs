@@ -42,8 +42,8 @@ describe('full build from fixtures', () => {
       'replay/index.html',
       'methodology/index.html',
       'license/index.html',
-      'threat-intelligence/index.html',
-      'threat-intelligence/fixture-highlight/index.html',
+      'reports/index.html',
+      'reports/fixture-highlight/index.html',
       '404.html',
       'site.css',
       'site.js',
@@ -58,6 +58,10 @@ describe('full build from fixtures', () => {
     }
 
     assert.ok(!existsSync(join(out, 'CNAME')), 'served from visiutrgv.org/research/ through a proxy, so no custom domain');
+    // Stubs at the old addresses are written but counted apart from the pages.
+    assert.ok(existsSync(join(out, 'sitemap.xml')));
+    assert.deepEqual(result.redirects, ['threat-intelligence/index.html', 'threat-intelligence/fixture-highlight/index.html']);
+    assert.ok(!result.pages.some((p) => p.startsWith('threat-intelligence/') || p.startsWith('intel/')));
     assert.ok(!existsSync(join(out, 'theme.js')), 'dark only: no theme switch');
     assert.deepEqual(result.rules, ['test_rule_alpha', 'test_rule_beta']);
   });
@@ -182,21 +186,24 @@ describe('full build from fixtures', () => {
 
     assert.ok(home.includes('Threat research and detections from the Rio Grande Valley'));
     assert.ok(!/utrgv/i.test(home.replaceAll('visiutrgv', '')), 'VISI is not part of any university');
-    for (const label of ['Detections', 'Threat Intelligence', 'Weekly reports', 'Highlighted reports', 'Benign baseline', 'Rerun it', 'Methodology']) {
+    for (const label of ['Detections', 'Reports and feeds', 'Benign baseline', 'Rerun it', 'Methodology']) {
       assert.ok(home.includes(`<span class="strip-label">${label}</span>`), `${label} missing from the strip`);
+    }
+    for (const label of ['Threat Intelligence', 'Intel', 'Weekly reports', 'Highlighted reports']) {
+      assert.ok(!home.includes(`<span class="strip-label">${label}</span>`), `${label} is still in the strip`);
     }
     // Browse detections is the primary action; the digest and Subscribe sit beside it.
     assert.ok(/<a class="btn btn-white" href="\/detections\/"><span class="btn-label">Browse detections<\/span>/.test(home));
     assert.ok(home.includes('<span class="btn-label">Read the latest digest (PDF)</span>'));
-    assert.ok(home.includes('href="/threat-intelligence/#subscribe"><span class="btn-label">Subscribe</span>'));
+    assert.ok(home.includes('href="/reports/#subscribe"><span class="btn-label">Subscribe</span>'));
     // Latest from VISI: one rule, one digest, one weekly report.
     const latest = home.slice(home.indexOf('class="latest-row"'), home.indexOf('</ul>', home.indexOf('class="latest-row"')));
 
     assert.deepEqual([...latest.matchAll(/class="latest-cell" data-kind="(\w+)"/g)].map((m) => m[1]), ['detection', 'digest', 'weekly']);
     assert.ok(!home.includes('icard'));
-    assert.ok(home.includes('<span class="btn-label">Search threat intelligence archive</span>'));
+    assert.ok(home.includes('<span class="btn-label">Search the reports archive</span>'));
     assert.ok(home.includes('href="https://visiutrgv.org/assets/threat-intel/weekly-2026-12-14.pdf"'));
-    assert.ok(home.includes('href="/threat-intelligence/fixture-highlight/"'));
+    assert.ok(home.includes('href="/reports/fixture-highlight/"'));
     assert.ok(home.includes('href="/detections/test_rule_alpha/"'));
     assert.ok(home.includes('href="https://visiutrgv.org/threat-intelligence/feed.xml"'));
     assert.ok(home.includes('Recent Posts'));
@@ -204,10 +211,12 @@ describe('full build from fixtures', () => {
     assert.ok(!home.includes('·'));
   });
 
-  test('threat intelligence page carries the main site content and form', () => {
-    const page = read(out, 'threat-intelligence/index.html');
+  test('reports and feeds page carries the main site content and form', () => {
+    const page = read(out, 'reports/index.html');
 
-    assert.ok(page.includes('VISI Threat Intelligence'));
+    assert.ok(page.includes('<h1>Reports and feeds</h1>'));
+    assert.ok(page.includes('<title>Reports and feeds | VISI Research</title>'));
+    assert.ok(!page.includes('Threat Intelligence'));
     assert.ok(page.includes('Indicators you can act on, every morning'));
     assert.ok(page.includes('<form class="nl-form nl-full" action="https://hub.visiutrgv.org/newsletter/subscribe" method="post" data-nl-form>'));
     assert.ok(page.includes('name="list" value="ioc" data-list="daily" checked'));
@@ -215,7 +224,7 @@ describe('full build from fixtures', () => {
     // Each choice says when it arrives, and the weekly section preselects weekly.
     assert.ok(page.includes('The daily IoC digest<small>Every morning, about 8:00 Central</small>'));
     assert.ok(page.includes('The weekly threat report<small>Monday mornings</small>'));
-    assert.ok(page.includes('href="/threat-intelligence/?list=weekly#subscribe"'));
+    assert.ok(page.includes('href="/reports/?list=weekly#subscribe"'));
     assert.ok(page.includes('data-ti-clear hidden>Clear filters</button>'));
     assert.ok(page.includes('name="email" type="email"'));
     assert.ok(page.includes('<input name="website" tabindex="-1" autocomplete="off">'));
@@ -242,7 +251,7 @@ describe('full build from fixtures', () => {
   });
 
   test('highlighted report: markdown rendered here, raw HTML and bad links neutralized', () => {
-    const page = read(out, 'threat-intelligence/fixture-highlight/index.html');
+    const page = read(out, 'reports/fixture-highlight/index.html');
 
     assert.ok(page.includes('<title>Fixture &lt;Highlight&gt; Report | VISI Research</title>'));
     assert.ok(page.includes('<h2 id="s-what-we-saw">What we saw</h2>'));
@@ -289,7 +298,7 @@ describe('threat intelligence missing', () => {
   test('builds without --ti and says the data was not loaded', () => {
     const out = join(tmp, 'no-ti');
     const result = build({ detections: join(FIX, 'detections'), out });
-    const page = read(out, 'threat-intelligence/index.html');
+    const page = read(out, 'reports/index.html');
 
     assert.equal(result.ti.loaded, false);
     assert.ok(page.includes('The threat intelligence data was not loaded into this build.'));
@@ -321,7 +330,7 @@ describe('threat intelligence missing', () => {
     const out = join(tmp, 'ti-empty-out');
 
     build({ detections: join(FIX, 'detections'), ti: dir, out });
-    const page = read(out, 'threat-intelligence/index.html');
+    const page = read(out, 'reports/index.html');
 
     assert.ok(page.includes('id="weekly-reports"'));
     assert.ok(page.includes('id="highlighted-reports"'));
@@ -366,21 +375,93 @@ describe('served under /research/', () => {
     assert.ok(read(out, 'index.html').includes('src="/research/site.js?v='));
     assert.ok(read(out, 'detections/test_rule_alpha/index.html').includes('href="/research/evidence/test_rule_alpha.json"'));
     // The intel pages are part of the walk, map links included.
-    assert.ok(files.some((f) => f.replaceAll('\\', '/').endsWith('intel/countries/index.html')));
-    assert.ok(read(out, 'intel/countries/index.html').includes('<a href="/research/intel/countries/us/" aria-label="United States'));
-    assert.ok(read(out, 'intel/index.html').includes('href="/research/intel/data/actors.json"'));
-    assert.ok(read(out, 'intel/index.html').includes('data-intel-root href="/research/intel/"'));
+    assert.ok(files.some((f) => f.replaceAll('\\', '/').endsWith('library/countries/index.html')));
+    assert.ok(read(out, 'library/countries/index.html').includes('<a href="/research/library/countries/us/" aria-label="United States'));
+    assert.ok(read(out, 'library/index.html').includes('href="/research/library/data/actors.json"'));
+    assert.ok(read(out, 'library/index.html').includes('data-intel-root href="/research/library/"'));
   });
 
-  test('client scripts never hard-code the intel path', () => {
+  test('client scripts never hard-code the library path', () => {
     const scripts = readdirSync(join(out)).filter((f) => f.endsWith('.js'));
 
     assert.ok(scripts.includes('intel.js') && scripts.includes('intel-query.js'));
     for (const name of scripts) {
-      assert.ok(!/['"`]\/intel\//.test(read(out, name)), `${name} hard-codes /intel/`);
+      assert.ok(!/['"`]\/(?:intel|library)\//.test(read(out, name)), `${name} hard-codes a section path`);
     }
-    assert.ok(/<script src="\/research\/intel-query\.js\?v=[0-9a-f]{10}" defer><\/script>\n<script src="\/research\/intel\.js\?v=[0-9a-f]{10}" defer>/.test(read(out, 'intel/attack/index.html')));
-    assert.ok(read(out, 'intel/query/index.html').includes('href="/research/intel/data/kev.json"'));
+    assert.ok(/<script src="\/research\/intel-query\.js\?v=[0-9a-f]{10}" defer><\/script>\n<script src="\/research\/intel\.js\?v=[0-9a-f]{10}" defer>/.test(read(out, 'library/attack/index.html')));
+    assert.ok(read(out, 'library/query/index.html').includes('href="/research/library/data/kev.json"'));
+  });
+
+  test('old addresses: a redirect stub for every moved page, keeping the query and hash', () => {
+    const stub = read(out, 'intel/actors/school-spider/index.html');
+
+    assert.ok(stub.includes('<meta name="robots" content="noindex">'));
+    assert.ok(stub.includes('<link rel="canonical" href="https://visiutrgv.org/research/library/actors/school-spider/">'));
+    assert.ok(stub.includes('<meta http-equiv="refresh" content="0; url=/research/library/actors/school-spider/">'));
+    assert.ok(stub.includes('<script>location.replace("/research/library/actors/school-spider/" + location.search + location.hash);</script>'));
+    assert.ok(stub.includes('This page moved to <a class="text-link" href="/research/library/actors/school-spider/">Threat library</a>.'));
+    assert.ok(read(out, 'intel/index.html').includes('url=/research/library/"'));
+    assert.ok(read(out, 'intel/attack/T1059.006/index.html').includes('url=/research/library/attack/T1059.006/"'));
+
+    const report = read(out, 'threat-intelligence/fixture-highlight/index.html');
+
+    assert.ok(report.includes('<meta http-equiv="refresh" content="0; url=/research/reports/fixture-highlight/">'));
+    assert.ok(report.includes('This page moved to <a class="text-link" href="/research/reports/fixture-highlight/">Reports and feeds</a>.'));
+    assert.ok(read(out, 'threat-intelligence/index.html').includes('location.replace("/research/reports/" + location.search + location.hash)'));
+    // The data files need no stub.
+    assert.ok(!existsSync(join(out, 'intel', 'data')));
+    // Every page under the new trees has its stub, and nothing else does.
+    for (const [now, old] of [['library', 'intel'], ['reports', 'threat-intelligence']]) {
+      const rel = (dir) => htmlFiles(join(out, dir)).map((f) => f.slice(join(out, dir).length)).sort();
+
+      assert.deepEqual(rel(old), rel(now), `${old}/ stubs match ${now}/ pages`);
+    }
+
+    // Run the stub's script: ?actor= and #anchors survive the move.
+    const script = /<script>([^<]*)<\/script>/.exec(stub)[1];
+    const go = (search, hash) => {
+      let to = null;
+
+      new Function('location', script)({ search, hash, replace: (u) => (to = u) });
+
+      return to;
+    };
+
+    assert.equal(go('?actor=school-spider', '#attack-matrix'), '/research/library/actors/school-spider/?actor=school-spider#attack-matrix');
+    assert.equal(go('', ''), '/research/library/actors/school-spider/');
+    const sub = /<script>([^<]*)<\/script>/.exec(read(out, 'threat-intelligence/index.html'))[1];
+    let to = null;
+
+    new Function('location', sub)({ search: '?list=weekly', hash: '#subscribe', replace: (u) => (to = u) });
+    assert.equal(to, '/research/reports/?list=weekly#subscribe');
+  });
+
+  test('sitemap: the new addresses only, no stubs', () => {
+    const map = read(out, 'sitemap.xml');
+    const urls = [...map.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
+
+    assert.ok(map.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'));
+    assert.ok(urls.includes('https://visiutrgv.org/research/'));
+    assert.ok(urls.includes('https://visiutrgv.org/research/reports/'));
+    assert.ok(urls.includes('https://visiutrgv.org/research/reports/fixture-highlight/'));
+    assert.ok(urls.includes('https://visiutrgv.org/research/library/'));
+    assert.ok(urls.includes('https://visiutrgv.org/research/library/actors/school-spider/'));
+    assert.ok(!urls.some((u) => /\/research\/(?:intel|threat-intelligence)\//.test(u)), 'no old address');
+    assert.ok(!urls.some((u) => u.endsWith('404.html')));
+    assert.equal(new Set(urls).size, urls.length);
+  });
+
+  test('no page links to an old address', () => {
+    for (const file of htmlFiles(out)) {
+      const rel = file.slice(out.length + 1).replaceAll('\\', '/');
+
+      if (rel.startsWith('intel/') || rel.startsWith('threat-intelligence/')) continue;
+      const text = read(file, '');
+
+      assert.ok(!/\/research\/(?:intel|threat-intelligence)\//.test(text), `${rel} links to an old address`);
+      assert.ok(!text.includes('Threat Intelligence</'), `${rel} uses the old label`);
+      assert.ok(!text.includes('>Intel<'), `${rel} uses the old label`);
+    }
   });
 
   test('stylesheet fonts follow the base', () => {
@@ -393,12 +474,12 @@ describe('served under /research/', () => {
   test('canonical and Open Graph URLs are the public visiutrgv.org/research/ addresses', () => {
     assert.ok(read(out, 'index.html').includes('<link rel="canonical" href="https://visiutrgv.org/research/">'));
     assert.ok(read(out, 'detections/test_rule_alpha/index.html').includes('<meta property="og:url" content="https://visiutrgv.org/research/detections/test_rule_alpha/">'));
-    assert.ok(read(out, 'threat-intelligence/fixture-highlight/index.html').includes('<link rel="canonical" href="https://visiutrgv.org/research/threat-intelligence/fixture-highlight/">'));
+    assert.ok(read(out, 'reports/fixture-highlight/index.html').includes('<link rel="canonical" href="https://visiutrgv.org/research/reports/fixture-highlight/">'));
     assert.ok(read(out, 'index.html').includes('content="https://visiutrgv.org/research/img/visi-mark.png"'));
   });
 
   test('main-site files and external links are left alone', () => {
-    const ti = read(out, 'threat-intelligence/index.html');
+    const ti = read(out, 'reports/index.html');
 
     assert.ok(ti.includes('href="https://visiutrgv.org/assets/threat-intel/ioc-digest-2026-12-15.pdf"'));
     assert.ok(ti.includes('href="https://visiutrgv.org/support/"'));
@@ -623,44 +704,44 @@ describe('intel pages from the fixture', () => {
     result = build({ detections: join(FIX, 'detections'), intel: join(FIX, 'intel-data'), geo: join(FIX, 'geo-mini.json'), out, now: new Date('2026-12-16T12:00:00Z') });
   });
 
-  const intelHtml = () => walk(join(out, 'intel')).filter((f) => f.endsWith('.html'));
+  const intelHtml = () => walk(join(out, 'library')).filter((f) => f.endsWith('.html'));
 
   test('writes every Part 1 page and data file', () => {
     for (const page of [
-      'intel/index.html',
-      'intel/actors/index.html',
-      'intel/actors/fixture-group-g0001/index.html',
-      'intel/actors/school-spider/index.html',
-      'intel/actors/hostile-panda/index.html',
-      'intel/actors/old-bear/index.html',
-      'intel/countries/index.html',
-      'intel/countries/us/index.html',
-      'intel/countries/fr/index.html',
-      'intel/countries/ru/index.html',
-      'intel/sectors/index.html',
-      'intel/sectors/education/index.html',
-      'intel/data/meta.json',
-      'intel/data/actors.json',
-      'intel/data/targets.json',
+      'library/index.html',
+      'library/actors/index.html',
+      'library/actors/fixture-group-g0001/index.html',
+      'library/actors/school-spider/index.html',
+      'library/actors/hostile-panda/index.html',
+      'library/actors/old-bear/index.html',
+      'library/countries/index.html',
+      'library/countries/us/index.html',
+      'library/countries/fr/index.html',
+      'library/countries/ru/index.html',
+      'library/sectors/index.html',
+      'library/sectors/education/index.html',
+      'library/data/meta.json',
+      'library/data/actors.json',
+      'library/data/targets.json',
     ]) {
       assert.ok(existsSync(join(out, page)), `${page} missing`);
     }
     assert.deepEqual(result.intel, { loaded: true, actors: 4, countries: 4, sectors: 1, techniquePages: 3 });
-    assert.ok(!existsSync(join(out, 'intel', 'actors', 'Bad Name')));
-    assert.ok(!existsSync(join(out, 'intel', 'countries', 'zz')));
+    assert.ok(!existsSync(join(out, 'library', 'actors', 'Bad Name')));
+    assert.ok(!existsSync(join(out, 'library', 'countries', 'zz')));
     assert.ok(result.warnings.some((w) => w.includes('Bad Name')));
   });
 
   test('escapes hostile names and ATT&CK placeholders', () => {
-    for (const file of walk(join(out, 'intel'))) assert.ok(!read(file, '').includes('<script>alert'), `${file} has a raw <script>`);
-    for (const page of ['intel/actors/index.html', 'intel/actors/hostile-panda/index.html']) {
+    for (const file of walk(join(out, 'library'))) assert.ok(!read(file, '').includes('<script>alert'), `${file} has a raw <script>`);
+    for (const page of ['library/actors/index.html', 'library/actors/hostile-panda/index.html']) {
       const text = read(out, page);
 
       assert.ok(text.includes('&lt;script&gt;alert(1)&lt;/script&gt; Panda'), `${page} lost the escaped name`);
       assert.ok(!text.includes('<img src=x'), `${page} has a raw alias`);
     }
-    assert.ok(read(out, 'intel/actors/fixture-group-g0001/index.html').includes('&lt;DOMAIN&gt;'));
-    assert.ok(!read(out, 'intel/actors/fixture-group-g0001/index.html').includes('<DOMAIN>'));
+    assert.ok(read(out, 'library/actors/fixture-group-g0001/index.html').includes('&lt;DOMAIN&gt;'));
+    assert.ok(!read(out, 'library/actors/fixture-group-g0001/index.html').includes('<DOMAIN>'));
   });
 
   test('no abuse.ch data and no indicators anywhere in the site', () => {
@@ -693,13 +774,13 @@ describe('intel pages from the fixture', () => {
       assert.ok(text.includes('abuse.ch feeds (URLhaus, ThreatFox, MalwareBazaar) are not published'), `${file} lacks the abuse.ch line`);
     }
     for (const id of ['fixture-group-g0001', 'hostile-panda', 'old-bear']) {
-      const text = read(out, `intel/actors/${id}/index.html`);
+      const text = read(out, `library/actors/${id}/index.html`);
 
       assert.ok(/attributed origin/i.test(text));
       assert.ok(text.includes('CC0-1.0 OR BSD-2-Clause'));
     }
-    assert.ok(read(out, 'intel/countries/index.html').includes('Natural Earth (public domain) via world-atlas'));
-    assert.ok(read(out, 'intel/countries/index.html').includes('<a class="text-link" href="/license/#third-party">Notices</a>'));
+    assert.ok(read(out, 'library/countries/index.html').includes('Natural Earth (public domain) via world-atlas'));
+    assert.ok(read(out, 'library/countries/index.html').includes('<a class="text-link" href="/license/#third-party">Notices</a>'));
     // The map's ISC notice and the data terms are on the License page.
     const license = read(out, 'license/index.html');
 
@@ -710,25 +791,43 @@ describe('intel pages from the fixture', () => {
   });
 
   test('actor page: retired techniques, malware without blocked names, detections, similar actors', () => {
-    const spider = read(out, 'intel/actors/school-spider/index.html');
+    const spider = read(out, 'library/actors/school-spider/index.html');
 
     assert.ok(spider.includes('href="/detections/test_rule_beta/"'));
     assert.ok(spider.includes('<td>exact</td>'));
-    assert.ok(spider.includes('href="/intel/actors/fixture-group-g0001/"'), 'similar actor');
+    assert.ok(spider.includes('href="/library/actors/fixture-group-g0001/"'), 'similar actor');
     assert.ok(spider.includes('<th scope="row">FixtureLoader</th>'));
     assert.ok(spider.includes('via Google News'));
     assert.ok(spider.includes('<th scope="row">A report with a script link</th>'), 'a javascript: report is plain text');
     assert.equal((spider.match(/School Spider goes back to school/g) ?? []).length, 1, 'duplicate report shown once');
-    assert.ok(read(out, 'intel/actors/old-bear/index.html').includes('Retired in ATT&amp;CK 20.1: T1562.001'));
-    assert.ok(read(out, 'intel/actors/fixture-group-g0001/index.html').includes('No VISI evidence names a target for this actor yet.'));
-    assert.ok(read(out, 'intel/actors/fixture-group-g0001/index.html').includes('Reference data from MISP Galaxy, not VISI evidence.'));
+    assert.ok(read(out, 'library/actors/old-bear/index.html').includes('Retired in ATT&amp;CK 20.1: T1562.001'));
+    assert.ok(read(out, 'library/actors/fixture-group-g0001/index.html').includes('No VISI evidence names a target for this actor yet.'));
+    assert.ok(read(out, 'library/actors/fixture-group-g0001/index.html').includes('Reference data from MISP Galaxy, not VISI evidence.'));
   });
 
-  test('navigation: Intel in the strip, current on intel pages, sub-nav marks the page', () => {
-    assert.ok(read(out, 'intel/index.html').includes('<a class="strip-link" aria-current="page" href="/intel/"><span class="strip-label">Intel</span>'));
-    assert.ok(read(out, 'intel/actors/school-spider/index.html').includes('<a class="menu-link" aria-current="page" href="/intel/">Intel</a>'));
-    assert.ok(read(out, 'intel/countries/index.html').includes('<a class="filter-pill" href="/intel/countries/" aria-current="page">Countries</a>'));
-    assert.ok(read(out, 'index.html').includes('<span class="strip-label">Intel</span>'));
+  test('navigation: Threat library in the strip, current on library pages, sub-nav marks the page', () => {
+    const home = read(out, 'library/index.html');
+
+    assert.ok(home.includes('<a class="strip-link" aria-current="page" href="/library/"><span class="strip-label">Threat library</span>'));
+    assert.ok(home.includes('<title>Threat library | VISI Research</title>'));
+    assert.ok(home.includes('<h1>Threat library</h1>'));
+    assert.ok(home.includes('<a class="filter-pill" href="/library/" aria-current="page">Overview</a>'));
+    assert.ok(read(out, 'library/actors/school-spider/index.html').includes('<a class="menu-link" aria-current="page" href="/library/">Threat library</a>'));
+    assert.ok(read(out, 'library/actors/school-spider/index.html').includes('<a href="/">Research home</a><span aria-hidden="true">/</span><a href="/library/">Threat library</a>'));
+    assert.ok(read(out, 'library/countries/index.html').includes('<a class="filter-pill" href="/library/countries/" aria-current="page">Countries</a>'));
+    assert.ok(read(out, 'index.html').includes('<span class="strip-label">Threat library</span>'));
+    for (const file of walk(join(out, 'library')).filter((f) => f.endsWith('.html'))) {
+      assert.ok(!read(file, '').includes('>Intel<'), `${file} still says Intel`);
+    }
+  });
+
+  test('the Sections nav: order and labels', () => {
+    const labels = (page) => [...page.matchAll(/<span class="strip-label">([^<]*)<\/span>/g)].map((m) => m[1]);
+    const menu = (page) => [...page.slice(page.indexOf('<div class="menu-panel">')).matchAll(/<a class="menu-link"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]).slice(0, 6);
+    const order = ['Detections', 'Reports and feeds', 'Threat library', 'Benign baseline', 'Rerun it', 'Methodology'];
+
+    assert.deepEqual(labels(read(out, 'index.html')), order);
+    assert.deepEqual(menu(read(out, 'library/kev/index.html')), order);
   });
 
   test('no middle dots and no university name', () => {
@@ -741,49 +840,49 @@ describe('intel pages from the fixture', () => {
   });
 
   test('a "⋯" menu of script-only items starts hidden; one with links does not', () => {
-    assert.ok(read(out, 'intel/countries/us/index.html').includes('<details class="more-menu" hidden>'));
-    assert.ok(read(out, 'intel/sectors/education/index.html').includes('<details class="more-menu" hidden>'));
-    assert.ok(read(out, 'intel/attack/index.html').includes('<details class="more-menu"><summary'));
+    assert.ok(read(out, 'library/countries/us/index.html').includes('<details class="more-menu" hidden>'));
+    assert.ok(read(out, 'library/sectors/education/index.html').includes('<details class="more-menu" hidden>'));
+    assert.ok(read(out, 'library/attack/index.html').includes('<details class="more-menu"><summary'));
   });
 
   test('map: a group described by the country table, its links out of the tab order', () => {
-    const page = read(out, 'intel/countries/index.html');
+    const page = read(out, 'library/countries/index.html');
 
     assert.ok(page.includes('role="group" aria-labelledby="map-title"'));
     assert.ok(!page.includes('role="img"'));
     assert.ok(page.includes('aria-describedby="country-table"'));
     assert.ok(page.includes('id="country-table"'));
     assert.ok(page.includes('href="#country-table">country table</a>'));
-    assert.ok(page.includes('<a href="/intel/countries/us/" aria-label="United States: 5 reports, 1 actor" tabindex="-1"><path d="M'));
-    assert.ok(![...page.matchAll(/<a href="\/intel\/countries\/[a-z]{2}\/" aria-label="[^"]*"(?! tabindex="-1")>/g)].length, 'every map link is out of the tab order');
+    assert.ok(page.includes('<a href="/library/countries/us/" aria-label="United States: 5 reports, 1 actor" tabindex="-1"><path d="M'));
+    assert.ok(![...page.matchAll(/<a href="\/library\/countries\/[a-z]{2}\/" aria-label="[^"]*"(?! tabindex="-1")>/g)].length, 'every map link is out of the tab order');
     assert.ok(/<path d="M[^"]+" aria-hidden="true"\/>/.test(page), 'Kosovo has no data: a bare path');
-    assert.ok(read(out, 'intel/index.html').includes('class="world-map heatmap"'));
+    assert.ok(read(out, 'library/index.html').includes('class="world-map heatmap"'));
   });
 
   test('writes every Part 2 page, data file and script', () => {
     for (const page of [
-      'intel/attack/index.html',
-      'intel/attack/T1059/index.html',
-      'intel/attack/T1059.006/index.html',
-      'intel/attack/T1566/index.html',
-      'intel/kev/index.html',
-      'intel/query/index.html',
-      'intel/data/techniques.json',
-      'intel/data/kev.json',
+      'library/attack/index.html',
+      'library/attack/T1059/index.html',
+      'library/attack/T1059.006/index.html',
+      'library/attack/T1566/index.html',
+      'library/kev/index.html',
+      'library/query/index.html',
+      'library/data/techniques.json',
+      'library/data/kev.json',
       'intel.js',
       'intel-query.js',
     ]) {
       assert.ok(existsSync(join(out, page)), `${page} missing`);
     }
-    assert.ok(!existsSync(join(out, 'intel', 'attack', 'T1027')), 'no group and no rule: no page');
+    assert.ok(!existsSync(join(out, 'library', 'attack', 'T1027')), 'no group and no rule: no page');
     // The page scripts load only where they are used.
-    assert.ok(read(out, 'intel/kev/index.html').includes('/intel.js?v='));
-    assert.ok(!read(out, 'intel/actors/index.html').includes('/intel.js?v='));
+    assert.ok(read(out, 'library/kev/index.html').includes('/intel.js?v='));
+    assert.ok(!read(out, 'library/actors/index.html').includes('/intel.js?v='));
     assert.ok(!read(out, 'index.html').includes('intel-query.js'));
   });
 
   test('ATT&CK matrix: tactic columns in order, heat, sub-techniques, the detection marker', () => {
-    const page = read(out, 'intel/attack/index.html');
+    const page = read(out, 'library/attack/index.html');
 
     assert.deepEqual([...page.matchAll(/<div class="mx-col" data-tactic="([a-z-]+)"><h3>/g)].map((m) => m[1]), ['initial-access', 'execution', 'stealth']);
     assert.ok(!page.includes('<section class="mx-col"'), 'columns are not landmarks');
@@ -795,46 +894,46 @@ describe('intel pages from the fixture', () => {
     assert.match(css, /\.matrix \.mx-cell \.mx-cell \{[^}]*border: 0;[^}]*background: none;/, 'sub-techniques are flat rows, not boxes in boxes');
     assert.ok(!/\.mx-cell[^{]*\{[^}]*opacity: 0\.[0-9]+;[^}]*\}/.test(css.replace(/\.matrix\[data-overlay\][^\n]*/g, '')), 'cell text keeps full contrast');
     assert.ok(page.includes('<div class="matrix heatmap" id="attack-matrix" data-metric="groups">'));
-    assert.ok(/<li class="mx-cell" data-t="T1059" data-hg="\d" data-hd="\d"><a href="\/intel\/attack\/T1059\/">Command and Scripting Interpreter<\/a><span class="m-sub">1 group<\/span>/.test(page));
+    assert.ok(/<li class="mx-cell" data-t="T1059" data-hg="\d" data-hd="\d"><a href="\/library\/attack\/T1059\/">Command and Scripting Interpreter<\/a><span class="m-sub">1 group<\/span>/.test(page));
     assert.ok(/<details><summary>1 sub-technique<\/summary><ul><li class="mx-cell" data-t="T1059\.006"/.test(page));
     assert.ok(/data-t="T1059\.006"[^]*?<span class="sr-only">VISI detection<\/span>/.test(page), 'the rule-covered cell has the marker');
     assert.ok(page.includes('<a href="https://attack.mitre.org/techniques/T1027">Obfuscated Files or Information</a>'), 'a technique without a page links out');
     assert.ok(page.includes('aria-controls="attack-matrix" aria-pressed="true">Groups</button>'));
     assert.ok(page.includes('<option value="school-spider">School Spider</option>'));
     assert.ok(page.includes('<option value="hostile-panda">&lt;script&gt;alert(1)&lt;/script&gt; Panda</option>'));
-    assert.ok(page.includes('data-intel-src="actors" href="/intel/data/actors.json"'));
+    assert.ok(page.includes('data-intel-src="actors" href="/library/data/actors.json"'));
     assert.ok(page.includes("Actor pages list each actor's techniques by tactic."));
   });
 
   test('ATT&CK text is defanged: hosts and IPs, never live, on every intel page', () => {
-    const sub = read(out, 'intel/attack/T1059.006/index.html');
-    const actor = read(out, 'intel/actors/fixture-group-g0001/index.html');
+    const sub = read(out, 'library/attack/T1059.006/index.html');
+    const actor = read(out, 'library/actors/fixture-group-g0001/index.html');
 
     assert.ok(sub.includes('staged files on update-fixture[.]site and 192.0.2[.]10, and on cdn[.]fixture-defanged[.]com.'), 'the group procedure');
     assert.ok(actor.includes('Seen with mailer-fixture[.]com and ASP.NET.'), 'the actor description, citation gone, ASP.NET kept');
-    for (const file of walk(join(out, 'intel')).filter((f) => f.endsWith('.html'))) {
+    for (const file of walk(join(out, 'library')).filter((f) => f.endsWith('.html'))) {
       assert.deepEqual(liveIndicators(readFileSync(file, 'utf8')), [], file);
     }
   });
 
   test('technique page: escaped ATT&CK text, groups with how, rules, parent link', () => {
-    const parent = read(out, 'intel/attack/T1059/index.html');
-    const sub = read(out, 'intel/attack/T1059.006/index.html');
+    const parent = read(out, 'library/attack/T1059/index.html');
+    const sub = read(out, 'library/attack/T1059.006/index.html');
 
     assert.ok(parent.includes('&lt;DOMAIN&gt;'));
     assert.ok(!parent.includes('<DOMAIN>'));
     assert.ok(parent.includes('Through T1059.006'), 'a group that uses only the sub-technique');
     assert.ok(parent.includes('href="/detections/test_rule_beta/"') && parent.includes('<td>parent</td>'));
     assert.ok(sub.includes('Fixture Group ran Python from &lt;DOMAIN&gt;.'));
-    assert.ok(sub.includes('href="/intel/actors/fixture-group-g0001/"'));
+    assert.ok(sub.includes('href="/library/actors/fixture-group-g0001/"'));
     assert.ok(sub.includes('<td>exact</td>'));
-    assert.ok(sub.includes('Sub-technique of <a class="text-link" href="/intel/attack/T1059/">T1059</a>'));
-    assert.ok(read(out, 'intel/attack/T1566/index.html').includes('No VISI detection covers this technique yet.'));
+    assert.ok(sub.includes('Sub-technique of <a class="text-link" href="/library/attack/T1059/">T1059</a>'));
+    assert.ok(read(out, 'library/attack/T1566/index.html').includes('No VISI detection covers this technique yet.'));
     assert.ok(sub.includes('href="https://attack.mitre.org/software/S0001/"'));
   });
 
   test('KEV page: stats, the VISI join, escaped names, NVD links only for real CVE ids', () => {
-    const page = read(out, 'intel/kev/index.html');
+    const page = read(out, 'library/kev/index.html');
 
     assert.ok(page.includes('public domain in the U.S.'));
     assert.ok(page.includes('<dt>4</dt><dd>Entries</dd>'));
@@ -843,13 +942,13 @@ describe('intel pages from the fixture', () => {
     assert.ok(page.includes('<a class="text-link" href="https://nvd.nist.gov/vuln/detail/CVE-2026-0001">CVE-2026-0001</a>'));
     assert.ok(page.includes('<th scope="row" class="nowrap">CVE-bad</th>'), 'a bad id is text');
     assert.ok(page.includes('&lt;script&gt;alert(3)&lt;/script&gt;'));
-    assert.ok(page.includes('href="/intel/actors/school-spider/"'));
+    assert.ok(page.includes('href="/library/actors/school-spider/"'));
     assert.ok(page.includes('Malware: FixtureLoader'));
     assert.ok(page.includes('<span class="pill" data-tone="bad">Known</span>'));
     assert.ok(page.includes('style="width:100%"'));
     assert.ok(page.includes('href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog"'));
     assert.ok(page.includes('data-kev-filters hidden'));
-    const kev = JSON.parse(read(out, 'intel/data/kev.json'));
+    const kev = JSON.parse(read(out, 'library/data/kev.json'));
 
     assert.deepEqual(kev.fields, ['c', 'v', 'p', 'n', 'a', 'd', 'r', 'w', 'x', 'm']);
     // Vendor, product, name and CWEs are indexes into lookups.
@@ -861,57 +960,57 @@ describe('intel pages from the fixture', () => {
     assert.ok(page.includes('Showing 4 of 4 entries, newest first'));
     assert.ok(page.includes('<th scope="col">Of busiest year</th>'));
     assert.ok(page.includes('<span class="visually-hidden">100%</span>'));
-    assert.ok(!read(out, 'intel/data/kev.json').includes('description'));
+    assert.ok(!read(out, 'library/data/kev.json').includes('description'));
   });
 
   test('query page: the console, its examples and the data files; content without JS', () => {
-    const page = read(out, 'intel/query/index.html');
+    const page = read(out, 'library/query/index.html');
 
     assert.ok(page.includes('The query console needs JavaScript. The data files are below.'));
     assert.ok(page.includes('<input type="search" name="q" maxlength="500"'));
-    assert.ok(page.includes('href="/intel/query/?q=actors%20where%20origin%3DCN%20sort%20techniques%20desc%20take%2020"'));
+    assert.ok(page.includes('href="/library/query/?q=actors%20where%20origin%3DCN%20sort%20techniques%20desc%20take%2020"'));
     assert.ok(page.includes('data-action="query-csv"'));
     assert.ok(page.includes('<div class="filters query-examples" role="group" aria-label="Example queries">'));
     for (const name of ['actors', 'targets', 'techniques', 'kev']) assert.ok(page.includes(`data-intel-src="${name}"`), name);
-    const tech = JSON.parse(read(out, 'intel/data/techniques.json'));
+    const tech = JSON.parse(read(out, 'library/data/techniques.json'));
 
     assert.deepEqual(tech.fields, ['i', 'n', 'k', 'p', 'g', 'd', 'p1']);
     assert.deepEqual(tech.rows.find((r) => r[0] === 'T1059.006'), ['T1059.006', 'Python', ['execution'], 'T1059', 1, 1, 1]);
   });
 
   test('intel home: links into each section and the top lists', () => {
-    const page = read(out, 'intel/index.html');
+    const page = read(out, 'library/index.html');
 
-    for (const href of ['/intel/actors/', '/intel/countries/', '/intel/attack/', '/intel/kev/', '/intel/query/']) assert.ok(page.includes(`<a class="btn`) && page.includes(`href="${href}"`), href);
-    assert.ok(page.includes('<a class="btn btn-white" href="/intel/actors/">'));
+    for (const href of ['/library/actors/', '/library/countries/', '/library/attack/', '/library/kev/', '/library/query/']) assert.ok(page.includes(`<a class="btn`) && page.includes(`href="${href}"`), href);
+    assert.ok(page.includes('<a class="btn btn-white" href="/library/actors/">'));
     for (const head of ['Most targeted countries', 'Most targeted sectors', 'Most used techniques', 'Newest KEV entries', 'How to read this']) assert.ok(page.includes(head), head);
-    assert.ok(page.includes('<a class="filter-pill" href="/intel/" aria-current="page">Overview</a>'));
-    assert.ok(page.includes('<a class="filter-pill" href="/intel/query/">Query</a>'));
+    assert.ok(page.includes('<a class="filter-pill" href="/library/" aria-current="page">Overview</a>'));
+    assert.ok(page.includes('<a class="filter-pill" href="/library/query/">Query</a>'));
   });
 
   test('cross-links: rule pages to technique pages and groups; actor pages to the matrix', () => {
     const rule = read(out, 'detections/test_rule_beta/index.html');
 
-    assert.ok(rule.includes('<a class="text-link" href="/intel/attack/T1059.006/">T1059.006</a>'));
-    assert.ok(rule.includes('<li><a class="text-link" href="/intel/attack/T1059.006/">T1059.006</a>'));
+    assert.ok(rule.includes('<a class="text-link" href="/library/attack/T1059.006/">T1059.006</a>'));
+    assert.ok(rule.includes('<li><a class="text-link" href="/library/attack/T1059.006/">T1059.006</a>'));
     assert.ok(rule.includes('<a class="m-sub" href="https://attack.mitre.org/techniques/T1059/006/" aria-label="T1059.006 on ATT&amp;CK">On ATT&amp;CK</a></li>'));
-    assert.ok(!/<\/a>, <a class="text-link" href="\/intel\/attack\//.test(rule), 'no comma joins after a block link');
+    assert.ok(!/<\/a>, <a class="text-link" href="\/library\/attack\//.test(rule), 'no comma joins after a block link');
     assert.ok(rule.includes('Groups known to use these techniques'));
-    assert.ok(rule.includes('href="/intel/actors/fixture-group-g0001/"'));
+    assert.ok(rule.includes('href="/library/actors/fixture-group-g0001/"'));
     assert.ok(rule.includes(ATTACK_META.attribution));
-    const spider = read(out, 'intel/actors/school-spider/index.html');
+    const spider = read(out, 'library/actors/school-spider/index.html');
 
-    assert.ok(spider.includes('href="/intel/attack/?actor=school-spider">Show on matrix</a>'));
-    assert.ok(spider.includes('<a class="text-link" href="/intel/attack/T1566/">Phishing</a>'));
+    assert.ok(spider.includes('href="/library/attack/?actor=school-spider">Show on matrix</a>'));
+    assert.ok(spider.includes('<a class="text-link" href="/library/attack/T1566/">Phishing</a>'));
     assert.ok(spider.includes('<a class="text-link" href="https://attack.mitre.org/techniques/T1027">Obfuscated Files or Information</a>'), 'no page: ATT&CK link');
   });
 
   test('JSON is compact and free of report text', () => {
-    const actors = read(out, 'intel/data/actors.json');
+    const actors = read(out, 'library/data/actors.json');
 
     assert.ok(!actors.includes('\n'));
     assert.ok(!actors.includes('sends mail from'), 'no ATT&CK descriptions');
-    const meta = JSON.parse(read(out, 'intel/data/meta.json'));
+    const meta = JSON.parse(read(out, 'library/data/meta.json'));
 
     assert.equal(meta.data_as_of, '2026-12-16T00:00:00.000Z', 'from the inputs, not the build clock');
     assert.ok(!('generated' in meta));
@@ -926,8 +1025,9 @@ describe('intel options', () => {
 
     assert.equal(result.intel.loaded, false);
     assert.ok(result.warnings.some((w) => w.includes('--intel')));
+    assert.ok(!existsSync(join(out, 'library')));
     assert.ok(!existsSync(join(out, 'intel')));
-    assert.ok(!home.includes('href="/intel/"'));
+    assert.ok(!home.includes('href="/library/"'));
     for (const [, href] of home.matchAll(/<a class="strip-link"[^>]* href="([^"#]*)/g)) {
       assert.ok(existsSync(join(out, href, 'index.html')), `strip link ${href} has no page`);
     }
@@ -936,12 +1036,12 @@ describe('intel options', () => {
   test('a missing --geo leaves the map out but keeps the tables', () => {
     const out = join(tmp, 'no-geo');
     const result = build({ detections: join(FIX, 'detections'), intel: join(FIX, 'intel-data'), geo: join(tmp, 'no-such-map.json'), out });
-    const page = read(out, 'intel/countries/index.html');
+    const page = read(out, 'library/countries/index.html');
 
     assert.ok(result.warnings.some((w) => w.includes('--geo')));
     assert.ok(!page.includes('<svg viewBox="0 0 960 470"'));
     assert.ok(page.includes('id="country-table"'));
-    assert.ok(page.includes('href="/intel/countries/us/"'));
+    assert.ok(page.includes('href="/library/countries/us/"'));
   });
 
   test('refuses the fixture data in either form', () => {
@@ -975,7 +1075,7 @@ describe('intel on the real data', { skip: !existsSync(join(DATA, 'intel', 'acto
 
   // Nothing here pins an ATT&CK release: a refresh of data/attack must not stop the deploys.
   test('the matrix has every tactic in data/attack in order; KEV has every entry', () => {
-    const page = read(out, 'intel/attack/index.html');
+    const page = read(out, 'library/attack/index.html');
     const cols = [...page.matchAll(/<div class="mx-col" data-tactic="([a-z-]+)">/g)].map((m) => m[1]);
     const tactics = JSON.parse(readFileSync(join(DATA, 'attack', 'tactics.json'), 'utf8')).sort((a, b) => a.order - b.order).map((t) => t.shortname);
 
@@ -983,8 +1083,8 @@ describe('intel on the real data', { skip: !existsSync(join(DATA, 'intel', 'acto
     assert.deepEqual(cols, tactics);
     const kev = JSON.parse(readFileSync(join(DATA, 'kev', 'kev.json'), 'utf8'));
 
-    assert.equal(JSON.parse(read(out, 'intel/data/kev.json')).rows.length, kev.vulnerabilities.length);
-    assert.equal((read(out, 'intel/kev/index.html').match(/<tr><th scope="row" class="nowrap">/g) ?? []).length, 100);
+    assert.equal(JSON.parse(read(out, 'library/data/kev.json')).rows.length, kev.vulnerabilities.length);
+    assert.equal((read(out, 'library/kev/index.html').match(/<tr><th scope="row" class="nowrap">/g) ?? []).length, 100);
     assert.ok(result.intel.techniquePages >= 300, `${result.intel.techniquePages} technique pages`);
   });
 
@@ -1008,49 +1108,49 @@ describe('intel on the real data', { skip: !existsSync(join(DATA, 'intel', 'acto
   };
 
   test('stays within the size budget', (t) => {
-    const svg = /<svg viewBox="0 0 960 470"[\s\S]*?<\/svg>/.exec(read(out, 'intel/index.html'))?.[0] ?? '';
+    const svg = /<svg viewBox="0 0 960 470"[\s\S]*?<\/svg>/.exec(read(out, 'library/index.html'))?.[0] ?? '';
 
     assert.ok(svg.length > 0 && svg.length <= 120 * KB, `map ${svg.length}`);
     for (const [path, max] of [
-      ['intel/data/meta.json', 8],
-      ['intel/kev/index.html', 200],
-      ['intel/query/index.html', 40],
+      ['library/data/meta.json', 8],
+      ['library/kev/index.html', 200],
+      ['library/query/index.html', 40],
     ]) {
       assert.ok(size(path) <= max * KB, `${path} is ${Math.round(size(path) / KB)} KB, over ${max} KB`);
     }
     assert.ok(size('intel.js') + size('intel-query.js') <= 30 * KB, 'intel.js and intel-query.js are over 30 KB');
     // KEV's cost per entry is code-driven; its total is not.
-    const kevRows = JSON.parse(read(out, 'intel/data/kev.json')).rows.length;
+    const kevRows = JSON.parse(read(out, 'library/data/kev.json')).rows.length;
 
-    assert.ok(size('intel/data/kev.json') / kevRows <= 120, `kev.json costs ${Math.round(size('intel/data/kev.json') / kevRows)} bytes an entry, over 120`);
+    assert.ok(size('library/data/kev.json') / kevRows <= 120, `kev.json costs ${Math.round(size('library/data/kev.json') / kevRows)} bytes an entry, over 120`);
 
     for (const [path, max] of [
-      ['intel/index.html', 250],
-      ['intel/countries/index.html', 250],
-      ['intel/actors/index.html', 300],
-      ['intel/data/actors.json', 130],
-      ['intel/data/targets.json', 70],
-      ['intel/data/techniques.json', 60],
-      ['intel/data/kev.json', 260],
-      ['intel/attack/index.html', 350],
+      ['library/index.html', 250],
+      ['library/countries/index.html', 250],
+      ['library/actors/index.html', 300],
+      ['library/data/actors.json', 130],
+      ['library/data/targets.json', 70],
+      ['library/data/techniques.json', 60],
+      ['library/data/kev.json', 260],
+      ['library/attack/index.html', 350],
     ]) {
       soft(size(path) <= max * KB, `${path} is ${Math.round(size(path) / KB)} KB, over ${max} KB`);
     }
-    soft(maxUnder('intel/actors') <= 120 * KB, 'an actor page is over 120 KB');
-    soft(maxUnder('intel/countries') <= 120 * KB, 'a country page is over 120 KB');
-    soft(maxUnder('intel/sectors') <= 120 * KB, 'a sector page is over 120 KB');
-    soft(maxUnder('intel/attack') <= 80 * KB, 'a technique page is over 80 KB');
-    const gz = ['actors', 'targets', 'techniques', 'kev'].reduce((a, f) => a + gzipSync(readFileSync(join(out, 'intel', 'data', `${f}.json`))).length, 0);
+    soft(maxUnder('library/actors') <= 120 * KB, 'an actor page is over 120 KB');
+    soft(maxUnder('library/countries') <= 120 * KB, 'a country page is over 120 KB');
+    soft(maxUnder('library/sectors') <= 120 * KB, 'a sector page is over 120 KB');
+    soft(maxUnder('library/attack') <= 80 * KB, 'a technique page is over 80 KB');
+    const gz = ['actors', 'targets', 'techniques', 'kev'].reduce((a, f) => a + gzipSync(readFileSync(join(out, 'library', 'data', `${f}.json`))).length, 0);
 
     soft(gz <= 110 * KB, `the query data is ${Math.round(gz / KB)} KB gzipped, over 110 KB`);
-    const total = walk(join(out, 'intel')).reduce((a, f) => a + statSync(f).size, 0);
+    const total = walk(join(out, 'library')).reduce((a, f) => a + statSync(f).size, 0);
 
     soft(total <= 45 * 1024 * KB, `dist/intel is ${Math.round(total / KB / KB)} MB, over 45 MB`);
     for (const m of over) t.diagnostic(`over budget (warning only): ${m}`);
   });
 
   test('no live host or IP in the text of any intel page', () => {
-    const found = walk(join(out, 'intel'))
+    const found = walk(join(out, 'library'))
       .filter((f) => f.endsWith('.html'))
       .flatMap((f) => liveIndicators(readFileSync(f, 'utf8')).map((x) => `${f.slice(out.length)}: ${x}`));
 
@@ -1059,7 +1159,7 @@ describe('intel on the real data', { skip: !existsSync(join(DATA, 'intel', 'acto
 
   test('no abuse.ch-created malware name in the data files', () => {
     const blocked = JSON.parse(readFileSync(join(DATA, 'opencti', 'malware.json'), 'utf8')).filter((m) => /abuse\.ch/i.test(String(m.created_by ?? ''))).map((m) => m.name);
-    const data = ['actors.json', 'targets.json', 'meta.json', 'techniques.json', 'kev.json'].map((f) => JSON.parse(read(out, `intel/data/${f}`)));
+    const data = ['actors.json', 'targets.json', 'meta.json', 'techniques.json', 'kev.json'].map((f) => JSON.parse(read(out, `library/data/${f}`)));
     const names = new Set();
     const collect = (v) => (typeof v === 'string' ? names.add(v) : v && typeof v === 'object' ? Object.values(v).forEach(collect) : null);
 

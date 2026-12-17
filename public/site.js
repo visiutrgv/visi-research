@@ -5,7 +5,7 @@
 //    after a reload). Without this file the form posts to the hub as usual, and the
 //    hub sends people back with ?m=<result>, which is shown too.
 // 3. Home: filter the posts by kind, a page at a time (?kind=&shown=, so Back restores both).
-// 4. Threat Intelligence archive: search and filter (?q=&type=&month=), a page at a time.
+// 4. Reports and feeds archive: search and filter (?q=&type=&month=), a page at a time.
 // 7. Detections: search the rules by title, platform or ATT&CK technique (?q=).
 // 5. "On this page": mark the section in view.
 // 6. The mobile menu closes on Escape and when a link in it is followed; while open it keeps focus and stops the page scrolling.

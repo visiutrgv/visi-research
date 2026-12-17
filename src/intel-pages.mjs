@@ -6,31 +6,31 @@
 
 import { art } from './art.mjs';
 import { day, html, num, plural, safeUrl } from './html.mjs';
-import { articleHero, icon, pageHero, panel, pill, sheet } from './layout.mjs';
+import { LIBRARY, LIBRARY_LABEL, articleHero, icon, pageHero, panel, pill, sheet } from './layout.mjs';
 import { statStrip } from './pages.mjs';
 import { countryShape, worldMap } from './geo.mjs';
 import { actorMalware, actorRules, canonicalReports, defang, heatBuckets, isCve, kevStats, licenseShort, sectorSlug } from './intel.mjs';
 
-const CURRENT = '/intel/';
+const CURRENT = LIBRARY;
 const ATTACK = 'https://attack.mitre.org';
 
 /* -------------------------------------------------------------- pieces */
 
 const NAV = [
-  ['home', '/intel/', 'Overview'],
-  ['actors', '/intel/actors/', 'Actors'],
-  ['countries', '/intel/countries/', 'Countries'],
-  ['sectors', '/intel/sectors/', 'Sectors'],
-  ['attack', '/intel/attack/', 'ATT&CK matrix'],
-  ['kev', '/intel/kev/', 'KEV'],
-  ['query', '/intel/query/', 'Query'],
+  ['home', '/library/', 'Overview'],
+  ['actors', '/library/actors/', 'Actors'],
+  ['countries', '/library/countries/', 'Countries'],
+  ['sectors', '/library/sectors/', 'Sectors'],
+  ['attack', '/library/attack/', 'ATT&CK matrix'],
+  ['kev', '/library/kev/', 'KEV'],
+  ['query', '/library/query/', 'Query'],
 ];
 
 /** The section's own links, under each hero. sub: which one is current. */
 export function intelNav(sub) {
-  return html`<div class="container"><nav class="filter-bar intel-nav" aria-label="Intel"><div class="filters">${NAV.map(
+  return html`<div class="container"><nav class="filter-bar intel-nav" aria-label="${LIBRARY_LABEL}"><div class="filters">${NAV.map(
     ([key, href, label]) => html`<a class="filter-pill" href="${href}"${key === sub ? html` aria-current="page"` : ''}>${label}</a>`,
-  )}</div><a hidden data-intel-root href="/intel/">Intel</a></nav></div>`;
+  )}</div><a hidden data-intel-root href="${LIBRARY}">${LIBRARY_LABEL}</a></nav></div>`;
 }
 
 /**
@@ -101,11 +101,11 @@ export function reportList(r) {
 }
 
 /** A technique's page here when it has one, else its ATT&CK page (or null). */
-const techHref = (intel, t) => (intel.techPages?.has(t.id) ? `/intel/attack/${t.id}/` : safeUrl(t.url));
+const techHref = (intel, t) => (intel.techPages?.has(t.id) ? `/library/attack/${t.id}/` : safeUrl(t.url));
 const linkOr = (href, text) => (href ? html`<a class="text-link" href="${href}">${text}</a>` : text);
-const actorLink = (a) => html`<a class="m-name text-link" href="/intel/actors/${a.id}/">${a.name}</a>`;
-const countryHref = (iso2) => `/intel/countries/${iso2.toLowerCase()}/`;
-const sectorHref = (slug) => `/intel/sectors/${slug}/`;
+const actorLink = (a) => html`<a class="m-name text-link" href="/library/actors/${a.id}/">${a.name}</a>`;
+const countryHref = (iso2) => `/library/countries/${iso2.toLowerCase()}/`;
+const sectorHref = (slug) => `/library/sectors/${slug}/`;
 const attackSoftware = (id) => (/^S\d{4}$/.test(String(id ?? '')) ? `${ATTACK}/software/${id}/` : null);
 const attackCampaign = (id) => (/^C\d{4}$/.test(String(id ?? '')) ? `${ATTACK}/campaigns/${id}/` : null);
 
@@ -153,7 +153,7 @@ const DATA_FILES = [
 export function dataFiles(files, names = DATA_FILES.map(([n]) => n)) {
   const links = DATA_FILES.filter(([name]) => names.includes(name) && files[name]).map(
     ([name, label]) =>
-      html`<a class="dl" href="/intel/data/${name}" data-intel-src="${name.replace(/\.json$/, '')}" download>${icon('download', 13)}${label} <span class="dl-size">${Math.max(1, Math.round(files[name] / 1024))} KB</span></a>`,
+      html`<a class="dl" href="/library/data/${name}" data-intel-src="${name.replace(/\.json$/, '')}" download>${icon('download', 13)}${label} <span class="dl-size">${Math.max(1, Math.round(files[name] / 1024))} KB</span></a>`,
   );
 
   return html`<p class="downloads-row">${links}</p>`;
@@ -161,7 +161,7 @@ export function dataFiles(files, names = DATA_FILES.map(([n]) => n)) {
 
 const topTable = (head, rows, empty) => (rows.length ? table(head, rows) : html`<p class="muted">${empty}</p>`);
 
-/** /intel/: the map, the headline numbers, the top of each list and the way into each section. */
+/** /library/: the map, the headline numbers, the top of each list and the way into each section. */
 export function intelHomePage(intel, { files = {} } = {}) {
   const targeted = intel.countries.filter((c) => c.reports > 0);
   const A = intel.attack;
@@ -179,14 +179,14 @@ export function intelHomePage(intel, { files = {} } = {}) {
   const newest = intel.kevRows.slice(0, 10);
 
   return html`${pageHero({
-    title: 'Intel',
+    title: LIBRARY_LABEL,
     blurb: 'Threat actors, the countries and sectors VISI evidence shows them targeting, the ATT&CK techniques they use and the vulnerabilities known to be exploited.',
     actions: [
-      { href: '/intel/actors/', label: 'Actors' },
-      { href: '/intel/countries/', label: 'Countries', kind: 'ghost' },
-      { href: '/intel/attack/', label: 'ATT&CK matrix', kind: 'ghost' },
-      { href: '/intel/kev/', label: 'KEV', kind: 'ghost' },
-      { href: '/intel/query/', label: 'Query', kind: 'ghost' },
+      { href: '/library/actors/', label: 'Actors' },
+      { href: '/library/countries/', label: 'Countries', kind: 'ghost' },
+      { href: '/library/attack/', label: 'ATT&CK matrix', kind: 'ghost' },
+      { href: '/library/kev/', label: 'KEV', kind: 'ghost' },
+      { href: '/library/query/', label: 'Query', kind: 'ghost' },
     ],
     current: CURRENT,
   })}
@@ -197,12 +197,12 @@ ${sheet(html`${statStrip([
     [num(targeted.length), 'Countries targeted'],
     [num(intel.kevRows.length), 'KEV entries'],
   ])}
-${panel('Map', intelMap(intel, { caption: html`Brighter means more. Pick a country for its actors and reports, or see the <a class="text-link" href="/intel/countries/">full country table</a>.` }))}
+${panel('Map', intelMap(intel, { caption: html`Brighter means more. Pick a country for its actors and reports, or see the <a class="text-link" href="/library/countries/">full country table</a>.` }))}
 <div class="prose-grid">
-${panel('Most targeted countries', topTable(['Country', 'Reports', 'Actors'], topCountries.map((c) => html`<tr><th scope="row"><a class="text-link" href="${countryHref(c.iso2)}">${c.name}</a></th><td>${n0(c.reports)}</td><td>${n0(c.actors.length)}</td></tr>`), 'No targeting in VISI evidence yet.'), { aside: html`<a class="text-link" href="/intel/countries/">All countries</a>` })}
-${panel('Most targeted sectors', topTable(['Sector', 'Reports', 'Actors'], topSectors.map((s) => html`<tr><th scope="row"><a class="text-link" href="${sectorHref(s.slug)}">${s.name}</a></th><td>${n0(s.reports)}</td><td>${n0(s.actors.length)}</td></tr>`), 'No sectors in VISI evidence yet.'), { aside: html`<a class="text-link" href="/intel/sectors/">All sectors</a>` })}
-${panel('Most used techniques', topTable(['Technique', 'Groups'], topTech.map(({ t, g }) => html`<tr><th scope="row">${linkOr(techHref(intel, t), t.name)}<span class="m-sub">${t.id}</span></th><td>${n0(g)}</td></tr>`), 'No ATT&CK group data.'), { aside: html`<a class="text-link" href="/intel/attack/">ATT&amp;CK matrix</a>` })}
-${panel('Newest KEV entries', topTable(['CVE', 'Vendor', 'Added'], newest.map((k) => html`<tr><th scope="row">${cveLink(k.cve)}<span class="m-sub">${k.short}</span></th><td>${k.vendor}<span class="m-sub">${k.product}</span></td><td class="nowrap">${day(k.added) || dash}</td></tr>`), 'The KEV catalog is not in this build.'), { aside: html`<a class="text-link" href="/intel/kev/">All KEV entries</a>` })}
+${panel('Most targeted countries', topTable(['Country', 'Reports', 'Actors'], topCountries.map((c) => html`<tr><th scope="row"><a class="text-link" href="${countryHref(c.iso2)}">${c.name}</a></th><td>${n0(c.reports)}</td><td>${n0(c.actors.length)}</td></tr>`), 'No targeting in VISI evidence yet.'), { aside: html`<a class="text-link" href="/library/countries/">All countries</a>` })}
+${panel('Most targeted sectors', topTable(['Sector', 'Reports', 'Actors'], topSectors.map((s) => html`<tr><th scope="row"><a class="text-link" href="${sectorHref(s.slug)}">${s.name}</a></th><td>${n0(s.reports)}</td><td>${n0(s.actors.length)}</td></tr>`), 'No sectors in VISI evidence yet.'), { aside: html`<a class="text-link" href="/library/sectors/">All sectors</a>` })}
+${panel('Most used techniques', topTable(['Technique', 'Groups'], topTech.map(({ t, g }) => html`<tr><th scope="row">${linkOr(techHref(intel, t), t.name)}<span class="m-sub">${t.id}</span></th><td>${n0(g)}</td></tr>`), 'No ATT&CK group data.'), { aside: html`<a class="text-link" href="/library/attack/">ATT&amp;CK matrix</a>` })}
+${panel('Newest KEV entries', topTable(['CVE', 'Vendor', 'Added'], newest.map((k) => html`<tr><th scope="row">${cveLink(k.cve)}<span class="m-sub">${k.short}</span></th><td>${k.vendor}<span class="m-sub">${k.product}</span></td><td class="nowrap">${day(k.added) || dash}</td></tr>`), 'The KEV catalog is not in this build.'), { aside: html`<a class="text-link" href="/library/kev/">All KEV entries</a>` })}
 </div>
 ${panel(
   'How to read this',
@@ -213,7 +213,7 @@ ${panel(
 <li>Report text is not copied. Each report is listed by title, vendor, date and link.</li>
 </ul>`,
 )}
-${panel('Data files', html`${dataFiles(files)}<p class="note">The JSON behind these pages, for your own tools. Same terms as below. The <a class="text-link" href="/intel/query/">query console</a> reads them in your browser.</p>`)}
+${panel('Data files', html`${dataFiles(files)}<p class="note">The JSON behind these pages, for your own tools. Same terms as below. The <a class="text-link" href="/library/query/">query console</a> reads them in your browser.</p>`)}
 ${pageFoot(intel, ['attack', 'misp', 'kev', 'otx', 'map'])}`)}`;
 }
 
@@ -246,7 +246,7 @@ function matrixCell(intel, t, subs = null, { counts = true } = {}) {
   return html`<li class="mx-cell" data-t="${t.id}" data-hg="${A.hg.level(t.id)}" data-hd="${A.hd.level(t.id)}">${href ? html`<a href="${href}">${t.name}</a>` : t.name}${counts ? html`<span class="m-sub">${plural(g, 'group')}</span>` : ''}${A.ruleCount.get(t.id) ? html`<span class="mx-det">${icon('shield', 12)}<span class="sr-only">VISI detection</span></span>` : ''}${subs?.length ? html`<details><summary>${plural(subs.length, 'sub-technique')}</summary><ul>${subs.map((s) => matrixCell(intel, s, null, { counts }))}</ul></details>` : ''}</li>`;
 }
 
-/** /intel/attack/: the Enterprise matrix, shaded by groups or by VISI detections. */
+/** /library/attack/: the Enterprise matrix, shaded by groups or by VISI detections. */
 export function matrixPage(intel, { subCounts = true } = {}) {
   const cols = intel.attack.columns;
   const withTech = intel.actors.filter((a) => a.tech.resolved.length);
@@ -255,13 +255,13 @@ export function matrixPage(intel, { subCounts = true } = {}) {
       html`<div class="mx-col" data-tactic="${tactic.shortname}"><h3>${tactic.name}<span class="m-sub">${plural(techs.length, 'technique')}</span></h3><ul>${techs.map(({ tech, subs }) => matrixCell(intel, tech, subs, { counts: subCounts || !tech.parent }))}</ul></div>`,
   )}</div></div>`;
   const controls = html`<div class="panel-head mx-controls"><div class="ti-filters">${metricSwitch('attack-matrix', [['groups', 'Groups'], ['detections', 'VISI detections']])}<label data-matrix-actor-label hidden><span class="visually-hidden">Highlight an actor</span><select data-matrix-actor><option value="">Highlight an actor</option>${withTech.map((a) => html`<option value="${a.id}">${a.name}</option>`)}</select></label></div>${moreMenu([
-    { href: '/intel/data/techniques.json', label: 'Download techniques JSON', download: true },
+    { href: '/library/data/techniques.json', label: 'Download techniques JSON', download: true },
     { href: 'https://attack.mitre.org/matrices/enterprise/', label: 'Open on attack.mitre.org' },
     { copy: true },
   ])}</div>
 <p class="meta-count" data-matrix-count aria-live="polite"></p>
 <p class="note" data-matrix-nojs>Actor pages list each actor's techniques by tactic.</p>
-<a hidden data-intel-src="actors" href="/intel/data/actors.json">Actors data</a>`;
+<a hidden data-intel-src="actors" href="/library/data/actors.json">Actors data</a>`;
 
   return html`${pageHero({
     title: 'ATT&CK matrix',
@@ -277,7 +277,7 @@ ${sheet(html`${panel(
 ${pageFoot(intel, ['attack'])}`)}`;
 }
 
-/** /intel/attack/<id>/: one technique, its groups (with how they use it), VISI rules, software and campaigns. */
+/** /library/attack/<id>/: one technique, its groups (with how they use it), VISI rules, software and campaigns. */
 export function techniquePage(intel, t) {
   const A = intel.attack;
   const parent = t.parent ? intel.techById.get(t.parent) : null;
@@ -317,7 +317,7 @@ ${subs.length ? html`<dt>Sub-techniques</dt><dd>${subLinks}</dd>` : ''}
 <dt>Software</dt><dd>${n0(software.length)}</dd>
 <dt>Campaigns</dt><dd>${n0(campaigns.length)}</dd>
 </dl>`;
-  const menu = moreMenu([url ? { href: url, label: 'View on ATT&CK' } : null, { href: '/intel/attack/', label: 'Back to the matrix' }, { copy: true }]);
+  const menu = moreMenu([url ? { href: url, label: 'View on ATT&CK' } : null, { href: '/library/attack/', label: 'Back to the matrix' }, { copy: true }]);
 
   const groupRows = groups.map(
     (g) =>
@@ -339,7 +339,7 @@ ${campaigns.length ? panel('Campaigns', capped(campaigns, attackCampaign), { asi
   const rail = html`<aside class="rule-rail"><section class="panel"><div class="panel-head"><h2 class="section-head">Facts</h2>${menu}</div>${facts}</section></aside>`;
 
   return html`${articleHero({
-    trail: [['/intel/', 'Intel'], ['/intel/attack/', 'ATT&CK matrix'], [null, t.id]],
+    trail: [[LIBRARY, LIBRARY_LABEL], ['/library/attack/', 'ATT&CK matrix'], [null, t.id]],
     meta: [...tactics.map((name) => ({ label: name, tone: 'off' })), parent ? { text: html`Sub-technique of ${linkOr(techHref(intel, parent), parent.id)}` } : null],
     title: t.name,
     media: html`<div class="hero-art">${art('intel', t.id)}</div>`,
@@ -360,7 +360,7 @@ function kevRow(k) {
   return html`<tr><th scope="row" class="nowrap">${cveLink(k.cve)}</th><td>${k.vendor}<span class="m-sub">${k.product}</span></td><td>${k.short}</td><td class="nowrap">${day(k.added) || dash}</td><td class="nowrap">${day(k.due) || dash}</td><td>${k.ransomware ? pill('fail', 'Known') : dash}</td><td>${k.actors.length ? k.actors.map((a, i) => html`${i ? ', ' : ''}${actorLink(a)}`) : k.malware.length ? '' : dash}${k.malware.length ? html`<span class="m-sub">Malware: ${k.malware.slice(0, 5).join(', ')}${k.malware.length > 5 ? ` and ${k.malware.length - 5} more` : ''}</span>` : ''}</td></tr>`;
 }
 
-/** /intel/kev/: CISA's KEV catalog, the newest 100 rendered, all of it searchable with JS. */
+/** /library/kev/: CISA's KEV catalog, the newest 100 rendered, all of it searchable with JS. */
 export function kevPage(intel, { now = new Date(), files = {} } = {}) {
   const rows = intel.kevRows;
   const st = kevStats(rows, { now });
@@ -427,14 +427,14 @@ export const QUERY_EXAMPLES = [
   'kev where visi=yes',
 ];
 
-/** /intel/query/: a small query language over the data files, run in the browser. */
+/** /library/query/: a small query language over the data files, run in the browser. */
 export function queryPage(intel, { files = {} } = {}) {
-  const ex = QUERY_EXAMPLES.map((q) => html`<a class="filter-pill" href="/intel/query/?q=${encodeURIComponent(q)}">${q}</a>`);
+  const ex = QUERY_EXAMPLES.map((q) => html`<a class="filter-pill" href="/library/query/?q=${encodeURIComponent(q)}">${q}</a>`);
   const menu = moreMenu([{ action: 'query-csv', label: 'Download CSV' }, { copy: true }]);
 
   return html`${pageHero({
     title: 'Query',
-    blurb: 'Ask the intel data a question in a small query language. It runs in your browser on the data files below; nothing is sent anywhere.',
+    blurb: 'Ask the threat library a question in a small query language. It runs in your browser on the data files below; nothing is sent anywhere.',
     current: CURRENT,
   })}
 ${intelNav('query')}
@@ -546,7 +546,7 @@ export function actorPage(intel, a) {
 
   const menu = moreMenu([
     attackUrl ? { href: attackUrl, label: 'View on ATT&CK' } : null,
-    a.tech.resolved.length ? { href: `/intel/attack/?actor=${a.id}`, label: 'Show on matrix' } : null,
+    a.tech.resolved.length ? { href: `/library/attack/?actor=${a.id}`, label: 'Show on matrix' } : null,
     { copy: true },
   ]);
   const facts = html`<dl class="facts">
@@ -612,7 +612,7 @@ ${similar.length ? panel('Similar actors', html`${table(['Actor', 'Shared techni
   const rail = html`<aside class="rule-rail"><section class="panel"><div class="panel-head"><h2 class="section-head">Facts</h2>${menu}</div>${facts}</section></aside>`;
 
   return html`${articleHero({
-    trail: [['/intel/', 'Intel'], ['/intel/actors/', 'Actors'], [null, a.name]],
+    trail: [[LIBRARY, LIBRARY_LABEL], ['/library/actors/', 'Actors'], [null, a.name]],
     meta: [a.in_visi_evidence ? { label: 'VISI evidence', tone: 'ok' } : null, a.ids?.attack ? { label: `ATT&CK ${a.ids.attack}`, tone: 'off' } : null, a.origin ? { text: `Attributed origin: ${originName}` } : null],
     title: a.name,
     lede: knownAs(a),
@@ -674,7 +674,7 @@ ${c.originActors.length ? panel(`Actors with attributed origin in ${c.name}`, ht
 </div>`;
 
   return html`${articleHero({
-    trail: [['/intel/', 'Intel'], ['/intel/countries/', 'Countries'], [null, c.name]],
+    trail: [[LIBRARY, LIBRARY_LABEL], ['/library/countries/', 'Countries'], [null, c.name]],
     meta: [{ label: 'Country', tone: 'off' }, { text: plural(c.reports, 'report') }, { text: plural(c.actors.length, 'actor') }],
     title: c.name,
     media: html`<div class="hero-art">${countryShape(intel.geo, c.iso2, { name: c.name }) || art('intel', c.iso2)}</div>`,
@@ -714,7 +714,7 @@ export function sectorPage(intel, s) {
   const targeted = s.actors.length || s.malware.length;
 
   return html`${articleHero({
-    trail: [['/intel/', 'Intel'], ['/intel/sectors/', 'Sectors'], [null, s.name]],
+    trail: [[LIBRARY, LIBRARY_LABEL], ['/library/sectors/', 'Sectors'], [null, s.name]],
     meta: [{ label: 'Sector', tone: 'off' }, { text: plural(s.reports, 'report') }, { text: plural(s.actors.length, 'actor') }],
     title: s.name,
     media: html`<div class="hero-art">${art('intel', s.slug)}</div>`,

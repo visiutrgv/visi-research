@@ -74,7 +74,7 @@ A failing rule still publishes, with its red result.
 
 The build never guesses. If the evidence, history or upstream state is missing,
 the pages say "not run yet", "no CI runs recorded yet" or "baseline not collected
-yet". Without `--ti` the threat intelligence page says the data was not loaded.
+yet". Without `--ti` the Reports and feeds page says the data was not loaded.
 
 ## Build it locally
 
@@ -109,6 +109,28 @@ npm test
 missing, empty, or holds the `.visi-research-build` marker it writes. It refuses
 a folder that holds a repository or any of the `--evidence`, `--history`,
 `--upstream-state` or `--ti` inputs.
+
+## Routes
+
+| Path | Section | Built from |
+|---|---|---|
+| `/` | Home | everything |
+| `/detections/`, `/detections/<rule>/` | Detections | `--detections`, `--evidence` |
+| `/reports/`, `/reports/<slug>/` | Reports and feeds: the daily digests, weekly reports, highlighted reports, feeds and the email sign-up (`#subscribe`, `#weekly-reports`, `#highlighted-reports`, `#feeds`, `#score`, `#archive`) | `--ti` |
+| `/library/` and `/library/actors/`, `countries/`, `sectors/`, `attack/`, `kev/`, `query/` | Threat library: actors, targeting, ATT&CK, KEV and the query console | `--intel` (left out, with its menu item, without it) |
+| `/library/data/*.json` | The slim JSON the library pages and their scripts read | `--intel` |
+| `/baseline/`, `/replay/`, `/methodology/`, `/license/` | Benign baseline, Rerun it, Methodology, License | `--detections` |
+| `/sitemap.xml` | Every page above (not the 404 page or the redirect stubs). Nothing points crawlers at it: a `robots.txt` only counts at the host root, which is the main site, so submit `https://visiutrgv.org/research/sitemap.xml` in Search Console or add a `Sitemap:` line to the main site's `robots.txt` | |
+
+The two middle sections used to be `/threat-intelligence/` ("Threat Intelligence") and
+`/intel/` ("Intel"). For every page written under `/reports/` or `/library/`, the build
+also writes a stub at the old path: `noindex`, a canonical link to the new address, a
+script that moves the reader there with the `?query` and `#hash` kept (so
+`?actor=`, `?list=weekly#subscribe` and other anchors still work), a meta refresh for
+readers without JavaScript, and a visible link. The stubs are not counted as pages and
+are not in the sitemap; the old `/intel/data/*.json` files have none. Links to the main
+site's own `visiutrgv.org/threat-intelligence/` (its page and RSS feed) are a different
+site and are unchanged.
 
 `--base /research/` puts every root-absolute `href`, `src` and `action` in the
 pages, and every `url("/...")` in the stylesheet, under that path. Canonical and
@@ -150,11 +172,11 @@ in this order. Until then visiutrgv.org/research/ answers 404.
    `curl -sI https://research.visiutrgv.org/detections/` is a 301 to
    `https://visiutrgv.org/research/detections/`.
 
-The email sign-up is one form, used on the Threat Intelligence page and in the
-footer. It posts to the hub exactly as the main site's Threat Intelligence form
+The email sign-up is one form, used on the Reports and feeds page and in the
+footer. It posts to the hub exactly as the main site's threat intelligence form
 does. Each choice shows when it arrives, and `?list=weekly` (or `?list=daily`)
 preselects one, so a weekly report can link to
-`https://visiutrgv.org/research/threat-intelligence/?list=weekly#subscribe`.
+`https://visiutrgv.org/research/reports/?list=weekly#subscribe`.
 With JavaScript, `site.js` sends the form in the background and leaves a "Check
 your inbox to confirm" note in its place for three days, on every page. The hub's
 answer is a cross-origin redirect the page can't read, so the note can't tell a

@@ -25,7 +25,7 @@ after(() => rmSync(tmp, { recursive: true, force: true }));
 
 /** A built page with intel-query.js and intel.js run in it. */
 function intelPage(path, { search = '', files = null, hold = [] } = {}) {
-  const f = fakeFetch(files ?? { '/actors.json': json('intel/data/actors.json'), '/kev.json': json('intel/data/kev.json'), '/targets.json': json('intel/data/targets.json'), '/techniques.json': json('intel/data/techniques.json') }, { hold });
+  const f = fakeFetch(files ?? { '/actors.json': json('library/data/actors.json'), '/kev.json': json('library/data/kev.json'), '/targets.json': json('library/data/targets.json'), '/techniques.json': json('library/data/techniques.json') }, { hold });
   const p = page(read(path), { url: `https://example.test/${path.replace(/index\.html$/, '')}${search}`, fetch: f.fetch });
 
   p.run(join(PUBLIC, 'intel-query.js'));
@@ -37,9 +37,24 @@ function intelPage(path, { search = '', files = null, hold = [] } = {}) {
 const params = (p) => Object.fromEntries(new URLSearchParams(p.location.search));
 const visibleRows = (p, sel) => p.$$(`${sel} tr`).filter((r) => !r.hidden);
 
+describe('data paths', () => {
+  test('the scripts fetch the JSON from /library/data/', async () => {
+    const calls = [];
+
+    for (const path of ['library/attack/index.html', 'library/kev/index.html', 'library/query/index.html']) {
+      const p = intelPage(path, { search: path.includes('attack') ? '?actor=old-bear' : '' });
+
+      await flush();
+      calls.push(...p.calls);
+    }
+    assert.ok(calls.length > 0);
+    for (const url of calls) assert.match(url, /^(?:https:\/\/example\.test)?\/library\/data\/[a-z]+\.json(\?|$)/);
+  });
+});
+
 describe('matrix actor highlight (intel.js block A)', () => {
   test('restores ?actor=, marks the cells and names the actor for screen readers', async () => {
-    const p = intelPage('intel/attack/index.html', { search: '?actor=old-bear' });
+    const p = intelPage('library/attack/index.html', { search: '?actor=old-bear' });
 
     await flush();
     const on = p.$$('li.mx-cell').filter((c) => c.hasAttribute('data-on')).map((c) => c.dataset.t);
@@ -54,7 +69,7 @@ describe('matrix actor highlight (intel.js block A)', () => {
   });
 
   test('a parent is on and opened when only a sub-technique is used', async () => {
-    const p = intelPage('intel/attack/index.html');
+    const p = intelPage('library/attack/index.html');
     const select = p.$('select[data-matrix-actor]');
 
     select.value = 'school-spider';
@@ -65,7 +80,7 @@ describe('matrix actor highlight (intel.js block A)', () => {
   });
 
   test('clearing the select before the data loads wins over the late response', async () => {
-    const p = intelPage('intel/attack/index.html', { hold: ['/actors.json'] });
+    const p = intelPage('library/attack/index.html', { hold: ['/actors.json'] });
     const select = p.$('select[data-matrix-actor]');
 
     select.value = 'school-spider';
@@ -83,7 +98,7 @@ describe('matrix actor highlight (intel.js block A)', () => {
   });
 
   test('switching actors leaves only the last one marked', async () => {
-    const p = intelPage('intel/attack/index.html');
+    const p = intelPage('library/attack/index.html');
     const select = p.$('select[data-matrix-actor]');
 
     for (const id of ['school-spider', 'old-bear']) {
@@ -100,7 +115,7 @@ describe('KEV search (intel.js block B)', () => {
   const cves = (p) => visibleRows(p, '[data-kev-rows]').map((r) => r.querySelector('th').textContent);
 
   test('says how many rows it shows; lookups resolve to names', async () => {
-    const p = intelPage('intel/kev/index.html');
+    const p = intelPage('library/kev/index.html');
 
     await flush();
     assert.ok(!p.$('form[data-kev-filters]').hidden);
@@ -114,7 +129,7 @@ describe('KEV search (intel.js block B)', () => {
   });
 
   test('restores filters from the URL and writes them back', async () => {
-    const p = intelPage('intel/kev/index.html', { search: '?vendor=Fixture&year=2026&bogus=1' });
+    const p = intelPage('library/kev/index.html', { search: '?vendor=Fixture&year=2026&bogus=1' });
 
     await flush();
     assert.deepEqual(cves(p), ['CVE-2026-0002']);
@@ -123,14 +138,14 @@ describe('KEV search (intel.js block B)', () => {
   });
 
   test('an option the form does not offer is ignored', async () => {
-    const p = intelPage('intel/kev/index.html', { search: '?vendor=Nope' });
+    const p = intelPage('library/kev/index.html', { search: '?vendor=Nope' });
 
     await flush();
     assert.equal(cves(p).length, 4);
   });
 
   test('ransomware, VISI evidence and words narrow the list', async () => {
-    const p = intelPage('intel/kev/index.html');
+    const p = intelPage('library/kev/index.html');
     const F = p.$('form[data-kev-filters]').elements;
     const set = (name, value) => {
       F[name].value = value;
@@ -153,9 +168,9 @@ describe('KEV search (intel.js block B)', () => {
   });
 
   test('pages through more than 100 matches', async () => {
-    const kev = json('intel/data/kev.json');
+    const kev = json('library/data/kev.json');
     const many = { ...kev, rows: Array.from({ length: 250 }, (_, i) => [`CVE-2026-${String(1000 + i)}`, 0, 0, 0, '2026-01-01', '2026-02-01', 0, [], [], 0]) };
-    const p = intelPage('intel/kev/index.html', { files: { '/kev.json': many, '/actors.json': [] } });
+    const p = intelPage('library/kev/index.html', { files: { '/kev.json': many, '/actors.json': [] } });
 
     await flush();
     assert.equal(visibleRows(p, '[data-kev-rows]').length, 100);
@@ -168,7 +183,7 @@ describe('KEV search (intel.js block B)', () => {
   });
 
   test('without the data file the server rows stay and a note shows', async () => {
-    const p = intelPage('intel/kev/index.html', { files: {} });
+    const p = intelPage('library/kev/index.html', { files: {} });
 
     await flush();
     assert.ok(!p.$('[data-kev-note]').hidden);
@@ -186,16 +201,16 @@ describe('query console (intel.js block C)', () => {
   const links = (p) => p.$$('[data-query-out] tbody a').map((a) => a.getAttribute('href'));
 
   test('links each table\'s key column to its page', async () => {
-    const p = intelPage('intel/query/index.html');
+    const p = intelPage('library/query/index.html');
 
     await run(p, 'sectors');
-    assert.deepEqual(links(p), ['/intel/sectors/education/']);
+    assert.deepEqual(links(p), ['/library/sectors/education/']);
     await run(p, 'countries where iso2=US');
-    assert.deepEqual(links(p), ['/intel/countries/us/']);
+    assert.deepEqual(links(p), ['/library/countries/us/']);
     await run(p, 'actors where id=old-bear');
-    assert.deepEqual(links(p), ['/intel/actors/old-bear/']);
+    assert.deepEqual(links(p), ['/library/actors/old-bear/']);
     await run(p, 'techniques where id=T1059.006');
-    assert.deepEqual(links(p), ['/intel/attack/T1059.006/']);
+    assert.deepEqual(links(p), ['/library/attack/T1059.006/']);
     await run(p, 'techniques where id=T1027');
     assert.deepEqual(links(p), [], 'no page: no link');
     await run(p, 'kev where cve=CVE-2026-0001');
@@ -206,7 +221,7 @@ describe('query console (intel.js block C)', () => {
   });
 
   test('the "⋯" menu shows once Download CSV does', async () => {
-    const p = intelPage('intel/query/index.html');
+    const p = intelPage('library/query/index.html');
     const menu = p.$('details.more-menu');
 
     assert.ok(menu.hidden, 'script-only items: hidden until a script shows one');
@@ -219,7 +234,7 @@ describe('query console (intel.js block C)', () => {
   test('CSV quotes formula-like text but not plain numbers', async () => {
     const actor = (i, n, r = 0) => ({ i, n, a: [], g: null, o: null, v: 0, t: [], c: [], s: [], r });
     const actors = [actor('a1', '=1+1'), actor('a2', '-1+HYPERLINK("http://x","y")'), actor('a3', '-12'), actor('a4', '@sum'), actor('a5', '-1,234.5', -3), actor('a6', '+x')];
-    const p = intelPage('intel/query/index.html', { files: { '/actors.json': actors } });
+    const p = intelPage('library/query/index.html', { files: { '/actors.json': actors } });
 
     await run(p, 'actors sort id');
     p.$('[data-action="query-csv"]').click();
@@ -232,7 +247,7 @@ describe('query console (intel.js block C)', () => {
   });
 
   test('?q= runs on load; a parse error is shown, not thrown', async () => {
-    const p = intelPage('intel/query/index.html', { search: '?q=nosuchtable' });
+    const p = intelPage('library/query/index.html', { search: '?q=nosuchtable' });
 
     await flush();
     assert.ok(p.$('[data-query-out]').hidden);
@@ -245,7 +260,7 @@ describe('list filter (site.js block 9)', () => {
   const SITE = readFileSync(join(PUBLIC, 'site.js'), 'utf8');
   const block9 = SITE.slice(SITE.indexOf('/* 9. list filter */'), SITE.indexOf('/* 10. metric switch */'));
   const listPage = (search = '') => {
-    const p = page(read('intel/actors/index.html'), { url: `https://example.test/intel/actors/${search}` });
+    const p = page(read('library/actors/index.html'), { url: `https://example.test/library/actors/${search}` });
 
     p.run('site.js#9', block9);
 
