@@ -9,6 +9,7 @@ import { day, html, num, plural, safeUrl } from './html.mjs';
 import { LIBRARY, LIBRARY_LABEL, articleHero, icon, pageHero, panel, pill, sheet } from './layout.mjs';
 import { statStrip } from './pages.mjs';
 import { countryShape, worldMap } from './geo.mjs';
+import { heroPhoto } from './photos.mjs';
 import { actorMalware, actorRules, canonicalReports, defang, heatBuckets, isCve, kevStats, licenseShort, sectorSlug } from './intel.mjs';
 
 const CURRENT = LIBRARY;
@@ -679,7 +680,7 @@ ${c.originActors.length ? panel(`Actors with attributed origin in ${c.name}`, ht
     trail: [[LIBRARY, LIBRARY_LABEL], ['/library/countries/', 'Countries'], [null, c.name]],
     meta: [{ label: 'Country', tone: 'off' }, { text: plural(c.reports, 'report') }, { text: plural(c.actors.length, 'actor') }],
     title: c.name,
-    media: html`<div class="hero-art">${countryShape(intel.geo, c.iso2, { name: c.name }) || art('intel', c.iso2)}</div>`,
+    media: c.photo ? heroPhoto(c.photo, c.name) : html`<div class="hero-art">${countryShape(intel.geo, c.iso2, { name: c.name }) || art('intel', c.iso2)}</div>`,
   })}
 ${intelNav('countries')}
 ${sheet(html`<div class="rule-grid">${main}${rail}</div>

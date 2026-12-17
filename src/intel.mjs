@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { SAFE_NAME } from './load.mjs';
 import { techniques as ruleTechniques } from './pages.mjs';
 import { safeUrl } from './html.mjs';
+import { photoMap } from './photos.mjs';
 
 /* ----------------------------------------------------------- validators */
 
@@ -286,6 +287,10 @@ export function loadIntel(dir, { rules = [] } = {}) {
   }
 
   const countries = [...countryMap.values()].sort((a, b) => b.reports - a.reports || byName(a, b));
+  // Hero photos (optional): a country without one keeps its outline.
+  const photos = photoMap(rd('intel/photos.json'), warnings);
+
+  for (const c of countries) c.photo = photos.get(c.iso2) ?? null;
 
   const sectors = [];
   const seenSector = new Set();
