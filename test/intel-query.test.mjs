@@ -8,7 +8,7 @@ import { QUERY_EXAMPLES, QUERY_FIELDS } from '../src/intel-pages.mjs';
 const Q = globalThis.VisiQuery;
 const SOURCE = readFileSync(new URL('../public/intel-query.js', import.meta.url), 'utf8');
 
-// Shaped like the files in dist/intel/data/.
+// Shaped like the files in dist/library/data/.
 const table = (fields, rows) => ({ fields, rows });
 const DATA = {
   actors: [

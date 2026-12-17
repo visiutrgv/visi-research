@@ -96,10 +96,10 @@ describe('owners on the pages', () => {
   });
 
   test('threat intelligence authors are people too', () => {
-    const ti = read(out, 'threat-intelligence/index.html');
+    const ti = read(out, 'reports/index.html');
 
     assert.match(ti, /Prepared by <span class="person-name person" data-author="Fixture Analyst"/);
-    assert.match(read(out, 'threat-intelligence/fixture-highlight/index.html'), /By <span class="person-name person" data-author="Student Analyst"/);
+    assert.match(read(out, 'reports/fixture-highlight/index.html'), /By <span class="person-name person" data-author="Student Analyst"/);
   });
 
   test('the card script ships with every page', () => {

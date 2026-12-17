@@ -7,10 +7,13 @@
 //
 // Only --detections is required. Missing evidence, history or upstream state
 // shows on the pages as "not run yet" rather than failing the build; without
-// --ti (a checkout of dsuyu1/visi) the threat intelligence pages say so.
-// Without --intel (this repo's data/ folder) no intel pages are built and the
-// Intel section is left out of the navigation. --geo defaults to world-atlas's
-// countries-110m.json; without it the intel pages skip the map.
+// --ti (a checkout of dsuyu1/visi) the Reports and feeds page (/reports/) says so.
+// Without --intel (this repo's data/ folder) no Threat library pages (/library/)
+// are built and the section is left out of the navigation. --geo defaults to
+// world-atlas's countries-110m.json; without it the library pages skip the map.
+//
+// Both sections used to live elsewhere (/threat-intelligence/ and /intel/); every
+// page under the new paths gets a redirect stub at its old path, so old links work.
 
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,7 +22,8 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { configureSections, layout, resetIds } from './src/layout.mjs';
+import { configureSections, layout, LIBRARY, LIBRARY_LABEL, MOVED, REPORTS, REPORTS_LABEL, resetIds } from './src/layout.mjs';
+import { esc } from './src/html.mjs';
 import { loadSite } from './src/load.mjs';
 import { baselinePage, detectionsPage, evidenceSource, homePage, licensePage, methodologyPage, notFoundPage, posts, recentPosts, replayPage, reportPage, rulePage, tiPage, tiItemPage } from './src/pages.mjs';
 import { loadTi } from './src/ti.mjs';
@@ -124,8 +128,8 @@ export function build({ detections, evidence = null, history = null, upstreamSta
   site.zircoliteSha = zircoliteSha(resolve(detections));
   // What produced the published replay (sigma_test.py's source block), for the replay page.
   site.pin = evidenceSource(site, {});
-  // Highlighted reports join the shared navigation once the first one exists.
-  configureSections({ reports: ti.reports.length > 0, intel: intel.loaded });
+  // The Threat library joins the shared navigation when its data was loaded.
+  configureSections({ intel: intel.loaded });
 
   const dist = resolve(out);
   const inside = (child, parent) => {
@@ -213,20 +217,20 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     });
   }
 
-  write('threat-intelligence/index.html', {
-    title: 'Threat Intelligence',
-    current: '/threat-intelligence/',
+  write('reports/index.html', {
+    title: REPORTS_LABEL,
+    current: REPORTS,
     body: tiPage(ti),
     description: 'Daily indicators of compromise and analyst reports from VISI, collected and reviewed in OpenCTI. TLP:CLEAR, free to share.',
   });
   for (const d of ti.digests) {
-    write(`threat-intelligence/digests/${d.date}/index.html`, { title: d.title, current: '/threat-intelligence/', body: tiItemPage(ti, d, 'digest'), description: d.summary ? d.summary.slice(0, 200) : null });
+    write(`reports/digests/${d.date}/index.html`, { title: d.title, current: '/reports/', body: tiItemPage(ti, d, 'digest'), description: d.summary ? d.summary.slice(0, 200) : null });
   }
   for (const w of ti.weeks) {
-    write(`threat-intelligence/weekly/${w.date}/index.html`, { title: w.title, current: '/threat-intelligence/', body: tiItemPage(ti, w, 'weekly'), description: w.summary ? w.summary.slice(0, 200) : null });
+    write(`reports/weekly/${w.date}/index.html`, { title: w.title, current: '/reports/', body: tiItemPage(ti, w, 'weekly'), description: w.summary ? w.summary.slice(0, 200) : null });
   }
   for (const r of ti.reports) {
-    write(`threat-intelligence/${r.slug}/index.html`, { title: r.title, current: '/threat-intelligence/', body: reportPage(ti, r, list), description: r.description || null });
+    write(`reports/${r.slug}/index.html`, { title: r.title, current: REPORTS, body: reportPage(ti, r, list), description: r.description || null });
   }
 
   const intelOut = { loaded: intel.loaded, actors: 0, countries: 0, sectors: 0, techniquePages: 0 };
@@ -236,33 +240,33 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     const data = slimIndex(intel, { now });
     const files = {};
 
-    mkdirSync(join(dist, 'intel', 'data'), { recursive: true });
+    mkdirSync(join(dist, 'library', 'data'), { recursive: true });
     for (const [name, text] of Object.entries(data)) {
-      writeFileSync(join(dist, 'intel', 'data', name), text);
+      writeFileSync(join(dist, 'library', 'data', name), text);
       files[name] = Buffer.byteLength(text);
     }
 
-    write('intel/index.html', { title: 'Intel', current: '/intel/', body: intelHomePage(intel, { files }), description: 'Threat actors, the countries and sectors VISI evidence shows them targeting, and their ATT&CK techniques.' });
-    write('intel/actors/index.html', { title: 'Threat actors', current: '/intel/', body: actorsPage(intel), description: 'Threat actor groups named in ATT&CK, MISP Galaxy and VISI evidence, with their techniques and targets.' });
+    write('library/index.html', { title: LIBRARY_LABEL, current: LIBRARY, body: intelHomePage(intel, { files }), description: 'Threat actors, the countries and sectors VISI evidence shows them targeting, and their ATT&CK techniques.' });
+    write('library/actors/index.html', { title: 'Threat actors', current: LIBRARY, body: actorsPage(intel), description: 'Threat actor groups named in ATT&CK, MISP Galaxy and VISI evidence, with their techniques and targets.' });
     for (const a of intel.actors) {
-      write(`intel/actors/${a.id}/index.html`, { title: String(a.name), current: '/intel/', body: actorPage(intel, a), description: `${a.name}: techniques, targets in VISI evidence and related detections.` });
+      write(`library/actors/${a.id}/index.html`, { title: String(a.name), current: LIBRARY, body: actorPage(intel, a), description: `${a.name}: techniques, targets in VISI evidence and related detections.` });
       intelOut.actors++;
     }
-    write('intel/countries/index.html', { title: 'Countries', current: '/intel/', body: countriesPage(intel), description: 'Where VISI evidence shows targeting, and where public sources attribute threat actors.' });
+    write('library/countries/index.html', { title: 'Countries', current: LIBRARY, body: countriesPage(intel), description: 'Where VISI evidence shows targeting, and where public sources attribute threat actors.' });
     for (const c of intel.countries) {
-      write(`intel/countries/${c.iso2.toLowerCase()}/index.html`, { title: c.name, current: '/intel/', body: countryPage(intel, c), description: `Threat actors and malware VISI evidence shows targeting ${c.name}.` });
+      write(`library/countries/${c.iso2.toLowerCase()}/index.html`, { title: c.name, current: LIBRARY, body: countryPage(intel, c), description: `Threat actors and malware VISI evidence shows targeting ${c.name}.` });
       intelOut.countries++;
     }
-    write('intel/sectors/index.html', { title: 'Sectors', current: '/intel/', body: sectorsPage(intel), description: 'Industries VISI evidence shows as targeted, from Education to Finance.' });
+    write('library/sectors/index.html', { title: 'Sectors', current: LIBRARY, body: sectorsPage(intel), description: 'Industries VISI evidence shows as targeted, from Education to Finance.' });
     for (const s of intel.sectors) {
-      write(`intel/sectors/${s.slug}/index.html`, { title: s.name, current: '/intel/', body: sectorPage(intel, s), description: `Threat actors and malware VISI evidence shows targeting the ${s.name} sector.` });
+      write(`library/sectors/${s.slug}/index.html`, { title: s.name, current: LIBRARY, body: sectorPage(intel, s), description: `Threat actors and malware VISI evidence shows targeting the ${s.name} sector.` });
       intelOut.sectors++;
     }
 
     // Part 2: the ATT&CK matrix and technique pages, KEV and the query console. These load intel.js.
     const scripts = ['intel-query', 'intel'];
 
-    write('intel/attack/index.html', { title: 'ATT&CK matrix', current: '/intel/', body: matrixPage(intel), extraJs: scripts, description: 'ATT&CK Enterprise techniques by tactic, shaded by how many groups use each one and by VISI detection coverage.' });
+    write('library/attack/index.html', { title: 'ATT&CK matrix', current: LIBRARY, body: matrixPage(intel), extraJs: scripts, description: 'ATT&CK Enterprise techniques by tactic, shaded by how many groups use each one and by VISI detection coverage.' });
     for (const id of [...intel.techPages].sort()) {
       const t = intel.techById.get(id);
 
@@ -270,11 +274,11 @@ export function build({ detections, evidence = null, history = null, upstreamSta
         site.warnings.push(`technique ${JSON.stringify(String(id)).slice(0, 20)} has no usable id, no page`);
         continue;
       }
-      write(`intel/attack/${id}/index.html`, { title: `${t.name} (${id})`, current: '/intel/', body: techniquePage(intel, t), description: `${id} ${t.name}: the groups that use it, how, and the VISI detections that cover it.` });
+      write(`library/attack/${id}/index.html`, { title: `${t.name} (${id})`, current: LIBRARY, body: techniquePage(intel, t), description: `${id} ${t.name}: the groups that use it, how, and the VISI detections that cover it.` });
       intelOut.techniquePages++;
     }
-    write('intel/kev/index.html', { title: 'Known exploited vulnerabilities', current: '/intel/', body: kevPage(intel, { now, files }), extraJs: scripts, description: "CISA's Known Exploited Vulnerabilities catalog, searchable, with the threat actors VISI evidence ties to each CVE." });
-    write('intel/query/index.html', { title: 'Query', current: '/intel/', body: queryPage(intel, { files }), extraJs: scripts, description: 'A small query language over the intel data: actors, techniques, countries, sectors and KEV.' });
+    write('library/kev/index.html', { title: 'Known exploited vulnerabilities', current: LIBRARY, body: kevPage(intel, { now, files }), extraJs: scripts, description: "CISA's Known Exploited Vulnerabilities catalog, searchable, with the threat actors VISI evidence ties to each CVE." });
+    write('library/query/index.html', { title: 'Query', current: LIBRARY, body: queryPage(intel, { files }), extraJs: scripts, description: 'A small query language over the threat library data: actors, techniques, countries, sectors and KEV.' });
   }
 
   write('baseline/index.html', { title: 'Benign baseline', current: '/methodology/', body: baselinePage(site) });
@@ -283,7 +287,61 @@ export function build({ detections, evidence = null, history = null, upstreamSta
   write('license/index.html', { title: 'License', current: null, body: licensePage(site, intel.loaded ? intel : null) });
   write('404.html', { title: 'Page not found', current: null, body: notFoundPage(site) });
 
-  return { pages, warnings: site.warnings, rules: site.rules.map((r) => r.slug), ti: { loaded: ti.loaded, digests: ti.digests.length, weeks: ti.weeks.length, reports: ti.reports.map((r) => r.slug) }, intel: intelOut };
+  // Old addresses: a stub at /threat-intelligence/... and /intel/... for every page now under
+  // /reports/ and /library/. Not pages: left out of the page list and the sitemap.
+  const redirects = [];
+
+  for (const path of pages) {
+    const moved = MOVED.find((m) => path.startsWith(m.to));
+
+    if (!moved) continue;
+    const old = moved.from + path.slice(moved.to.length);
+    const target = `${base}${path.replace(/index\.html$/, '')}`;
+
+    mkdirSync(dirname(join(dist, old)), { recursive: true });
+    writeFileSync(join(dist, old), redirectStub({ target, canonical: `${origin}${target}`, label: moved.label, css: `${base}${assets.css.slice(1)}` }));
+    redirects.push(old);
+  }
+
+  writeFileSync(join(dist, 'sitemap.xml'), sitemap(pages.filter((p) => p !== '404.html').map((p) => `${origin}${base}${p.replace(/index\.html$/, '')}`)));
+
+  return { pages, redirects, warnings: site.warnings, rules: site.rules.map((r) => r.slug), ti: { loaded: ti.loaded, digests: ti.digests.length, weeks: ti.weeks.length, reports: ti.reports.map((r) => r.slug) }, intel: intelOut };
+}
+
+/**
+ * A page that sends the reader on to where it moved: a script that keeps ?query and #hash
+ * (an actor highlight, a subscribe preselection), a meta refresh without JavaScript, and a link.
+ * target: site-relative with the base, e.g. /research/library/actors/x/.
+ */
+export function redirectStub({ target, canonical, label, css = null }) {
+  // JSON in a <script>: escape < so no "</script>" can close it early.
+  const js = JSON.stringify(target).replace(/</g, '\\u003c');
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Moved to ${esc(label)} | VISI Research</title>
+<link rel="canonical" href="${esc(canonical)}">
+<script>location.replace(${js} + location.search + location.hash);</script>
+<meta http-equiv="refresh" content="0; url=${esc(target)}">
+${css ? `<link rel="stylesheet" href="${esc(css)}">\n` : ''}</head>
+<body>
+<main id="main" class="container"><p>This page moved to <a class="text-link" href="${esc(target)}">${esc(label)}</a>.</p></main>
+</body>
+</html>
+`;
+}
+
+/** sitemap.xml for the given absolute URLs. */
+export function sitemap(urls) {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map((u) => `<url><loc>${esc(u)}</loc></url>`).join('\n')}
+</urlset>
+`;
 }
 
 /** '/research' or 'research/' -> '/research/'; '' or '/' -> '/'. */
@@ -353,7 +411,7 @@ function main() {
   for (const w of result.warnings) console.warn(`warning: ${w}`);
   const n = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-  console.log(`built ${n(result.pages.length, 'page')} (${n(result.rules.length, 'rule')}, ${result.ti.loaded ? `${n(result.ti.digests, 'digest')}, ${n(result.ti.weeks, 'weekly report')}, ${n(result.ti.reports.length, 'highlighted report')}` : 'no threat intelligence'}${result.intel.loaded ? `, intel: ${n(result.intel.actors, 'actor')}, ${n(result.intel.countries, 'country', 'countries')}, ${n(result.intel.sectors, 'sector')}, ${n(result.intel.techniquePages, 'technique')}` : ''}) into ${values.out}`);
+  console.log(`built ${n(result.pages.length, 'page')} (${n(result.rules.length, 'rule')}, ${result.ti.loaded ? `${n(result.ti.digests, 'digest')}, ${n(result.ti.weeks, 'weekly report')}, ${n(result.ti.reports.length, 'highlighted report')}` : 'reports and feeds not loaded'}${result.intel.loaded ? `, threat library: ${n(result.intel.actors, 'actor')}, ${n(result.intel.countries, 'country', 'countries')}, ${n(result.intel.sectors, 'sector')}, ${n(result.intel.techniquePages, 'technique')}` : ''}${result.redirects.length ? `; ${n(result.redirects.length, 'redirect')} from old addresses` : ''}) into ${values.out}`);
 
   return 0;
 }

@@ -135,7 +135,7 @@ describe('pages', () => {
   });
 
   test('threat intelligence: score from the config, method lines, notes, labeled averages', () => {
-    const page = read(out, 'threat-intelligence/index.html');
+    const page = read(out, 'reports/index.html');
 
     assert.ok(page.includes(scoreExplanation(currentVersion(score)).replaceAll("'", '&#39;').slice(0, 120)));
     assert.ok(page.includes('Earlier versions'));
@@ -161,14 +161,15 @@ describe('pages', () => {
     mkdirSync(join(ti, 'jekyll', '_data'), { recursive: true });
     writeFileSync(join(ti, 'jekyll', '_data', 'visi_score.json'), JSON.stringify(alt));
     build({ detections: join(FIX, 'detections'), evidence: ev, ti, out: out2 });
-    assert.ok(read(out2, 'threat-intelligence/index.html').includes('A digest counts the indicators scoring 60 or more.'));
+    assert.ok(read(out2, 'reports/index.html').includes('A digest counts the indicators scoring 60 or more.'));
   });
 
   test('home: detections first, archive search named for what it searches', () => {
     const home = read(out, 'index.html');
 
     assert.ok(/<div class="btn-row"><a class="btn btn-white" href="\/detections\/"><span class="btn-label">Browse detections/.test(home));
-    assert.ok(home.includes('Search threat intelligence archive'));
+    assert.ok(home.includes('<a class="btn btn-search" href="/reports/#archive">'));
+    assert.ok(home.includes('Search the reports archive'));
     assert.ok(home.includes('recorded lab emulations they catch'));
     assert.ok(home.includes('the recorded lab emulations and benign activity we test them against'));
   });
@@ -186,20 +187,20 @@ describe('pages', () => {
     assert.ok(m.includes('the Splunk test run is not yet enabled'));
   });
 
-  test('highlighted reports leave the navigation until the first one exists', () => {
+  test('highlighted reports live on the Reports and feeds page, not in the navigation', () => {
     const ti2 = join(tmp, 'ti-noreports');
     const out3 = join(tmp, 'site3');
 
     cpSync(join(FIX, 'ti', 'jekyll', '_data'), join(ti2, 'jekyll', '_data'), { recursive: true });
     build({ detections: join(FIX, 'detections'), evidence: ev, ti: ti2, out: out3 });
-    const page = read(out3, 'threat-intelligence/index.html');
+    const page = read(out3, 'reports/index.html');
 
     assert.ok(!page.includes('<span class="strip-label">Highlighted reports</span>'));
     assert.ok(!page.includes('>Highlighted reports</a>'));
     assert.ok(page.includes('id="highlighted-reports"'), 'old links still land');
-    // With one, it is listed in the Threat Intelligence page's own contents, not the site strip.
+    // With one, it is listed in the Reports and feeds page's own contents, not the site strip.
     build({ detections: join(FIX, 'detections'), evidence: ev, ti, out: out3 });
-    assert.ok(read(out3, 'threat-intelligence/index.html').includes('<a href="#highlighted-reports">Highlighted reports</a>'));
+    assert.ok(read(out3, 'reports/index.html').includes('<a href="#highlighted-reports">Highlighted reports</a>'));
     assert.ok(!read(out3, 'index.html').includes('<span class="strip-label">Highlighted reports</span>'));
   });
 });

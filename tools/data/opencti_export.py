@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Public export of VISI's OpenCTI for visiutrgv.org/research/intel/.
+"""Public export of VISI's OpenCTI for visiutrgv.org/research/library/.
 
 Runs on pve (python3, standard library only) with the "VISI Publisher"
 account's token in the environment:
@@ -414,7 +414,7 @@ def visi_candidates(name):
     out = ['/assets/threat-intel/ioc-digest-%s.pdf' % m.group(1)] if m else []
     m = re.match(r'^Weekly threat report (\d{4}-\d\d-\d\d)$', name or '')
     out += ['/assets/threat-intel/weekly-%s.pdf' % m.group(1)] if m else []
-    return [VISI_SITE + p for p in out + ['/research/threat-intelligence/', '/threat-intelligence/']]
+    return [VISI_SITE + p for p in out + ['/research/reports/', '/threat-intelligence/']]
 
 
 def url_ok(url, cache={}):

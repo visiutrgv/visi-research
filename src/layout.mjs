@@ -13,11 +13,25 @@ export const INSTAGRAM = 'https://www.instagram.com/visiutrgv/';
 // Turnstile site key for visiutrgv.org (public by design, as in the main site's _config.yml).
 export const TURNSTILE_SITEKEY = '0x4AAAAAAGEpYMliJySXf9Ih';
 
+// The two renamed sections: their paths and labels, used everywhere a page links to them.
+// They used to be /threat-intelligence/ ("Threat Intelligence") and /intel/ ("Intel");
+// the build leaves a redirect stub at every old address (see MOVED).
+export const REPORTS = '/reports/';
+export const REPORTS_LABEL = 'Reports and feeds';
+export const LIBRARY = '/library/';
+export const LIBRARY_LABEL = 'Threat library';
+
+/** Old site-relative folder -> the folder it moved to, for the build's redirect stubs. */
+export const MOVED = [
+  { from: 'threat-intelligence/', to: 'reports/', label: REPORTS_LABEL },
+  { from: 'intel/', to: 'library/', label: LIBRARY_LABEL },
+];
+
 /** The sections, shown as the category strip under a section's hero and in the mobile menu. */
 export const SECTIONS = [
   { href: '/detections/', label: 'Detections' },
-  { href: '/threat-intelligence/', label: 'Threat Intelligence' },
-  { href: '/intel/', label: 'Intel' },
+  { href: REPORTS, label: REPORTS_LABEL },
+  { href: LIBRARY, label: LIBRARY_LABEL },
   { href: '/methodology/', label: 'How we test' },
 ];
 
@@ -28,17 +42,17 @@ export const HOW_WE_TEST = [
   { href: '/replay/', label: 'Rerun it' },
 ];
 
-// Intel stays out of the shared navigation until a build loads its data. (Weekly and
-// highlighted reports live under Threat Intelligence, so the strip no longer lists them.)
+// The Threat library stays out of the shared navigation until a build loads its data. (Weekly and
+// highlighted reports live under Reports and feeds, so the strip does not list them.)
 let hasIntel = false;
 
-/** Called by the build before rendering: whether intel was loaded. `reports` is accepted and ignored. */
+/** Called by the build before rendering: whether the threat library's data was loaded. */
 export function configureSections({ intel = false } = {}) {
   hasIntel = Boolean(intel);
 }
 
 /** The sections shown in the strip and the menu. */
-export const sectionList = () => SECTIONS.filter((s) => hasIntel || s.href !== '/intel/');
+export const sectionList = () => SECTIONS.filter((s) => hasIntel || s.href !== LIBRARY);
 
 /** Tabs for the pages of one section: [{ href, label }], the current one marked. */
 export function subNav(items, current, label) {
@@ -210,7 +224,7 @@ export const LISTS = [
 
 /**
  * The email sign-up, the same everywhere on the site. It posts to the hub like the
- * main site's Threat Intelligence form; site.js preselects a list from ?list=weekly
+ * main site's threat intelligence form; site.js preselects a list from ?list=weekly
  * or ?list=daily and, after sending, keeps a "check your inbox" note in its place.
  */
 export function subscribeForm({ compact = false } = {}) {
@@ -225,8 +239,8 @@ export function subscribeForm({ compact = false } = {}) {
 </form>`;
 }
 
-/** Where every "Subscribe" link goes: the one form on the Threat Intelligence page. list: 'weekly' or 'daily' to preselect it. */
-export const subscribeHref = (list = null) => `/threat-intelligence/${list ? `?list=${list}` : ''}#subscribe`;
+/** Where every "Subscribe" link goes: the one form on the Reports and feeds page. list: 'weekly' or 'daily' to preselect it. */
+export const subscribeHref = (list = null) => `${REPORTS}${list ? `?list=${list}` : ''}#subscribe`;
 
 /**
  * The page frame. recent: [{ href, title, meta }] for the footer.
