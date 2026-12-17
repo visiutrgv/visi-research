@@ -129,6 +129,19 @@ describe('full build from fixtures', () => {
     assert.ok(rule.includes('miner with &lt;pool&gt; flags'));
     assert.ok(rule.includes('curl with -o and -u'));
     assert.ok(!rule.includes('·'));
+    // The rule name shows once in the hero (the breadcrumb), with jump links, and
+    // the evidence comes before the queries and the background.
+    const hero = rule.slice(rule.indexOf('class="article-hero"'), rule.indexOf('class="sheet'));
+
+    assert.equal(hero.split('test_rule_alpha').length - 1, 1);
+    for (const id of ['evidence', 'queries', 'downloads']) assert.ok(hero.includes(`href="#${id}"`) && rule.includes(`id="${id}"`), id);
+    assert.ok(rule.indexOf('id="evidence"') < rule.indexOf('id="queries"'));
+    assert.ok(rule.indexOf('id="queries"') < rule.indexOf('id="background"') || !rule.includes('id="background"'));
+    for (const [id, copy] of [['sigma', 'Copy Sigma'], ['splunk', 'Copy Splunk'], ['sentinelone', 'Copy SentinelOne']]) {
+      assert.ok(rule.includes(`id="${id}-title">`), id);
+      if (id === 'sigma') assert.ok(rule.includes(`>${copy}</button>`), copy);
+    }
+    assert.ok(hero.includes('class="verdict"'));
   });
 
   test('missing evidence says "not run yet" honestly', () => {
@@ -164,7 +177,7 @@ describe('full build from fixtures', () => {
     assert.ok(read(out, 'detections/test_rule_alpha/index.html').includes('<a href="/">Research home</a><span aria-hidden="true">/</span><a href="/detections/">Detections</a>'));
   });
 
-  test('home: hero, strip, featured report, posts from every source, footer', () => {
+  test('home: hero, strip, latest row, posts from every source, footer', () => {
     const home = read(out, 'index.html');
 
     assert.ok(home.includes('Threat research and detections from the Rio Grande Valley'));
@@ -172,10 +185,16 @@ describe('full build from fixtures', () => {
     for (const label of ['Detections', 'Threat Intelligence', 'Weekly reports', 'Highlighted reports', 'Benign baseline', 'Rerun it', 'Methodology']) {
       assert.ok(home.includes(`<span class="strip-label">${label}</span>`), `${label} missing from the strip`);
     }
-    // The featured card is the newest highlighted report, else the newest detection.
-    const featured = /<article class="icard icard-feature"[^>]*data-kind="(\w+)"/.exec(home);
+    // Browse detections is the primary action; the digest and Subscribe sit beside it.
+    assert.ok(/<a class="btn btn-white" href="\/detections\/"><span class="btn-label">Browse detections<\/span>/.test(home));
+    assert.ok(home.includes('<span class="btn-label">Read the latest digest (PDF)</span>'));
+    assert.ok(home.includes('href="/threat-intelligence/#subscribe"><span class="btn-label">Subscribe</span>'));
+    // Latest from VISI: one rule, one digest, one weekly report.
+    const latest = home.slice(home.indexOf('class="latest-row"'), home.indexOf('</ul>', home.indexOf('class="latest-row"')));
 
-    assert.equal(featured?.[1], 'report');
+    assert.deepEqual([...latest.matchAll(/class="latest-cell" data-kind="(\w+)"/g)].map((m) => m[1]), ['detection', 'digest', 'weekly']);
+    assert.ok(!home.includes('icard'));
+    assert.ok(home.includes('<span class="btn-label">Search threat intelligence archive</span>'));
     assert.ok(home.includes('href="https://visiutrgv.org/assets/threat-intel/weekly-2026-12-14.pdf"'));
     assert.ok(home.includes('href="/threat-intelligence/fixture-highlight/"'));
     assert.ok(home.includes('href="/detections/test_rule_alpha/"'));
@@ -190,9 +209,14 @@ describe('full build from fixtures', () => {
 
     assert.ok(page.includes('VISI Threat Intelligence'));
     assert.ok(page.includes('Indicators you can act on, every morning'));
-    assert.ok(page.includes('<form class="nl-form nl-full" action="https://hub.visiutrgv.org/newsletter/subscribe" method="post">'));
-    assert.ok(page.includes('name="list" value="ioc" checked'));
-    assert.ok(page.includes('name="list" value="weekly" checked'));
+    assert.ok(page.includes('<form class="nl-form nl-full" action="https://hub.visiutrgv.org/newsletter/subscribe" method="post" data-nl-form>'));
+    assert.ok(page.includes('name="list" value="ioc" data-list="daily" checked'));
+    assert.ok(page.includes('name="list" value="weekly" data-list="weekly" checked'));
+    // Each choice says when it arrives, and the weekly section preselects weekly.
+    assert.ok(page.includes('The daily IoC digest<small>Every morning, about 8:00 Central</small>'));
+    assert.ok(page.includes('The weekly threat report<small>Monday mornings</small>'));
+    assert.ok(page.includes('href="/threat-intelligence/?list=weekly#subscribe"'));
+    assert.ok(page.includes('data-ti-clear hidden>Clear filters</button>'));
     assert.ok(page.includes('name="email" type="email"'));
     assert.ok(page.includes('<input name="website" tabindex="-1" autocomplete="off">'));
     assert.ok(page.includes('data-sitekey="0x4AAAAAAGEpYMliJySXf9Ih" data-action="newsletter-ioc"'));
