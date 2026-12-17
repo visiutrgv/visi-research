@@ -692,3 +692,65 @@
     if (Array.prototype.some.call(m.querySelectorAll('.more-link'), function (b) { return !b.hidden; })) m.hidden = false;
   });
 })();
+
+/* 12. long tables: the first rows, then more when someone asks.
+   Works with the list filter (9): it hides rows that don't match; this
+   clips what is left to the first rows and offers "Show more" and "Show all".
+   Without JS every row shows. The KEV table pages itself (intel.js). */
+(function () {
+  'use strict';
+
+  var FIRST = 10;
+  var STEP = 25;
+  var form = document.querySelector('form[data-list-filter]');
+
+  document.querySelectorAll('table.machines > tbody').forEach(function (body) {
+    if (body.hasAttribute('data-kev-rows') || body.children.length <= FIRST + 5) return;
+    var wrap = body.closest('.table-wrap') || body.parentNode;
+    var limit = FIRST;
+    var bar = document.createElement('p');
+    bar.className = 'table-more';
+    var button = function (text) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn btn-ghost btn-small';
+      b.textContent = text;
+      bar.appendChild(b);
+      return b;
+    };
+    var more = button('Show more');
+    var all = button('Show all');
+    var fewer = button('Show fewer');
+    var note = document.createElement('span');
+    note.className = 'table-more-count';
+    bar.insertBefore(note, more);
+    wrap.parentNode.insertBefore(bar, wrap.nextSibling);
+
+    var draw = function () {
+      var rows = Array.prototype.filter.call(body.children, function (r) { return !r.hidden; });
+      Array.prototype.forEach.call(body.children, function (r) { r.classList.remove('clipped'); });
+      rows.forEach(function (r, i) { if (i >= limit) r.classList.add('clipped'); });
+      var left = rows.length - Math.min(limit, rows.length);
+      note.textContent = 'Showing ' + Math.min(limit, rows.length) + ' of ' + rows.length;
+      more.textContent = 'Show ' + Math.min(STEP, left) + ' more';
+      more.hidden = left <= 0;
+      all.textContent = 'Show all ' + rows.length;
+      all.hidden = left <= STEP;
+      fewer.hidden = left > 0 || rows.length <= FIRST;
+      bar.hidden = rows.length <= FIRST;
+    };
+    more.addEventListener('click', function () { limit += STEP; draw(); });
+    all.addEventListener('click', function () { limit = Infinity; draw(); });
+    fewer.addEventListener('click', function () {
+      limit = FIRST;
+      draw();
+      if (wrap.getBoundingClientRect().top < 0) wrap.scrollIntoView({ block: 'start' });
+    });
+    if (form && body.hasAttribute('data-list')) {
+      var reset = function () { limit = FIRST; draw(); };
+      form.addEventListener('input', reset);
+      form.addEventListener('change', reset);
+    }
+    draw();
+  });
+})();
