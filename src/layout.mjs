@@ -32,12 +32,18 @@ export const SECTIONS = [
   { href: '/detections/', label: 'Detections' },
   { href: REPORTS, label: REPORTS_LABEL },
   { href: LIBRARY, label: LIBRARY_LABEL },
-  { href: '/baseline/', label: 'Benign baseline' },
-  { href: '/replay/', label: 'Rerun it' },
-  { href: '/methodology/', label: 'Methodology' },
+  { href: '/methodology/', label: 'How we test' },
 ];
 
-// The Threat library stays out of the shared navigation until a build loads its data.
+/** The pages under "How we test", shown as tabs at the top of each. */
+export const HOW_WE_TEST = [
+  { href: '/methodology/', label: 'Method' },
+  { href: '/baseline/', label: 'Benign baseline' },
+  { href: '/replay/', label: 'Rerun it' },
+];
+
+// The Threat library stays out of the shared navigation until a build loads its data. (Weekly and
+// highlighted reports live under Reports and feeds, so the strip does not list them.)
 let hasIntel = false;
 
 /** Called by the build before rendering: whether the threat library's data was loaded. */
@@ -47,6 +53,13 @@ export function configureSections({ intel = false } = {}) {
 
 /** The sections shown in the strip and the menu. */
 export const sectionList = () => SECTIONS.filter((s) => hasIntel || s.href !== LIBRARY);
+
+/** Tabs for the pages of one section: [{ href, label }], the current one marked. */
+export function subNav(items, current, label) {
+  return html`<nav class="subnav" aria-label="${label}">${items.map(
+    ({ href, label: text }) => html`<a class="subnav-link"${current === href ? raw(' aria-current="page"') : ''} href="${href}">${text}</a>`,
+  )}</nav>`;
+}
 
 const PATHS = {
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',

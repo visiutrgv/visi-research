@@ -60,7 +60,7 @@ describe('full build from fixtures', () => {
     assert.ok(!existsSync(join(out, 'CNAME')), 'served from visiutrgv.org/research/ through a proxy, so no custom domain');
     // Stubs at the old addresses are written but counted apart from the pages.
     assert.ok(existsSync(join(out, 'sitemap.xml')));
-    assert.deepEqual(result.redirects, ['threat-intelligence/index.html', 'threat-intelligence/fixture-highlight/index.html']);
+    assert.deepEqual(result.redirects, ['threat-intelligence/index.html', 'threat-intelligence/digests/2026-12-15/index.html', 'threat-intelligence/digests/2026-11-30/index.html', 'threat-intelligence/weekly/2026-12-14/index.html', 'threat-intelligence/fixture-highlight/index.html']);
     assert.ok(!result.pages.some((p) => p.startsWith('threat-intelligence/') || p.startsWith('intel/')));
     assert.ok(!existsSync(join(out, 'theme.js')), 'dark only: no theme switch');
     assert.deepEqual(result.rules, ['test_rule_alpha', 'test_rule_beta']);
@@ -175,7 +175,13 @@ describe('full build from fixtures', () => {
 
   test('the category strip and menu mark the current section', () => {
     assert.ok(read(out, 'detections/index.html').includes('<a class="strip-link" aria-current="page" href="/detections/"><span class="strip-label">Detections</span>'));
-    assert.ok(read(out, 'baseline/index.html').includes('<a class="strip-link" aria-current="page" href="/baseline/"><span class="strip-label">Benign baseline</span>'));
+    // Baseline and Rerun it sit under How we test, with their own tabs.
+    for (const [path, tab] of [['baseline/index.html', '/baseline/'], ['replay/index.html', '/replay/'], ['methodology/index.html', '/methodology/']]) {
+      const page = read(out, path);
+
+      assert.ok(page.includes('<a class="strip-link" aria-current="page" href="/methodology/"><span class="strip-label">How we test</span>'), path);
+      assert.ok(page.includes(`<a class="subnav-link" aria-current="page" href="${tab}">`), path);
+    }
     assert.ok(read(out, 'detections/test_rule_alpha/index.html').includes('<a class="menu-link" aria-current="page" href="/detections/">Detections</a>'));
     // Rule pages carry a breadcrumb back to their section.
     assert.ok(read(out, 'detections/test_rule_alpha/index.html').includes('<a href="/">Research home</a><span aria-hidden="true">/</span><a href="/detections/">Detections</a>'));
@@ -186,23 +192,21 @@ describe('full build from fixtures', () => {
 
     assert.ok(home.includes('Threat research and detections from the Rio Grande Valley'));
     assert.ok(!/utrgv/i.test(home.replaceAll('visiutrgv', '')), 'VISI is not part of any university');
-    for (const label of ['Detections', 'Reports and feeds', 'Benign baseline', 'Rerun it', 'Methodology']) {
-      assert.ok(home.includes(`<span class="strip-label">${label}</span>`), `${label} missing from the strip`);
-    }
-    for (const label of ['Threat Intelligence', 'Intel', 'Weekly reports', 'Highlighted reports']) {
-      assert.ok(!home.includes(`<span class="strip-label">${label}</span>`), `${label} is still in the strip`);
-    }
+    assert.deepEqual([...home.matchAll(/<span class="strip-label">([^<]+)<\/span>/g)].map((m) => m[1]), ['Detections', 'Reports and feeds', 'How we test']);
     // Browse detections is the primary action; the digest and Subscribe sit beside it.
     assert.ok(/<a class="btn btn-white" href="\/detections\/"><span class="btn-label">Browse detections<\/span>/.test(home));
-    assert.ok(home.includes('<span class="btn-label">Read the latest digest (PDF)</span>'));
+    assert.ok(home.includes('href="/reports/digests/2026-12-15/"><span class="btn-label">Read the latest digest</span>'));
     assert.ok(home.includes('href="/reports/#subscribe"><span class="btn-label">Subscribe</span>'));
+    for (const label of ['Threat Intelligence', 'Intel', 'Weekly reports', 'Highlighted reports', 'Methodology']) {
+      assert.ok(!home.includes(`<span class="strip-label">${label}</span>`), `${label} is still in the strip`);
+    }
     // Latest from VISI: one rule, one digest, one weekly report.
     const latest = home.slice(home.indexOf('class="latest-row"'), home.indexOf('</ul>', home.indexOf('class="latest-row"')));
 
     assert.deepEqual([...latest.matchAll(/class="latest-cell" data-kind="(\w+)"/g)].map((m) => m[1]), ['detection', 'digest', 'weekly']);
     assert.ok(!home.includes('icard'));
     assert.ok(home.includes('<span class="btn-label">Search the reports archive</span>'));
-    assert.ok(home.includes('href="https://visiutrgv.org/assets/threat-intel/weekly-2026-12-14.pdf"'));
+    assert.ok(home.includes('href="/reports/weekly/2026-12-14/"'));
     assert.ok(home.includes('href="/reports/fixture-highlight/"'));
     assert.ok(home.includes('href="/detections/test_rule_alpha/"'));
     assert.ok(home.includes('href="https://visiutrgv.org/threat-intelligence/feed.xml"'));
@@ -232,7 +236,14 @@ describe('full build from fixtures', () => {
     assert.ok(page.includes('https://challenges.cloudflare.com/turnstile/v0/api.js'));
     // Files stay on the main site, as absolute links.
     assert.ok(page.includes('href="https://visiutrgv.org/assets/threat-intel/ioc-digest-2026-12-15.csv" download'));
-    assert.ok(page.includes('SentinelOne 2/2'));
+    // Split SentinelOne files are one download, grouped on the digest's own page.
+    assert.ok(page.includes('href="/reports/digests/2026-12-15/#sentinelone"'));
+    const digest = read(out, 'reports/digests/2026-12-15/index.html');
+
+    assert.ok(digest.includes('<h3>SentinelOne import files</h3>'));
+    assert.ok(digest.includes('Part 2 of 2'));
+    assert.ok(digest.includes('PDF report'));
+    assert.ok(read(out, 'reports/weekly/2026-12-14/index.html').includes('href="/reports/?list=weekly#subscribe"'));
     assert.ok(page.includes('href="https://visiutrgv.org/assets/threat-intel/weekly-2026-12-14-iocs.zip" download'));
     assert.ok(!/href="javascript:/i.test(page));
     // Escaped data, archive filter attributes, months, stats.
@@ -823,8 +834,8 @@ describe('intel pages from the fixture', () => {
 
   test('the Sections nav: order and labels', () => {
     const labels = (page) => [...page.matchAll(/<span class="strip-label">([^<]*)<\/span>/g)].map((m) => m[1]);
-    const menu = (page) => [...page.slice(page.indexOf('<div class="menu-panel">')).matchAll(/<a class="menu-link"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]).slice(0, 6);
-    const order = ['Detections', 'Reports and feeds', 'Threat library', 'Benign baseline', 'Rerun it', 'Methodology'];
+    const menu = (page) => [...page.slice(page.indexOf('<div class="menu-panel">')).matchAll(/<a class="menu-link"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]).slice(0, 4);
+    const order = ['Detections', 'Reports and feeds', 'Threat library', 'How we test'];
 
     assert.deepEqual(labels(read(out, 'index.html')), order);
     assert.deepEqual(menu(read(out, 'library/kev/index.html')), order);

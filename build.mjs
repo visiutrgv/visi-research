@@ -25,7 +25,7 @@ import { parseArgs } from 'node:util';
 import { configureSections, layout, LIBRARY, LIBRARY_LABEL, MOVED, REPORTS, REPORTS_LABEL, resetIds } from './src/layout.mjs';
 import { esc } from './src/html.mjs';
 import { loadSite } from './src/load.mjs';
-import { baselinePage, detectionsPage, evidenceSource, homePage, licensePage, methodologyPage, notFoundPage, posts, recentPosts, replayPage, reportPage, rulePage, tiPage } from './src/pages.mjs';
+import { baselinePage, detectionsPage, evidenceSource, homePage, licensePage, methodologyPage, notFoundPage, posts, recentPosts, replayPage, reportPage, rulePage, tiPage, tiItemPage } from './src/pages.mjs';
 import { loadTi } from './src/ti.mjs';
 import { isTechId, loadIntel, slimIndex } from './src/intel.mjs';
 import { actorPage, actorsPage, countriesPage, countryPage, intelHomePage, kevPage, matrixPage, queryPage, sectorPage, sectorsPage, techniquePage } from './src/intel-pages.mjs';
@@ -223,6 +223,12 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     body: tiPage(ti),
     description: 'Daily indicators of compromise and analyst reports from VISI, collected and reviewed in OpenCTI. TLP:CLEAR, free to share.',
   });
+  for (const d of ti.digests) {
+    write(`reports/digests/${d.date}/index.html`, { title: d.title, current: '/reports/', body: tiItemPage(ti, d, 'digest'), description: d.summary ? d.summary.slice(0, 200) : null });
+  }
+  for (const w of ti.weeks) {
+    write(`reports/weekly/${w.date}/index.html`, { title: w.title, current: '/reports/', body: tiItemPage(ti, w, 'weekly'), description: w.summary ? w.summary.slice(0, 200) : null });
+  }
   for (const r of ti.reports) {
     write(`reports/${r.slug}/index.html`, { title: r.title, current: REPORTS, body: reportPage(ti, r, list), description: r.description || null });
   }
@@ -275,9 +281,9 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     write('library/query/index.html', { title: 'Query', current: LIBRARY, body: queryPage(intel, { files }), extraJs: scripts, description: 'A small query language over the threat library data: actors, techniques, countries, sectors and KEV.' });
   }
 
-  write('baseline/index.html', { title: 'Benign baseline', current: '/baseline/', body: baselinePage(site) });
-  write('replay/index.html', { title: 'Rerun it', current: '/replay/', body: replayPage(site) });
-  write('methodology/index.html', { title: 'Methodology', current: '/methodology/', body: methodologyPage(site) });
+  write('baseline/index.html', { title: 'Benign baseline', current: '/methodology/', body: baselinePage(site) });
+  write('replay/index.html', { title: 'Rerun it', current: '/methodology/', body: replayPage(site) });
+  write('methodology/index.html', { title: 'How we test', current: '/methodology/', body: methodologyPage(site) });
   write('license/index.html', { title: 'License', current: null, body: licensePage(site, intel.loaded ? intel : null) });
   write('404.html', { title: 'Page not found', current: null, body: notFoundPage(site) });
 

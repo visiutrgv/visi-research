@@ -13,8 +13,8 @@ command to rerun it yourself.
 
 VISI is an independent Texas nonprofit.
 
-The site is dark only and laid out like a threat research blog: a thin top bar, a
-large hero with a category strip, a featured card, a bordered grid of posts and a
+The site is dark only and laid out like a threat research blog. Its sections are Detections, Threat Intelligence (daily digests, weekly and highlighted reports, each with its own page), Intel, and How we test (method, benign baseline, rerunning the tests). It has a thin top bar, a
+large hero with a category strip, a "Latest from VISI" row, a bordered grid of posts and a
 footer with recent posts and the email sign-up. Card art is drawn by the build
 (`src/art.mjs`), so there are no photos to license.
 

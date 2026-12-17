@@ -198,9 +198,9 @@ describe('pages', () => {
     assert.ok(!page.includes('<span class="strip-label">Highlighted reports</span>'));
     assert.ok(!page.includes('>Highlighted reports</a>'));
     assert.ok(page.includes('id="highlighted-reports"'), 'old links still land');
-    // Still out of the navigation once one exists; the section is on the page instead.
+    // With one, it is listed in the Reports and feeds page's own contents, not the site strip.
     build({ detections: join(FIX, 'detections'), evidence: ev, ti, out: out3 });
+    assert.ok(read(out3, 'reports/index.html').includes('<a href="#highlighted-reports">Highlighted reports</a>'));
     assert.ok(!read(out3, 'index.html').includes('<span class="strip-label">Highlighted reports</span>'));
-    assert.ok(read(out3, 'reports/index.html').includes('<section class="ti-section" id="highlighted-reports"'));
   });
 });
