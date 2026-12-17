@@ -177,6 +177,8 @@ export function intelHomePage(intel, { files = {} } = {}) {
     .sort((a, b) => b.g - a.g || a.t.name.localeCompare(b.t.name))
     .slice(0, 10);
   const newest = intel.kevRows.slice(0, 10);
+  const seen = intel.actors.filter((a) => a.in_visi_evidence).length;
+  const mapped = intel.actors.filter((a) => a.in_visi_evidence && a.ids?.attack).length;
 
   return html`${pageHero({
     title: LIBRARY_LABEL,
@@ -201,7 +203,7 @@ ${panel('Map', intelMap(intel, { caption: html`Brighter means more. Pick a count
 <div class="prose-grid">
 ${panel('Most targeted countries', topTable(['Country', 'Reports', 'Actors'], topCountries.map((c) => html`<tr><th scope="row"><a class="text-link" href="${countryHref(c.iso2)}">${c.name}</a></th><td>${n0(c.reports)}</td><td>${n0(c.actors.length)}</td></tr>`), 'No targeting in VISI evidence yet.'), { aside: html`<a class="text-link" href="/library/countries/">All countries</a>` })}
 ${panel('Most targeted sectors', topTable(['Sector', 'Reports', 'Actors'], topSectors.map((s) => html`<tr><th scope="row"><a class="text-link" href="${sectorHref(s.slug)}">${s.name}</a></th><td>${n0(s.reports)}</td><td>${n0(s.actors.length)}</td></tr>`), 'No sectors in VISI evidence yet.'), { aside: html`<a class="text-link" href="/library/sectors/">All sectors</a>` })}
-${panel('Most used techniques', topTable(['Technique', 'Groups'], topTech.map(({ t, g }) => html`<tr><th scope="row">${linkOr(techHref(intel, t), t.name)}<span class="m-sub">${t.id}</span></th><td>${n0(g)}</td></tr>`), 'No ATT&CK group data.'), { aside: html`<a class="text-link" href="/library/attack/">ATT&amp;CK matrix</a>` })}
+${panel('Most used techniques', html`${topTable(['Technique', 'ATT&CK groups'], topTech.map(({ t, g }) => html`<tr><th scope="row">${linkOr(techHref(intel, t), t.name)}<span class="m-sub">${t.id}</span></th><td>${n0(g)}</td></tr>`), 'No ATT&CK group data.')}${topTech.length ? html`<p class="note">Counts come from MITRE ATT&amp;CK's group profiles, not from VISI evidence. ${num(mapped)} of the ${num(seen)} actors in VISI evidence have an ATT&amp;CK profile.</p>` : ''}`, { aside: html`<a class="text-link" href="/library/attack/">ATT&amp;CK matrix</a>` })}
 ${panel('Newest KEV entries', topTable(['CVE', 'Vendor', 'Added'], newest.map((k) => html`<tr><th scope="row">${cveLink(k.cve)}<span class="m-sub">${k.short}</span></th><td>${k.vendor}<span class="m-sub">${k.product}</span></td><td class="nowrap">${day(k.added) || dash}</td></tr>`), 'The KEV catalog is not in this build.'), { aside: html`<a class="text-link" href="/library/kev/">All KEV entries</a>` })}
 </div>
 ${panel(
