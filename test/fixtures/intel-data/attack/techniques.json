@@ -1,0 +1,75 @@
+[
+ {
+  "id": "T1566",
+  "name": "Phishing",
+  "tactics": [
+   "initial-access"
+  ],
+  "platforms": [
+   "Windows"
+  ],
+  "description": "Adversaries may send phishing messages.",
+  "url": "https://attack.mitre.org/techniques/T1566"
+ },
+ {
+  "id": "T1190",
+  "name": "Exploit Public-Facing Application",
+  "tactics": [
+   "initial-access"
+  ],
+  "platforms": [
+   "Windows"
+  ],
+  "description": "Adversaries may exploit a public-facing application.",
+  "url": "https://attack.mitre.org/techniques/T1190"
+ },
+ {
+  "id": "T1059",
+  "name": "Command and Scripting Interpreter",
+  "tactics": [
+   "execution"
+  ],
+  "platforms": [
+   "Windows"
+  ],
+  "description": "Adversaries may abuse interpreters, for example from <DOMAIN>.",
+  "url": "https://attack.mitre.org/techniques/T1059"
+ },
+ {
+  "id": "T1059.006",
+  "name": "Python",
+  "tactics": [
+   "execution"
+  ],
+  "platforms": [
+   "Windows"
+  ],
+  "parent": "T1059",
+  "description": "Adversaries may abuse Python.",
+  "url": "https://attack.mitre.org/techniques/T1059/006"
+ },
+ {
+  "id": "T1027",
+  "name": "Obfuscated Files or Information",
+  "tactics": [
+   "stealth"
+  ],
+  "platforms": [
+   "Windows"
+  ],
+  "description": "Adversaries may obfuscate files.",
+  "url": "https://attack.mitre.org/techniques/T1027"
+ },
+ {
+  "id": "T1036",
+  "name": "Masquerading",
+  "tactics": [
+   "stealth"
+  ],
+  "platforms": [
+   "Windows"
+  ],
+  "description": "Adversaries may masquerade.",
+  "url": "https://attack.mitre.org/techniques/T1036"
+ }
+]

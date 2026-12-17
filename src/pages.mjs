@@ -3,10 +3,14 @@
 
 import { day, esc, html, num, plural, raw, safeUrl, when } from './html.mjs';
 import { art } from './art.mjs';
-import { arrowBox, articleHero, codeBlock, FEED, HUB, icon, IMAGE, ISSUES, MAIN, metaLine, pageHero, panel, pill, REPO, sheet, subscribeForm, subscribeHref, tile } from './layout.mjs';
+import { arrowBox, articleHero, codeBlock, FEED, HUB, icon, IMAGE, ISSUES, MAIN, metaLine, pageHero, panel, people, person, pill, REPO, sheet, subscribeForm, subscribeHref, tile } from './layout.mjs';
 import { renderMarkdown } from './ti.mjs';
-import { evidenceFiles } from './load.mjs';
-import { getField, highlight, markText, parseDetection } from './sigma.mjs';
+import { evidenceFiles, sigmaAuthors } from './load.mjs';
+import { evaluate, getField, highlight, markText, parseDetection } from './sigma.mjs';
+import { apDay, currentSelectionSince, currentVersion, digestNote, scoreExplanation, span, versionFor, weeklyNote } from './score.mjs';
+
+/** The weekly detections pack releases (tagged pack-*) of visi-detections. */
+export const PACKS = `${REPO}/releases?q=pack-`;
 
 const blob = (path) => `${REPO}/blob/main/${path.split('/').map(encodeURIComponent).join('/')}`;
 const rawFile = (path) => `${REPO}/raw/main/${path.split('/').map(encodeURIComponent).join('/')}`;
@@ -31,10 +35,48 @@ export function tactics(rule) {
     });
 }
 
-const techLinks = (rule, names) =>
-  techniques(rule).map(
-    (t, i) => html`${i ? ', ' : ''}<a class="text-link" href="${t.url}">${t.id}</a>${names?.[t.id] ? html` <span class="muted">${names[t.id]}</span>` : ''}`,
+// One technique per item. With the intel section built, a technique links to its page there
+// and ATT&CK's page is the second link, named for the technique.
+const techLinks = (rule, names, intel = null) =>
+  html`<ul class="chip-list">${techniques(rule).map((t) => {
+    const name = names?.[t.id] ?? intel?.techById?.get(t.id)?.name ?? null;
+
+    return intel?.techPages?.has(t.id)
+      ? html`<li><a class="text-link" href="/intel/attack/${t.id}/">${t.id}</a>${name ? html` <span class="muted">${name}</span>` : ''}<a class="m-sub" href="${t.url}" aria-label="${t.id} on ATT&amp;CK">On ATT&amp;CK</a></li>`
+      : html`<li><a class="text-link" href="${t.url}">${t.id}</a>${names?.[t.id] ? html` <span class="muted">${names[t.id]}</span>` : ''}</li>`;
+  })}</ul>`;
+
+/**
+ * The intel actors whose technique lists hold the rule's techniques: the top 10 by how
+ * many they hold, then by name. [{ actor, ids }].
+ */
+export function groupsForRule(rule, intel, { top = 10 } = {}) {
+  if (!intel?.actors) return [];
+
+  const ids = [...new Set(techniques(rule).map((t) => t.id))];
+
+  return intel.actors
+    .map((actor) => ({ actor, ids: ids.filter((id) => actor.techSet?.has(id)) }))
+    .filter((x) => x.ids.length)
+    .sort((a, b) => b.ids.length - a.ids.length || String(a.actor.name).localeCompare(String(b.actor.name)))
+    .slice(0, top);
+}
+
+function groupsPanel(rule, intel) {
+  const rows = groupsForRule(rule, intel);
+
+  if (!rows.length) return '';
+
+  const terms = safeUrl(intel.meta?.attack?.terms);
+
+  return panel(
+    'Groups known to use these techniques',
+    html`<div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Actor</th><th scope="col">Techniques matched</th></tr></thead><tbody>${rows.map(
+      ({ actor, ids }) => html`<tr><th scope="row"><a class="m-name text-link" href="/intel/actors/${actor.id}/">${actor.name}</a>${actor.ids?.attack ? html`<span class="m-sub">${actor.ids.attack}</span>` : ''}</th><td>${ids.join(', ')}</td></tr>`,
+    )}</tbody></table></div><p class="note">From each actor's ATT&amp;CK and VISI evidence technique lists. Using a technique is not the same as being seen by this rule. ${intel.meta?.attack?.attribution ?? ''}${terms ? html` <a class="text-link" href="${terms}">Terms of use</a>` : ''}</p>`,
+    { aside: html`<a class="text-link" href="/intel/actors/">All actors</a>` },
   );
+}
 
 /** Paragraphs from a YAML block scalar: blank lines split, single newlines join. */
 function paragraphs(text) {
@@ -44,6 +86,30 @@ function paragraphs(text) {
     .filter(Boolean)
     .map((p) => html`<p>${p}</p>`);
 }
+
+const VISI_OWNER = { username: null, name: 'VISI' };
+
+/** The small label on AI-drafted rules (Sigma key x_visi_ai_drafted). */
+const aiLabel = (r) => (r.ai ? html` ${pill('ai', 'AI-drafted')}` : '');
+
+/** The rule page's disclosure: which model drafted it and who approved it. */
+const aiLine = (ai) =>
+  html`Drafted by AI${ai.model ? html` (<code>${ai.model}</code>)` : ''}, tested on the VISI range ${ai.approver ? html`and approved by ${person(ai.approver)}` : html`<span class="muted">(approver not recorded)</span>`}`;
+/** True when the rule's people come from owners.json (TIP), not the Sigma author fallback. */
+const hasOwners = (r) => r.ownersFrom === 'owners' && r.owners?.length > 0;
+/** The people listed for a rule: its owners, else its Sigma authors, else VISI. */
+const ownersOf = (r) => (r.owners?.length ? r.owners : [VISI_OWNER]);
+const ownerNames = (r) => ownersOf(r).map((o) => o.name).join(' ');
+/**
+ * "Owner"/"Owners" for owners from TIP; "Author"/"Authors" when the names are the Sigma
+ * author fallback, so the page never claims ownership TIP did not record.
+ */
+const ownersLabel = (r) => {
+  const n = ownersOf(r).length === 1 ? '' : 's';
+  return hasOwners(r) || !r.owners?.length ? `Owner${n}` : `Author${n}`;
+};
+/** The rule page's Owner row: TIP's owners, else VISI (the Sigma author has its own row). */
+const ruleOwners = (r) => (hasOwners(r) ? r.owners : [VISI_OWNER]);
 
 const str = (v) => (v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
@@ -74,7 +140,7 @@ export function baselineResult(r, manifest) {
   }
 
   if (!b || b.status === 'skip' || !Number(b.chunks) || b.matches === null || b.matches === undefined) {
-    return { status: null, text: 'Baseline not collected yet.', short: 'not collected yet', optOut: opt };
+    return { status: null, text: 'Collection pending.', short: 'collection pending', optOut: opt };
   }
 
   const matches = Number(b.matches) || 0;
@@ -134,7 +200,7 @@ function rulesTable(site) {
     const base = baselineResult(r, site.manifest);
 
     return html`<tr data-rule-row data-search="${ruleSearchText(r, site)}">
-<td class="rule-cell"><a class="m-name text-link" href="/detections/${r.slug}/">${str(r.rule.title) || r.slug}</a><span class="m-sub">${r.slug}</span></td>
+<td class="rule-cell"><a class="m-name text-link" href="/detections/${r.slug}/">${str(r.rule.title) || r.slug}</a>${aiLabel(r)}<span class="m-sub">${r.slug}</span><span class="m-sub owners">${ownersLabel(r)}: ${people(ownersOf(r))}</span></td>
 <td>${techniques(r.rule).map((t, i) => html`${i ? raw('<br>') : ''}<a class="text-link" href="${t.url}">${t.id}</a>`)}<span class="m-sub">${tactics(r.rule).join(', ')}</span></td>
 <td>${str(r.rule.level)}</td>
 <td>${tp.length ? html`${pill(tp.every((f) => f.ok) ? 'pass' : 'fail')} <span class="num">${plural(tpTotal(r), 'match', 'matches')}</span>` : html`<span class="muted">not run yet</span>`}</td>
@@ -146,7 +212,7 @@ function rulesTable(site) {
   });
 
   return html`<div class="table-wrap"><table class="machines rules">
-<thead><tr><th scope="col">Rule</th><th scope="col">ATT&amp;CK</th><th scope="col">Level</th><th scope="col">Attack data</th><th scope="col">Benign tests</th><th scope="col">Baseline</th><th scope="col">Last CI</th><th scope="col">Upstream</th></tr></thead>
+<thead><tr><th scope="col">Rule</th><th scope="col">ATT&amp;CK</th><th scope="col">Level</th><th scope="col">Lab emulation</th><th scope="col">Benign tests</th><th scope="col">Baseline</th><th scope="col">Last CI</th><th scope="col">Upstream</th></tr></thead>
 <tbody>${rows}</tbody></table></div>`;
 }
 
@@ -163,7 +229,7 @@ function replayLine(site) {
 
   if (!s) return 'The replay has not run yet, so no results are shown.';
 
-  return `Results from the replay of ${when(s.generated) || 'an unknown date'}${s.zircolite && s.zircolite !== 'unknown' ? `, Zircolite ${s.zircolite}` : ''}.`;
+  return `Results from the replay of ${when(s.generated) || 'an unknown date'}${s.zircolite && s.zircolite !== 'unknown' ? `, Zircolite ${String(s.zircolite).slice(0, 12)}` : ''}.`;
 }
 
 export function detectionsPage(site) {
@@ -176,12 +242,13 @@ export function detectionsPage(site) {
     actions: [
       { href: '/replay/', label: 'Rerun it yourself' },
       { href: REPO, label: 'Rules on GitHub', kind: 'ghost' },
+      { href: PACKS, label: 'Weekly detections pack', kind: 'ghost' },
     ],
     current: '/detections/',
   })}
 ${sheet(html`${statStrip([
     [num(site.rules.length), 'Rules in visi-detections'],
-    [withEv.length ? `${num(passing)} of ${num(site.rules.length)}` : 'not run yet', site.summary ? `Passing in the replay of ${day(site.summary.generated)}` : 'Passing: no replay results yet'],
+    [withEv.length ? `${num(passing)} of ${num(site.rules.length)}` : 'not run yet', site.summary ? `Passing the lab replay of ${day(site.summary.generated)} (recorded emulations and benign tests${site.manifest?.totals?.chunks ? ', benign baseline' : '; baseline pending'})` : 'Passing: no replay results yet'],
     [num(new Set(site.rules.flatMap((r) => techniques(r.rule).map((t) => t.id))).size), 'ATT&CK techniques covered'],
     [site.manifest?.totals?.chunks ? num(site.manifest.totals.events) : 'not collected yet', 'Benign baseline events every rule is replayed against'],
   ])}
@@ -190,7 +257,7 @@ ${panel('Rules', html`<form class="ti-filters rule-filters" role="search" data-r
 </form>
 <div class="count-row" data-rule-count-row hidden><p class="meta-count" data-rule-count aria-live="polite"></p><button type="button" class="btn btn-small" data-rule-clear hidden>Clear search</button></div>
 ${rulesTable(site)}<p class="empty" data-rule-empty hidden>No detection matches that search. Try a technique such as T1496, a platform such as linux, or part of a title.</p>`, { aside: plural(site.rules.length, 'rule') })}
-<p class="note">Attack data: matches in the recorded attack emulation (the rule must reach its minimum). Benign tests: matches in recorded look-alike activity made for this rule (normally none allowed). Baseline: matches in the shared benign baseline. Last CI: the newest run of the detections workflow on main.</p>`)}`;
+<p class="note">Lab emulation: matches in the recorded lab emulation of the attack (the rule must reach its minimum). Benign tests: matches in recorded look-alike activity made for this rule (normally none allowed). Baseline: matches in the shared benign baseline. Last CI: the newest run of the detections workflow on main.</p>`)}`;
 }
 
 /** A row of big numbers in bordered cells, like the category strip. */
@@ -225,8 +292,8 @@ export function posts(site, ti) {
       title: str(r.rule.title) || r.slug,
       desc: String(r.rule.description ?? '').replace(/\s+/g, ' ').trim(),
       date,
-      meta: [{ icon: 'person', text: str(r.rule.author) || 'VISI' }, { icon: 'grid', text: status ? (status === 'pass' ? 'passing' : 'failing') : 'not run yet' }],
-      search: `${r.slug} ${str(r.rule.title)} ${techniques(r.rule).map((t) => t.id).join(' ')} detection rule`,
+      meta: [{ icon: 'person', text: html`<span class="owners">${people(ownersOf(r))}</span>` }, { icon: 'grid', text: status ? (status === 'pass' ? 'lab replay passing' : 'lab replay failing') : 'not run yet' }],
+      search: `${r.slug} ${str(r.rule.title)} ${ownerNames(r)} ${techniques(r.rule).map((t) => t.id).join(' ')} detection rule`,
     });
   }
   for (const w of ti?.weeks ?? []) {
@@ -237,7 +304,8 @@ export function posts(site, ti) {
       title: w.title,
       desc: w.summary,
       date: w.date,
-      meta: [w.indicators !== null ? { icon: 'grid', text: `${num(w.indicators)} indicators` } : null, w.pdfKb ? { icon: 'file', text: `PDF ${kb(w.pdfKb)}` } : null],
+      meta: [w.indicators !== null ? { icon: 'grid', text: `${num(w.indicators)} indicators` } : null, w.author ? { icon: 'person', text: html`Prepared by ${person(w.author)}` } : null],
+      downloads: weeklyDownloads(w),
       search: `${w.title} ${w.summary} weekly threat report`,
     });
   }
@@ -250,7 +318,7 @@ export function posts(site, ti) {
       desc: p.description,
       date: p.date,
       image: p.image,
-      meta: [p.author ? { icon: 'person', text: p.author } : null, { icon: 'clock', text: `${p.minutes} min read` }],
+      meta: [p.author ? { icon: 'person', text: person(p.author) } : null, { icon: 'clock', text: `${p.minutes} min read` }],
       search: `${p.title} ${p.description} ${p.author} ${p.tags.join(' ')} highlighted report`,
     });
   }
@@ -262,7 +330,8 @@ export function posts(site, ti) {
       title: d.title,
       desc: d.summary,
       date: d.date,
-      meta: [d.indicators !== null ? { icon: 'grid', text: `${num(d.indicators)} indicators` } : null, d.pdfKb ? { icon: 'file', text: `PDF ${kb(d.pdfKb)}` } : null],
+      meta: [d.indicators !== null ? { icon: 'grid', text: `${num(d.indicators)} indicators` } : null, d.author ? { icon: 'person', text: html`Prepared by ${person(d.author)}` } : null],
+      downloads: digestDownloads(d),
       search: `${d.title} ${d.summary} daily ioc digest`,
     });
   }
@@ -321,7 +390,7 @@ export function homePage(site, ti, list) {
 
   return html`${pageHero({
     title: 'Threat research and detections from the Rio Grande Valley',
-    blurb: 'Detection rules with the recorded attacks they catch, and the daily and weekly threat intelligence VISI publishes. Free, with the data to check every result.',
+    blurb: 'Detection rules with the recorded lab emulations they catch, and the daily and weekly threat intelligence VISI publishes. Free, with the data to check every result.',
     actions: [
       { href: '/detections/', label: 'Browse detections' },
       latestDigest ? { href: latestDigest.href, label: 'Read the latest digest (PDF)', kind: 'ghost', icon: 'file' } : null,
@@ -329,11 +398,12 @@ export function homePage(site, ti, list) {
       { href: FEED, label: 'RSS feed', kind: 'rss' },
     ].filter(Boolean),
     compact: true,
+    stripCls: 'strip-wrap-home',
   })}
 ${latestRow(list)}
 <section class="all-posts"><div class="container">
 <div class="all-head"><h2>All VISI Research posts</h2></div>
-<div class="filter-bar">${filters}<a class="btn btn-search" href="/threat-intelligence/#archive">${icon('search', 14)}<span class="btn-label">Search threat intelligence</span></a></div>
+<div class="filter-bar">${filters}<a class="btn btn-search" href="/threat-intelligence/#archive">${icon('search', 14)}<span class="btn-label">Search threat intelligence archive</span></a></div>
 ${grid}
 ${ti?.loaded ? '' : html`<p class="note">Threat intelligence was not loaded into this build, so only detections are listed.</p>`}
 </div></section>`;
@@ -387,12 +457,178 @@ function baselineSample(r, parsed) {
   return panel('Baseline matches', eventsTable(r, { sample, matches: b.matches }, parsed), { aside: plural(b.matches ?? sample.length, 'match', 'matches') });
 }
 
+/**
+ * Matches per recorded test (scenario) of one case: { rows: [{ n, name, matches }], complete }, or null.
+ * The replay's own by_scenario wins; otherwise the saved events are placed by their EventRecordID in the
+ * recorded file (load.mjs scenarioIds), which is complete only when every match was saved.
+ */
+export function scenarioCounts(r, kind) {
+  const prefix = kind === 'true positive' ? 'tp' : 'benign';
+  const file = evidenceFiles(r, kind).find((f) => f.name === `${prefix}-sysmon_linux.log`);
+
+  if (!file) return null;
+  if (Array.isArray(file.by_scenario) && file.by_scenario.length) {
+    return { rows: file.by_scenario.map((x) => ({ n: x?.n, name: str(x?.name), matches: Number(x?.matches) || 0 })), complete: true };
+  }
+
+  const map = r.scenarios?.[kind];
+
+  if (!map) return null;
+
+  const sample = Array.isArray(file.sample) ? file.sample : [];
+  const rows = map.map((x) => ({ n: x.n, name: x.name, matches: sample.filter((e) => e && x.ids.has(String(getField(e, 'EventRecordID') ?? ''))).length }));
+
+  return { rows, complete: sample.length >= (file.matches ?? 0) };
+}
+
 function testList(r, kind) {
   const tests = (Array.isArray(r.recording?.tests) ? r.recording.tests : []).filter((t) => t && t.kind === kind);
 
   if (!tests.length) return '';
 
-  return html`<ol class="tests">${tests.map((t) => html`<li>${str(t.name)}${Number.isFinite(Number(t.sysmon_events)) ? html` <span class="muted">${plural(t.sysmon_events, 'Sysmon event')}</span>` : ''}</li>`)}</ol>`;
+  const counts = scenarioCounts(r, kind === 'true_positive' ? 'true positive' : 'benign');
+  const byN = new Map((counts?.rows ?? []).map((x) => [x.n, x.matches]));
+  const tp = kind === 'true_positive';
+  const cell = (t) => {
+    if (!counts || !byN.has(t.n)) return '';
+    const m = byN.get(t.n);
+
+    if (tp && !m && counts.complete) return html` ${pill('fail', 'not caught')}`;
+    if (tp) return html` ${pill('pass', `${counts.complete ? '' : 'at least '}${plural(m, 'match', 'matches')}`)}`;
+
+    return m ? html` ${pill('fail', plural(m, 'match', 'matches'))}` : html` ${pill('pass', 'no match')}`;
+  };
+
+  return html`<ol class="tests">${tests.map((t) => html`<li>${str(t.name)}${cell(t)}${Number.isFinite(Number(t.sysmon_events)) ? html` <span class="muted">${plural(t.sysmon_events, 'Sysmon event')}</span>` : ''}</li>`)}</ol>${
+    counts && !counts.complete ? html`<p class="note">Only ${tp ? 'the saved matched events' : 'saved events'} could be placed in a step, so counts are a lower bound.</p>` : ''
+  }`;
+}
+
+/** The condition's top-level OR terms ("a or (b and c)" -> ["a", "(b and c)"]), outer brackets removed. */
+export function topLevelOr(condition) {
+  let tokens = (String(condition ?? '').split('|')[0].match(/\(|\)|[^\s()]+/g) ?? []);
+  const wrapped = (t) => {
+    if (t[0] !== '(' || t.at(-1) !== ')') return false;
+    let depth = 0;
+
+    for (let i = 0; i < t.length; i++) {
+      if (t[i] === '(') depth++;
+      if (t[i] === ')') depth--;
+      if (depth === 0 && i < t.length - 1) return false;
+    }
+
+    return true;
+  };
+
+  while (tokens.length > 2 && wrapped(tokens)) tokens = tokens.slice(1, -1);
+
+  const terms = [[]];
+  let depth = 0;
+
+  for (const t of tokens) {
+    if (t === '(') depth++;
+    if (t === ')') depth--;
+    if (depth === 0 && t.toLowerCase() === 'or') terms.push([]);
+    else terms.at(-1).push(t);
+  }
+
+  const text = (t) => t.join(' ').replace(/\( /g, '(').replace(/ \)/g, ')');
+  const out = terms.filter((t) => t.length);
+
+  // "(a or b) and not f": the branches are "(a) and not f" and "(b) and not f".
+  if (out.length === 1 && out[0][0] === '(') {
+    let depth = 0;
+    let end = -1;
+
+    for (let i = 0; i < out[0].length && end < 0; i++) {
+      if (out[0][i] === '(') depth++;
+      if (out[0][i] === ')' && --depth === 0) end = i;
+    }
+
+    const rest = out[0].slice(end + 1);
+
+    if (end > 0 && rest[0]?.toLowerCase() === 'and') {
+      const inner = topLevelOr(text(out[0].slice(0, end + 1)));
+
+      if (inner.length > 1) return inner.map((t) => `${/\s/.test(t) && !wrappedText(t) ? `(${t})` : t} ${text(rest)}`);
+    }
+  }
+
+  return out.map(text);
+}
+
+const wrappedText = (t) => t.startsWith('(') && topLevelOr(t).length === 1 && t.endsWith(')');
+
+/** Saved matched events per top-level branch of the condition; '' for a one-branch rule. */
+function branchTable(parsed, files) {
+  const terms = topLevelOr(parsed.condition);
+  const events = files.flatMap((f) => (Array.isArray(f.sample) ? f.sample.filter((e) => e && typeof e === 'object') : []));
+
+  if (terms.length < 2 || !events.length) return '';
+
+  const total = files.reduce((a, f) => a + (f.matches ?? 0), 0);
+  const rows = terms.map((term, i) => ({ i: i + 1, term, n: events.filter((e) => evaluate({ ...parsed, condition: term }, e).value).length }));
+
+  return html`<h3 class="sub-head">By branch of the condition</h3><div class="table-wrap"><table class="machines branches"><thead><tr><th scope="col">Branch</th><th scope="col">Selections</th><th scope="col">Matched events</th></tr></thead><tbody>${rows.map(
+    (x) => html`<tr><td class="num">${x.i}</td><td class="ev"><code class="wrap">${x.term}</code></td><td class="num">${x.n ? num(x.n) : html`<span class="muted">0</span>`}</td></tr>`,
+  )}</tbody></table></div><p class="note">Worked out by this site from the ${events.length < total ? `${num(events.length)} saved of ${plural(total, 'matched event')}` : plural(events.length, 'matched event')}; an event can satisfy more than one branch.</p>`;
+}
+
+/** The "Not covered" part of a rule: an x_not_covered field, else the description's "Not covered ..." sentences. */
+export function notCovered(rule) {
+  if (rule?.x_not_covered) return str(rule.x_not_covered).replace(/\s+/g, ' ').trim();
+
+  const m = /\bNot covered\b[^:]*:\s*([\s\S]*?)(?=\n\s*(?:Tuning note|[A-Z][a-z]+ note)\b|$)/.exec(String(rule?.description ?? ''));
+
+  return m ? m[1].replace(/\s+/g, ' ').trim() : '';
+}
+
+/** Where the evidence came from: { commit, dirty, image, zircolite } or null. */
+export function evidenceSource(site, r) {
+  const src = r.evidence?.source ?? site.summary?.source ?? null;
+
+  if (!src || typeof src !== 'object') return null;
+
+  const commit = /^[0-9a-f]{40}$/.test(String(src.detections_commit ?? '')) ? String(src.detections_commit) : null;
+  const image = /^ghcr\.io\/visiutrgv\/visi-replay@sha256:[0-9a-f]{64}$/.test(String(src.replay_image ?? '')) ? String(src.replay_image) : null;
+
+  return { commit, dirty: Boolean(src.dirty), image, zircolite: str(src.zircolite) };
+}
+
+/** The scope box under a rule's title: what was and wasn't tested, and what the rule doesn't cover. */
+function coveragePanel(r, { tpFiles, benignFiles, base }) {
+  const tp = scenarioCounts(r, 'true positive');
+  const bn = scenarioCounts(r, 'benign');
+  const ls = r.rule.logsource && typeof r.rule.logsource === 'object' ? r.rule.logsource : {};
+  const source = [str(ls.product), str(ls.category).replaceAll('_', ' ')].filter(Boolean).join(' ').replace(/^linux\b/, 'Linux').replace(/^windows\b/, 'Windows');
+  const tpTotalMatches = tpFiles.reduce((a, f) => a + (f.matches ?? 0), 0);
+  const bnTotal = benignFiles.reduce((a, f) => a + (f.matches ?? 0), 0);
+  const tpSteps = tp ? tp.rows.length : (r.recording?.tests ?? []).filter((t) => t?.kind === 'true_positive').length;
+  const bnSteps = bn ? bn.rows.length : (r.recording?.tests ?? []).filter((t) => t?.kind === 'benign').length;
+  const caught = tp ? tp.rows.filter((x) => x.matches > 0).length : null;
+  const nc = notCovered(r.rule);
+  const tested = [];
+  const untested = [];
+
+  if (tpFiles.length) {
+    tested.push(
+      tp && tp.complete
+        ? `${caught} of ${plural(tpSteps, 'recorded lab emulation step')} caught (${plural(tpTotalMatches, 'match', 'matches')})`
+        : `${tpSteps ? `${plural(tpSteps, 'recorded lab emulation step')}, ` : 'recorded lab emulation, '}${plural(tpTotalMatches, 'match', 'matches')}`,
+    );
+  }
+  if (benignFiles.length) tested.push(`${bnSteps ? plural(bnSteps, 'benign test') : 'benign tests'}, ${plural(bnTotal, 'match', 'matches')}`);
+  if (base.status) tested.push(`benign baseline: ${base.text.replace(/\.$/, '')}`);
+  else untested.push('benign baseline (collection pending)');
+  if (r.splunk) untested.push('the Splunk version (built and planned in CI, not yet run in Splunk)');
+  if (r.s1) untested.push('the SentinelOne query (not yet run in a SentinelOne tenant)');
+
+  return html`<section class="panel coverage" aria-labelledby="coverage-title"><h2 class="section-head" id="coverage-title">Coverage and limitations</h2><ul class="tight">
+${source ? html`<li><strong>Data:</strong> ${source} events; tested on Sysmon for Linux recordings.</li>` : ''}
+<li><strong>Tested (Sigma rule, lab replay):</strong> ${tested.length ? tested.join('; ') : 'not run yet'}.</li>
+${untested.length ? html`<li><strong>Not yet tested:</strong> ${untested.join('; ')}.</li>` : ''}
+${nc ? html`<li><strong>Not covered:</strong> ${nc}</li>` : ''}
+</ul></section>`;
 }
 
 function ciStrip(r) {
@@ -468,7 +704,7 @@ function verdictBox(site, r, status, base) {
   return html`<div class="verdict">
 <div class="verdict-head">${pill(status, overall)}<span class="muted">${site.summary ? `Replay of ${day(site.summary.generated)}` : 'No replay results yet'}</span></div>
 <dl class="verdict-list">
-<dt>Attack data</dt><dd>${tp.length ? html`${pill(tp.every((f) => f.ok) ? 'pass' : 'fail')} <span class="num">${plural(tpTotal(r), 'match', 'matches')}${events ? html` in ${plural(events, 'event')}` : ''}</span>` : html`<span class="muted">not run yet</span>`}</dd>
+<dt>Lab emulation</dt><dd>${tp.length ? html`${pill(tp.every((f) => f.ok) ? 'pass' : 'fail')} <span class="num">${plural(tpTotal(r), 'match', 'matches')}${events ? html` in ${plural(events, 'event')}` : ''}</span>` : html`<span class="muted">not run yet</span>`}</dd>
 <dt>Benign tests</dt><dd>${benign.length ? benignCell(r) : html`<span class="muted">not run yet</span>`}</dd>
 <dt>Baseline</dt><dd>${base.status ? html`${pill(base.status)} <span class="num">${base.text}</span>` : html`<span class="muted">${base.text}</span>`} <a class="m-sub verdict-link" href="/baseline/">What the baseline is</a>${base.optOut ? html`<span class="m-sub wrap">May match up to ${num(base.optOut.allowed)}: ${base.optOut.reason || 'no reason given'}</span>` : ''}</dd>
 <dt>Last CI</dt><dd>${ci ? html`${pill(ci.status)} <a class="m-sub" href="${safeUrl(ci.run.url) ?? '#'}">${day(ci.run.date)}</a>` : html`<span class="muted">no runs yet</span>`}</dd>
@@ -484,7 +720,7 @@ ${text === null ? '' : codeBlock(text, { lang, label: copy, tall: true })}
 </section>`;
 }
 
-export function rulePage(site, r) {
+export function rulePage(site, r, intel = null) {
   const rule = r.rule;
   const parsed = parseDetection(rule.detection);
   const status = ruleStatus(r, site.manifest);
@@ -496,34 +732,43 @@ export function rulePage(site, r) {
   const logsource = rule.logsource && typeof rule.logsource === 'object' ? Object.entries(rule.logsource).map(([k, v]) => `${k}: ${str(v)}`).join(', ') : '';
   const { summary, rest } = splitSummary(rule.description);
 
+  const src = evidenceSource(site, r);
   const facts = html`<dl class="facts">
-<dt>ATT&amp;CK</dt><dd>${techniques(rule).length ? techLinks(rule, site.attackNames) : html`<span class="muted">none tagged</span>`}</dd>
+<dt>ATT&amp;CK</dt><dd>${techniques(rule).length ? techLinks(rule, site.attackNames, intel) : html`<span class="muted">none tagged</span>`}</dd>
 <dt>Tactic</dt><dd>${tactics(rule).join(', ') || '-'}</dd>
 <dt>Level</dt><dd>${str(rule.level) || '-'}</dd>
 <dt>Status</dt><dd>${str(rule.status) || '-'}</dd>
-<dt>Author</dt><dd>${str(rule.author) || '-'}</dd>
+<dt>${ruleOwners(r).length === 1 ? 'Owner' : 'Owners'}</dt><dd class="owners">${people(ruleOwners(r))}</dd>
+<dt>Author</dt><dd>${sigmaAuthors(rule.author).length ? people(sigmaAuthors(rule.author)) : '-'}</dd>
+${r.ai ? html`<dt>Drafted</dt><dd class="ai-drafted">${aiLine(r.ai)}</dd>` : ''}
 <dt>Date</dt><dd>${day(rule.date) || str(rule.date) || '-'}${rule.modified ? html` <span class="muted">modified ${day(rule.modified) || str(rule.modified)}</span>` : ''}</dd>
 <dt>Log source</dt><dd>${logsource || '-'}</dd>
 <dt>Sigma id</dt><dd><code class="wrap">${str(rule.id) || '-'}</code></dd>
+<dt>Tested at</dt><dd>${src?.commit ? html`rules and data <a class="text-link" href="${REPO}/commit/${src.commit}"><code>${src.commit.slice(0, 7)}</code></a>${src.dirty ? html` <span class="muted">with local changes</span>` : ''}` : html`<span class="muted">commit not recorded</span>`}<span class="m-sub wrap">${src?.image ? html`image <code title="${src.image.split('@')[1]}">${src.image.split('@')[1].slice(0, 19)}</code>` : 'replayed natively, not in the image'}</span></dd>
 </dl>`;
 
   const catches = r.evidence
     ? tpFiles.length
-      ? tpFiles.map((f) => html`${fileLine(f, 'true positive')}${eventsTable(r, f, parsed)}`)
+      ? html`${tpFiles.map((f) => html`${fileLine(f, 'true positive')}${eventsTable(r, f, parsed)}`)}${branchTable(parsed, tpFiles)}`
       : html`<p class="muted">The replay saved no attack-data results for this rule.</p>`
     : html`<p class="muted">Not run yet: the replay has not written evidence for this rule.</p>`;
 
   const benign = html`${r.evidence ? (benignFiles.length ? benignFiles.map((f) => fileLine(f, 'benign')) : html`<p class="muted">No benign results saved.</p>`) : html`<p class="muted">Not run yet.</p>`}
-${testList(r, 'benign') ? html`<p class="note">Recorded into the benign file, one after another:</p>${testList(r, 'benign')}` : ''}`;
+${testList(r, 'benign') ? html`<h3 class="sub-head">By benign test</h3>${testList(r, 'benign')}` : ''}`;
 
-  const rerun = codeBlock(
+  const exact = src?.image
+    ? html`<h3 class="sub-head">Exact replay of this result</h3>${codeBlock(`docker run --rm ${src.image} test ${r.slug}`, { lang: 'sh' })}<p class="note">The image built from rules and data commit <code>${src.commit ? src.commit.slice(0, 7) : 'unknown'}</code>, pinned by digest, so it reruns exactly what produced this page.</p><h3 class="sub-head">With the latest rules</h3>`
+    : src?.commit
+      ? html`<p class="note">This result was replayed natively, not in the image. To rerun exactly what produced it, check out rules and data commit <code>${src.commit.slice(0, 7)}</code> and follow the <a class="text-link" href="/replay/">steps without Docker</a>:</p>${codeBlock(`git clone https://github.com/visiutrgv/visi-detections.git\ngit -C visi-detections checkout ${src.commit}`, { lang: 'sh' })}<h3 class="sub-head">With the latest rules</h3>`
+      : '';
+  const rerun = html`${exact}${codeBlock(
     `docker run --rm ${IMAGE} test ${r.slug}\n\n# Run this rule over your own Sysmon for Linux log (one XML event per line). Nothing is uploaded.\ndocker run --rm -v "$PWD:/logs:ro" ${IMAGE} scan /logs/sysmon.log --rule ${r.slug}`,
     { lang: 'sh' },
-  );
+  )}`;
 
   const ci = lastCi(r);
   const sigmaStatus = status
-    ? html`${pill(status)} Replayed by this site${site.summary ? html` on ${day(site.summary.generated)}` : ''}: ${plural(tpTotal(r), 'attack match', 'attack matches')}, ${plural(benignFiles.reduce((a, f) => a + (f.matches ?? 0), 0), 'benign match', 'benign matches')}.`
+    ? html`${pill(status)} Replayed in the lab by this site${site.summary ? html` on ${day(site.summary.generated)}` : ''}: ${plural(tpTotal(r), 'lab emulation match', 'lab emulation matches')}, ${plural(benignFiles.reduce((a, f) => a + (f.matches ?? 0), 0), 'benign match', 'benign matches')}.`
     : html`${pill(null)} Not replayed yet.`;
   const queries = html`<section class="panel" id="queries" aria-labelledby="queries-title"><h2 class="section-head" id="queries-title">Queries</h2>
 ${querySection({ id: 'sigma', name: 'Sigma', path: r.file, text: r.source ?? '', lang: 'yaml', status: sigmaStatus, copy: 'Copy Sigma' })}
@@ -534,7 +779,7 @@ ${querySection({
   text: r.splunk ? (r.splunk.text ?? '') : null,
   lang: 'yaml',
   status: r.splunk
-    ? html`${ci ? pill(ci.status, `CI ${ci.status}`) : pill(null, 'no CI runs yet')} Tested with Splunk's contentctl in the detections workflow on every change.`
+    ? html`${pill('open', 'not yet run in Splunk')} Built and planned with Splunk's contentctl in the detections workflow; not yet run in Splunk.`
     : html`<span class="muted">No Splunk version yet.</span>`,
   copy: 'Copy Splunk',
 })}
@@ -551,11 +796,12 @@ ${querySection({
 </section>`;
 
   const main = html`<div class="rule-main">
-${panel('What it catches', html`${catches}${testList(r, 'true_positive') ? html`<p class="note">The attack emulation recorded these steps:</p>${testList(r, 'true_positive')}` : ''}`, { id: 'evidence' })}
+${panel('What it catches', html`${catches}${testList(r, 'true_positive') ? html`<h3 class="sub-head">By lab emulation step</h3>${testList(r, 'true_positive')}` : ''}`, { id: 'evidence' })}
 ${panel('Benign tests', benign)}
 ${baselineSample(r, parsed)}
 ${queries}
 ${panel('Rerun it', html`${rerun}<p class="note">The <a class="text-link" href="/replay/">replay page</a> has the way to run it without Docker.</p>`, { id: 'rerun' })}
+${groupsPanel(rule, intel)}
 ${rest.length || fps.length || refs.length ? html`<section class="panel prose" id="background"><h2 class="section-head">Background</h2>${rest.map((p) => html`<p>${p}</p>`)}
 ${fps.length ? html`<h3>Known false positives</h3><ul class="tight">${fps.map((f) => html`<li>${str(f)}</li>`)}</ul>` : ''}
 ${refs.length ? html`<h3>References</h3><ul class="tight refs">${refs.map((u) => html`<li><a class="text-link" href="${u}">${u}</a></li>`)}</ul>` : ''}
@@ -569,18 +815,18 @@ ${panel('Upstream', upstreamList(r, site.upstreamChecked))}
 ${panel('Downloads', downloads(r), { id: 'downloads' })}
 </aside>`;
 
-  const label = status ? (status === 'pass' ? 'passing' : 'failing') : 'not run yet';
+  const label = status ? (status === 'pass' ? 'passes lab replay' : 'fails lab replay') : 'not run yet';
   const jump = html`<nav class="jump" aria-label="On this page"><a class="btn btn-ghost btn-jump" href="#evidence">Evidence</a><a class="btn btn-ghost btn-jump" href="#queries">Queries</a><a class="btn btn-ghost btn-jump" href="#downloads">Downloads</a></nav>`;
 
   return html`${articleHero({
     trail: [['/detections/', 'Detections'], [null, r.slug]],
-    meta: [{ label: 'Detection' }, { label, tone: status === 'pass' ? 'ok' : status === 'fail' ? 'bad' : 'off' }, rule.level ? { icon: 'shield', text: `${str(rule.level)} level` } : null, rule.author ? { icon: 'person', text: str(rule.author) } : null, rule.date ? { icon: 'calendar', text: day(String(rule.date).replaceAll('/', '-')) || str(rule.date) } : null],
+    meta: [{ label: 'Detection' }, { label, tone: status === 'pass' ? 'ok' : status === 'fail' ? 'bad' : 'off' }, r.ai ? { label: 'AI-drafted', tone: 'off' } : null, rule.level ? { icon: 'shield', text: `${str(rule.level)} level` } : null, { icon: 'person', text: html`<span class="owners">${people(ownersOf(r))}</span>` }, rule.date ? { icon: 'calendar', text: day(String(rule.date).replaceAll('/', '-')) || str(rule.date) } : null],
     title: str(rule.title) || r.slug,
     lede: summary || null,
     after: jump,
     media: verdictBox(site, r, status, base),
   })}
-${sheet(html`<div class="rule-grid">${main}${rail}</div>`)}`;
+${sheet(html`${coveragePanel(r, { tpFiles, benignFiles, base })}<div class="rule-grid">${main}${rail}</div>`)}`;
 }
 
 /* --------------------------------------------------------- baseline page */
@@ -597,10 +843,20 @@ function byFormat(chunks) {
 export function baselinePage(site) {
   const m = site.manifest;
   const t = m?.totals;
-  const head = pageHero({ title: 'Benign baseline', blurb: 'One shared body of ordinary activity that every rule is replayed against. A rule passes only if it stays at or under the allowed number of matches on all of it.', current: '/baseline/' });
+  const pending = !t?.chunks;
+  const head = pageHero({
+    title: 'Benign baseline',
+    blurb: pending
+      ? 'One shared body of ordinary activity that every rule will be replayed against. Once it is collected, a rule passes only if it stays at or under the allowed number of matches on all of it.'
+      : 'One shared body of ordinary activity that every rule is replayed against. A rule passes only if it stays at or under the allowed number of matches on all of it.',
+    current: '/baseline/',
+  });
+  const status = pending
+    ? html`<section class="panel status-panel" aria-labelledby="baseline-status"><h2 class="section-head" id="baseline-status">Status ${pill('skip', 'Collection pending')}</h2><p>No baseline chunks are published yet. Until the first one is, rules are tested only against their own recorded lab emulations and benign tests, and rule pages say "collection pending".</p></section>`
+    : '';
 
   if (!m) {
-    return html`${head}${sheet(panel('Not collected yet', html`<p>The baseline manifest (<code>baseline/manifest.yml</code> in visi-detections) does not exist yet, so no rule has been replayed against a baseline. Rule pages say "baseline not collected yet" until it does.</p>`))}`;
+    return html`${head}${sheet(panel(html`Status ${pill('skip', 'Collection pending')}`, html`<p>The baseline manifest (<code>baseline/manifest.yml</code> in visi-detections) does not exist yet, so no rule has been replayed against a baseline. Rule pages say "collection pending" until it does.</p>`))}`;
   }
 
   const hosts = m.hosts.length
@@ -624,6 +880,7 @@ export function baselinePage(site) {
   );
 
   return html`${head}${sheet(html`
+${status}
 ${m.about ? html`<section class="panel prose"><h2 class="section-head">What it is</h2>${paragraphs(m.about)}</section>` : ''}
 <div class="dash-main"><div class="tiles">
 ${tile('Events', t.chunks ? num(t.events) : 'none yet', byFormat(m.chunks))}
@@ -644,15 +901,30 @@ ${m.chunks.length ? panel('Download it', html`${how}<p class="note">Each chunk i
 
 /* ------------------------------------------------------------ static pages */
 
+/** The pinned command for the results on this site, from the replay's evidence. */
+function exactReplay(site) {
+  const pin = site.pin;
+
+  if (pin?.image) {
+    return html`${codeBlock(`docker run --rm ${pin.image} test`, { lang: 'sh' })}<p class="note">The results on these pages came from this image, pinned by digest: rules and data commit <a class="text-link" href="${REPO}/commit/${pin.commit ?? ''}"><code>${pin.commit ? pin.commit.slice(0, 7) : 'unknown'}</code></a>, Zircolite <code>${(pin.zircolite || site.zircoliteSha).slice(0, 12)}</code>. Each rule page has its own command. The plain image name above runs the latest rules instead.</p>`;
+  }
+  if (pin?.commit) {
+    return html`<p>The results on these pages were replayed natively from rules and data commit <a class="text-link" href="${REPO}/commit/${pin.commit}"><code>${pin.commit.slice(0, 7)}</code></a> with Zircolite <code>${(pin.zircolite || site.zircoliteSha).slice(0, 12)}</code>, not in the image. To rerun exactly that, use the steps without Docker below with <code>git checkout ${pin.commit.slice(0, 12)}</code>.</p>`;
+  }
+
+  return html`<p class="muted">The replay behind these pages did not record its rules commit or image, so only the latest rules can be rerun.</p>`;
+}
+
 export function replayPage(site) {
   const sha = site.zircoliteSha;
 
   return html`${pageHero({ title: 'Rerun it', blurb: 'Check our results on your own machine, or run our rules over your own logs.', current: '/replay/' })}${sheet(html`
-${panel('Replay our tests', html`${codeBlock(`docker run --rm ${IMAGE} test`, { lang: 'sh' })}<p class="note">Replays every rule over its recorded attack data, its benign tests and the benign baseline, then prints a table of results. Add rule names after <code>test</code> to run only those. The image is built from <a class="text-link" href="${REPO}">visi-detections</a> on every push to main.</p>`)}
+${panel('Replay our tests', html`${codeBlock(`docker run --rm ${IMAGE} test`, { lang: 'sh' })}<p class="note">Replays every rule over its recorded lab emulation, its benign tests and the benign baseline (once collected), then prints a table of results. Add rule names after <code>test</code> to run only those. The image is built from <a class="text-link" href="${REPO}">visi-detections</a> on every push to main, tagged <code>latest</code> and by commit: <code>sha-</code> followed by the short or the full commit hash.</p>`)}
+${panel('Rerun a published result exactly', exactReplay(site))}
 ${panel('Scan your own logs', html`${codeBlock(`docker run --rm -v "$PWD:/logs:ro" ${IMAGE} scan /logs/sysmon.log\n\n# One rule only\ndocker run --rm -v "$PWD:/logs:ro" ${IMAGE} scan /logs/sysmon.log --rule linux_xmrig_style_miner_execution`, { lang: 'sh' })}<p class="note">Takes Sysmon for Linux logs with one XML event per line, plain or gzip. Prints which rules fired and the key fields of the matching events. It reads the files read-only and never uploads anything.</p>`)}
 ${panel('Without Docker', html`${codeBlock(`git clone https://github.com/visiutrgv/visi-detections.git
 cd visi-detections
-git clone https://github.com/wagga40/Zircolite.git /tmp/zircolite
+${site.pin?.commit ? `# The rules and data these pages were built from (leave out for the latest)\ngit checkout ${site.pin.commit}\n` : ''}git clone https://github.com/wagga40/Zircolite.git /tmp/zircolite
 git -C /tmp/zircolite checkout ${sha}
 python3 -m venv /tmp/zv
 /tmp/zv/bin/pip install /tmp/zircolite pyyaml
@@ -668,7 +940,7 @@ python3 -m venv /tmp/zv
 export function methodologyPage() {
   return html`${pageHero({ title: 'Methodology', blurb: 'How the test data is made, and what the results do and do not show.', current: '/methodology/' })}${sheet(html`
 <div class="prose-grid">
-<section class="panel prose"><h2 class="section-head">Recording attacks</h2>
+<section class="panel prose"><h2 class="section-head">Recording lab emulations</h2>
 <p>Each rule has an emulation: a list of steps, in the style of Atomic Red Team tests, that reproduces what the endpoint sees during the attack. That means process names, command lines, file paths and process trees.</p>
 <p>The emulations never run real malware. A miner is <code>/bin/sleep</code> copied under a miner's name; a backdoor is a harmless script saved where the real one would be. The emulation file is published next to the rule, so anyone can record it again.</p>
 <p>Steps run on a disposable Debian 13 virtual machine with Sysmon for Linux and auditd, on a network with no internet access. The machine goes back to a clean snapshot before each recording.</p>
@@ -681,25 +953,49 @@ export function methodologyPage() {
 <p>Benign tests check the edges we thought of. They do not prove the rule is quiet on everything else.</p>
 </section>
 <section class="panel prose"><h2 class="section-head">The benign baseline</h2>
-<p>The <a class="text-link" href="/baseline/">baseline</a> is a larger, shared body of ordinary activity from lab hosts running scripted workloads. Every rule is replayed against all of it. Its size is stated as events, hours and hosts, so "0 hits" always comes with "out of how much".</p>
+<p>The <a class="text-link" href="/baseline/">baseline</a> is a larger, shared body of ordinary activity from lab hosts running scripted workloads. Once it is collected, every rule will be replayed against all of it. Its size is stated as events, hours and hosts, so "0 hits" always comes with "out of how much".</p>
 <p>Lab workloads are not production. A rule with no baseline hits can still be noisy somewhere else, and we say "0 hits in N events", never "no false positives".</p>
 </section>
 <section class="panel prose"><h2 class="section-head">How results are produced</h2>
 <p><a class="text-link" href="https://github.com/wagga40/Zircolite">Zircolite</a>, at a pinned commit, runs each Sigma rule over the recorded files. CI does this on every change to visi-detections, and this site does it again for each new visi-detections commit before it rebuilds (the site itself rebuilds every hour for fresh threat intelligence). The pages show that replay's output, not a hand-written summary.</p>
-<p>The Splunk versions are tested separately in CI with Splunk's own contentctl. The SentinelOne versions are converted from the Sigma rules and have not yet been tested on a SentinelOne tenant.</p>
+<p>The Splunk versions are built and planned in CI with Splunk's contentctl; the Splunk test run is not yet enabled. The SentinelOne versions are converted from the Sigma rules and have not yet been tested on a SentinelOne tenant.</p>
 <p>The marked text in "What it catches" is worked out by this site from the rule and the matched event, to show which part of the rule matched. Zircolite decides whether an event matches; the marking does not.</p>
 </section>
 </div>`)}`;
 }
 
-export function licensePage() {
+const ISC_NOTICE = `Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.`;
+
+/** The terms of the data the intel pages show, and the map's notices. */
+function thirdPartyData(intel) {
+  const m = intel.meta;
+  const attackTerms = safeUrl(m.attack?.terms);
+  const mispLicense = safeUrl(m.misp?.license_url);
+
+  return html`<section class="panel prose" id="third-party"><h2 class="section-head">Third-party data</h2>
+<ul class="tight">
+<li>MITRE ATT&amp;CK${m.attack?.version ? ` ${m.attack.version}` : ''}: ${m.attack?.attribution ?? 'The MITRE Corporation.'}${attackTerms ? html` <a class="text-link" href="${attackTerms}">Terms of use</a>` : ''}</li>
+<li>MISP Galaxy threat-actor data: dual-licensed CC0-1.0 or BSD-2-Clause.${mispLicense ? html` <a class="text-link" href="${mispLicense}">License</a>` : ''}</li>
+<li>CISA Known Exploited Vulnerabilities catalog: a U.S. Government work, public domain in the U.S.</li>
+<li>Map shapes: Natural Earth, public domain, through the world-atlas package${intel.geoVersion ? ` ${intel.geoVersion}` : ''}, under the ISC license below.</li>
+</ul>
+<h3 class="sub-head">world-atlas</h3>
+<p>Copyright 2013-2019 Michael Bostock</p>
+${ISC_NOTICE.split('\n\n').map((p) => html`<p>${p}</p>`)}
+</section>`;
+}
+
+export function licensePage(site = null, intel = null) {
   return html`${pageHero({ title: 'License', strip: false })}${sheet(html`<section class="panel prose">
 <p>The rules, tools and recorded data in <a class="text-link" href="${REPO}">visi-detections</a> are licensed under the <a class="text-link" href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>. See its <a class="text-link" href="${REPO}/blob/main/LICENSE">LICENSE</a> file.</p>
 <p>Data copied or derived from <a class="text-link" href="https://github.com/splunk/attack_data">splunk/attack_data</a> keeps that project's Apache-2.0 license and is marked where it is used.</p>
 <p>The pages on this site are built from that repository, so the rules, queries and events shown here are under the same license. You may use them, change them and share them, including commercially, as long as you keep the license and notices.</p>
-<p>Threat intelligence digests and reports are published by VISI as TLP:CLEAR: free to share without restriction.</p>
+<p>Threat intelligence digests and reports are marked TLP:CLEAR: they may be shared publicly. TLP covers disclosure only; copyright and the terms of the source feeds still apply.</p>
 <p>The Plus Jakarta Sans typeface is used under the SIL Open Font License (<a class="text-link" href="/fonts/OFL.txt">OFL.txt</a>). Card artwork is drawn by this site's build; it is not photography.</p>
-</section>`)}`;
+</section>
+${intel ? thirdPartyData(intel) : ''}`)}`;
 }
 
 export function notFoundPage() {
@@ -719,28 +1015,68 @@ function archiveAttrs(kind, date, search) {
   return ` data-archive-item data-kind="${kind}" data-date="${esc(date)}" data-month="${esc(monthOf(date))}" data-search="${esc(`${search} ${date} ${day(date)} ${monthName.format(new Date(`${date}T00:00:00Z`))}`.toLowerCase().replace(/\s+/g, ' '))}"`;
 }
 
-function digestCard(d, size = 'sm', archive = false) {
-  const p = { kind: 'digest', seed: d.date, href: d.pdf ?? '#archive', title: d.title, desc: '', date: d.date, meta: [d.indicators !== null ? { icon: 'grid', text: `${num(d.indicators)} indicators` } : null, d.author ? { icon: 'person', text: `Prepared by ${d.author}` } : null] };
-  const extra = html`${d.summary ? html`<p class="hcard-desc">${d.summary}</p>` : ''}<p class="downloads-row">${dl(d.pdf, 'PDF', kb(d.pdfKb), { download: false })}${dl(d.csv, 'CSV', kb(d.csvKb))}${dl(d.stix, 'STIX 2.1', kb(d.stixKb))}${d.s1.map((s, i) => dl(s.url, d.s1.length > 1 ? `SentinelOne ${i + 1}/${d.s1.length}` : 'SentinelOne', kb(s.kb), { title: d.s1.length > 1 ? `SentinelOne IOC import file ${i + 1} of ${d.s1.length} (CSV, under its 1 MB upload limit)` : 'SentinelOne IOC import file (CSV)' }))}</p>`;
+/** A digest's PDF, CSV, STIX and numbered SentinelOne files, together. */
+function digestDownloads(d) {
+  return html`<p class="downloads-row">${dl(d.pdf, 'PDF', kb(d.pdfKb), { download: false })}${dl(d.csv, 'CSV', kb(d.csvKb))}${dl(d.stix, 'STIX 2.1', kb(d.stixKb))}${d.s1.map((s, i) => dl(s.url, d.s1.length > 1 ? `SentinelOne ${i + 1}/${d.s1.length}` : 'SentinelOne', kb(s.kb), { title: d.s1.length > 1 ? `SentinelOne IOC import file ${i + 1} of ${d.s1.length} (CSV, under its 1 MB upload limit)` : 'SentinelOne IOC import file (CSV)' }))}</p>`;
+}
+
+function weeklyDownloads(w) {
+  return html`<p class="downloads-row">${dl(w.pdf, 'PDF', kb(w.pdfKb), { download: false })}${dl(w.zip, "All of the week's IoCs (ZIP)", kb(w.zipKb, { mb: true }), { title: 'Every indicator of the week: CSV, STIX 2.1 and SentinelOne files in one ZIP' })}</p>`;
+}
+
+/** How a digest's headline was counted and scored, and any correction to its files: { method, version, note }. */
+export function digestMethod(score, d) {
+  const v = versionFor(score, d.date);
+  const sel = score.versions.find((x) => x.selection.id === d.selection)?.selection ?? v.selection;
+  const ver = d.scoreVersion ? score.versions.find((x) => x.version === d.scoreVersion) ?? v : v;
+  const note = digestNote(score, d.date);
+
+  return { method: sel.label, version: ver.scored ? `VISI score v${ver.version}` : null, note: note?.note ?? null };
+}
+
+function methodLine(m) {
+  return html`<p class="method"><span>${m.method}</span>${m.version ? html`<span><a class="text-link" href="#score">${m.version}</a></span>` : ''}</p>${m.note ? html`<p class="method-note"><strong>Note:</strong> ${m.note}</p>` : ''}`;
+}
+
+function digestCard(d, size = 'sm', archive = false, score = null) {
+  const p = { kind: 'digest', seed: d.date, href: d.pdf ?? '#archive', title: d.title, desc: '', date: d.date, meta: [d.indicators !== null ? { icon: 'grid', text: `${num(d.indicators)} indicators` } : null, d.author ? { icon: 'person', text: html`Prepared by ${person(d.author)}` } : null] };
+  const extra = html`${d.summary ? html`<p class="hcard-desc">${d.summary}</p>` : ''}${score ? methodLine(digestMethod(score, d)) : ''}${digestDownloads(d)}`;
 
   return hcard(p, { size, extra, attrs: !archive ? '' : archiveAttrs('digest', d.date, `${d.title} ${d.summary} ${d.author} daily ioc digest`) });
 }
 
-function weeklyCard(w, size = 'sm', archive = false) {
-  const p = { kind: 'weekly', seed: w.date, href: w.pdf ?? '#weekly-reports', title: w.title, desc: '', date: w.date, meta: [w.indicators !== null ? { icon: 'grid', text: `${num(w.indicators)} indicators` } : null] };
-  const extra = html`${w.summary ? html`<p class="hcard-desc">${w.summary}</p>` : ''}<p class="downloads-row">${dl(w.pdf, 'PDF', kb(w.pdfKb), { download: false })}${dl(w.zip, "All of the week's IoCs (ZIP)", kb(w.zipKb, { mb: true }), { title: 'Every indicator of the week: CSV, STIX 2.1 and SentinelOne files in one ZIP' })}</p>`;
+function weeklyCard(w, size = 'sm', archive = false, score = null) {
+  const p = { kind: 'weekly', seed: w.date, href: w.pdf ?? '#weekly-reports', title: w.title, desc: '', date: w.date, meta: [w.indicators !== null ? { icon: 'grid', text: `${num(w.indicators)} indicators` } : null, w.author ? { icon: 'person', text: html`Prepared by ${person(w.author)}` } : null] };
+  const note = score ? weeklyNote(score, w.date) : null;
+  const extra = html`${w.summary ? html`<p class="hcard-desc">${w.summary}</p>` : ''}${note ? html`<p class="method-note"><strong>Note:</strong> ${note.note}</p>` : ''}${weeklyDownloads(w)}`;
 
   return hcard(p, { size, extra, attrs: !archive ? '' : archiveAttrs('weekly', w.date, `${w.title} ${w.summary} weekly threat report`) });
 }
 
+/** The VISI score section: the current version from the config, then the earlier ones. */
+function scoreSection(score, latestDate) {
+  const cur = currentVersion(score);
+  const inUse = latestDate && latestDate >= cur.from;
+  const older = [...score.versions].reverse().filter((v) => v !== cur);
+
+  return html`<section class="ti-section" id="score" aria-labelledby="score-title">
+<div class="ti-head"><h2 id="score-title">VISI score</h2><span class="label">v${cur.version}</span></div>
+<p>Our 0 to 100 rating of each indicator, printed in the digests and written to every download. VISI score v${cur.version} applies ${inUse ? `from the ${apDay(cur.from)} digest on` : `from the ${apDay(cur.from)} digest; files published before then use an earlier version, listed below`}. ${scoreExplanation(cur)}</p>
+<h3 class="sub-head">Earlier versions</h3>
+<ul class="tight versions">${older.map((v) => html`<li><strong>${v.scored ? `v${v.version}` : 'Before the score'}</strong>, digests ${v.to ? `${apDay(v.from)} to ${apDay(v.to)}` : span(v)}: ${scoreExplanation(v)}</li>`)}</ul>
+<p class="note">Each digest in the archive names how it was counted and scored, with a note where its download files differ from its headline. The versions are also published as <a class="text-link" href="/visi-score.json">visi-score.json</a>, a copy of the file the digest worker scores from.</p>
+</section>`;
+}
+
 function reportCard(r, size = 'sm', archive = false) {
-  const p = { kind: 'report', seed: r.slug, href: `/threat-intelligence/${r.slug}/`, title: r.title, desc: '', date: r.date, image: r.image, meta: [r.author ? { icon: 'person', text: r.author } : null, { icon: 'clock', text: `${r.minutes} min read` }] };
+  const p = { kind: 'report', seed: r.slug, href: `/threat-intelligence/${r.slug}/`, title: r.title, desc: '', date: r.date, image: r.image, meta: [r.author ? { icon: 'person', text: person(r.author) } : null, { icon: 'clock', text: `${r.minutes} min read` }] };
   const extra = r.description ? html`<p class="hcard-desc">${r.description}</p>` : '';
 
   return hcard(p, { size, extra, attrs: !archive ? '' : archiveAttrs('report', r.date, `${r.title} ${r.description} ${r.author} ${r.tags.join(' ')} highlighted report weekly`) });
 }
 
 export function tiPage(ti) {
+  const score = ti?.score;
   const hero = (latest) =>
     pageHero({
       title: 'VISI Threat Intelligence',
@@ -760,70 +1096,81 @@ export function tiPage(ti) {
 
   const { digests, weeks, reports } = ti;
   const latest = digests[0] ?? null;
-  const recent = digests.slice(0, 30);
+  // Averages only over digests counted the current way: before Dec. 12, 2026 a digest counted
+  // URLhaus URLs only (feed score 70+), so mixing them would understate the daily volume.
+  const since = currentSelectionSince(score);
+  const curSel = currentVersion(score).selection;
+  const oldSel = score.versions.filter((v) => v.selection.id !== curSel.id).at(-1) ?? null;
+  const recent = digests.filter((d) => d.date >= since).slice(0, 30);
   const recentTotal = recent.reduce((a, d) => a + (d.indicators ?? 0), 0);
-  const recentAvg = recent.length ? Math.floor(recentTotal / recent.length) : 0;
+  const recentAvg = recent.length ? Math.round(recentTotal / recent.length) : 0;
   const archiveSize = digests.length + reports.length + weeks.length;
   const months = [...new Set([...digests, ...reports, ...weeks].map((x) => monthOf(x.date)))].sort().reverse();
 
   const toc = [
     ['subscribe', 'Get it by email'],
     ['weekly-reports', 'Weekly reports'],
-    ['highlighted-reports', 'Highlighted reports'],
-    ['archive', 'Archive'],
+    reports.length ? ['highlighted-reports', 'Highlighted reports'] : null,
     ['feeds', 'Feeds and downloads'],
+    ['score', 'VISI score'],
+    ['archive', 'Archive'],
     ['about', 'About this work'],
   ].filter(Boolean);
 
   const stats = latest
     ? statStrip([
         [num(latest.indicators ?? 0), `Indicators in the latest digest, ${day(latest.date)}`],
-        [num(recentTotal), `High-scoring indicators across the last ${recent.length} digests`],
-        [num(recentAvg), 'Average indicators per day over the same period'],
+        [num(recentTotal), `Indicators across the ${recent.length} digests since ${apDay(since)} (${curSel.label.replace(/^All/, 'all')})`],
+        [num(recentAvg), `Average per day since ${apDay(since)}; earlier digests counted URLhaus URLs only`],
         [num(archiveSize), 'Digests and reports in the archive, all TLP:CLEAR'],
       ])
     : '';
 
+  const feeds = html`<section class="ti-section" id="feeds" aria-labelledby="feeds-title">
+<h2 id="feeds-title">Feeds and downloads</h2>
+<div class="feeds">
+<a class="feed" href="${FEED}"><span class="feed-icon">${icon('rss', 18)}</span><span><strong>RSS feed</strong><small>New digests in your feed reader as they are published.</small></span></a>
+<div class="feed"><span class="feed-icon">${icon('file', 18)}</span><span><strong>CSV, STIX 2.1 and SentinelOne</strong><small>Every indicator a digest counts, for spreadsheets, SIEM lookups and threat intelligence platforms, plus files ready for SentinelOne's IOC import. SentinelOne takes up to 1 MB per upload, so a busy day comes in numbered parts: upload each one. Linked on each digest, kept for the last 30.</small></span></div>
+<a class="feed" href="#score"><span class="feed-icon">${icon('grid', 18)}</span><span><strong>VISI score</strong><small>Our 0 to 100 rating, in the PDF and every download: how it is worked out, and which version each digest used.</small></span></a>
+<a class="feed" href="${HUB}/feed"><span class="feed-icon">${icon('shield', 18)}</span><span><strong>TAXII 2.1 and firewall blocklists</strong><small>Pull the indicators into your SIEM, threat intelligence platform or firewall automatically. Free with an API key.</small></span></a>
+</div>
+</section>
+${scoreSection(score, latest?.date)}`;
+
   const main = html`<div class="ti-intro"><h2 class="statement">Indicators you can act on, every morning</h2>
-<p>Each daily digest covers the 24 hours ending at 7:00 a.m. Central: indicators from Abuse.ch URLhaus, ThreatFox and AlienVault with a <a class="text-link" href="#score">VISI score</a> of 55 or more, the most common malware tags, and the sectors those families have targeted before. Highlighted reports add analysis from VISI student analysts, reviewed by an experienced analyst.</p></div>
+<p>Each daily digest covers the 24 hours ending at 7:00 a.m. Central: indicators from Abuse.ch URLhaus, ThreatFox and AlienVault with a <a class="text-link" href="#score">VISI score</a> of ${currentVersion(score).min_score} or more, the most common malware tags, and the sectors those families have targeted before.${reports.length ? ' Highlighted reports add analysis from VISI student analysts, reviewed by an experienced analyst.' : ''}</p></div>
 ${stats}
 <section class="ti-section" id="subscribe" aria-labelledby="subscribe-title">
 <div class="ti-head"><h2 id="subscribe-title">Get it by email</h2><span class="label">TLP:CLEAR</span></div>
 <p>The daily digest arrives around 8:00 Central with the key numbers, exploited vulnerabilities, recommended actions and highlighted indicators. The weekly report arrives Monday mornings. Both come with the full PDF attached, and both are free. After you confirm, you can pick the technology you run, and we'll email you as soon as CISA adds an exploited vulnerability in it.</p>
 <div class="form-panel">${subscribeForm()}
-<p class="field-note">We email you a link to confirm; nothing is sent until you click it. Your address is all we keep, and the one-click unsubscribe in every email deletes it. <a class="text-link" href="${MAIN}/privacy/">Privacy</a></p></div>
+<p class="field-note">We email you a link to confirm; nothing is sent until you click it. We keep your address, when you confirmed, which issues we've sent you and any technology you pick; the one-click unsubscribe in every email deletes all of it. <a class="text-link" href="${MAIN}/privacy/">Privacy</a></p></div>
 </section>
 <section class="ti-section" id="weekly-reports" aria-labelledby="weekly-reports-title">
 <div class="ti-head"><h2 id="weekly-reports-title">Weekly reports</h2><span class="label">TLP:CLEAR</span></div>
 <p>Every Monday: the week's trends in charts, the malware families and exploited vulnerabilities that mattered, the week in security news, and one download with every indicator of the week. <a class="text-link" href="${subscribeHref('weekly')}">Get the weekly report by email</a>.</p>
-${weeks.length ? html`<div class="card-list">${weeks.slice(0, 2).map((w) => weeklyCard(w, 'lg'))}</div>` : html`<p class="empty">No weekly reports yet. The first one appears here on a Monday morning.</p>`}
+${score.weekly_total ? html`<p class="note">${score.weekly_total}</p>` : ''}
+${weeks.length ? html`<div class="card-list">${weeks.slice(0, 2).map((w) => weeklyCard(w, 'lg', false, score))}</div>` : html`<p class="empty">No weekly reports yet. The first one appears here on a Monday morning.</p>`}
+${reports.length ? '' : html`<p class="note" id="highlighted-reports">Highlighted reports, written by VISI student analysts and reviewed by an experienced analyst, will appear on this page once the first one is published.</p>`}
 </section>
-<section class="ti-section" id="highlighted-reports" aria-labelledby="highlighted-reports-title">
+${reports.length ? html`<section class="ti-section" id="highlighted-reports" aria-labelledby="highlighted-reports-title">
 <div class="ti-head"><h2 id="highlighted-reports-title">Highlighted reports</h2><span class="label">TLP:CLEAR</span></div>
 <p>Weekly reports written by VISI student analysts and reviewed by an experienced analyst. Each one has a PDF you can download and share.</p>
-${reports.length ? html`<div class="card-list">${reports.slice(0, 3).map((r) => reportCard(r, 'lg'))}</div>` : html`<p class="empty">No highlighted reports yet. The first one appears here when it is published.</p>`}
-</section>
+<div class="card-list">${reports.slice(0, 3).map((r) => reportCard(r, 'lg'))}</div>
+</section>` : ''}
+${feeds}
 <section class="ti-section" id="archive" aria-labelledby="archive-title">
 <div class="ti-head"><h2 id="archive-title">Archive</h2><span class="label">TLP:CLEAR</span></div>
-<p>Every digest and report published here. Search by malware family, feed tag, date or author.</p>
+<p>Every digest and report published here. Search by malware family, feed tag, date or author. ${oldSel ? `Each digest says how it was counted: up to ${apDay(oldSel.to)}, ${oldSel.selection.label}; from ${apDay(since)}, ${curSel.label.replace(/^All/, 'all')}.` : ''}</p>
 <form class="ti-filters" role="search" data-ti-filters hidden>
 <label class="ti-search"><span class="visually-hidden">Search threat intelligence</span>${icon('search', 16)}<input type="search" name="q" placeholder="Search, e.g. mirai, SmartLoader, Nov 28" autocomplete="off"></label>
-<label><span class="visually-hidden">Type</span><select name="type"><option value="">All types</option><option value="weekly">Weekly reports</option><option value="digest">Daily digests</option><option value="report">Highlighted reports</option></select></label>
+<label><span class="visually-hidden">Type</span><select name="type"><option value="">All types</option><option value="weekly">Weekly reports</option><option value="digest">Daily digests</option>${reports.length ? html`<option value="report">Highlighted reports</option>` : ''}</select></label>
 <label><span class="visually-hidden">Month</span><select name="month"><option value="">All months</option>${months.map((m) => html`<option value="${m}">${monthName.format(new Date(`${m}-01T00:00:00Z`))}</option>`)}</select></label>
 </form>
 <div class="count-row"><p class="meta-count" data-ti-count aria-live="polite"></p><button type="button" class="btn btn-small" data-ti-clear hidden>Clear filters</button></div>
-${archiveSize ? html`<div class="card-list archive" data-ti-archive>${weeks.map((w) => weeklyCard(w, 'sm', true))}${reports.map((r) => reportCard(r, 'sm', true))}${digests.map((d) => digestCard(d, 'sm', true))}</div>
+${archiveSize ? html`<div class="card-list archive" data-ti-archive>${weeks.map((w) => weeklyCard(w, 'sm', true, score))}${reports.map((r) => reportCard(r, 'sm', true))}${digests.map((d) => digestCard(d, 'sm', true, score))}</div>
 <p class="empty" data-ti-empty hidden>Nothing matches that search. Try a malware family, a feed tag or a date.</p>
 <div class="more-row"><button class="btn btn-ghost" type="button" data-ti-more hidden><span class="btn-label">Show more</span></button></div>` : html`<p class="empty">The first digest appears here after 7:00 a.m. Central.</p>`}
-</section>
-<section class="ti-section" id="feeds" aria-labelledby="feeds-title">
-<h2 id="feeds-title">Feeds and downloads</h2>
-<div class="feeds">
-<a class="feed" href="${FEED}"><span class="feed-icon">${icon('rss', 18)}</span><span><strong>RSS feed</strong><small>New digests in your feed reader as they are published.</small></span></a>
-<div class="feed"><span class="feed-icon">${icon('file', 18)}</span><span><strong>CSV, STIX 2.1 and SentinelOne</strong><small>Every indicator a digest counts, for spreadsheets, SIEM lookups and threat intelligence platforms, plus files ready for SentinelOne's IOC import. SentinelOne takes up to 1 MB per upload, so a busy day comes in numbered parts: upload each one. Linked on each digest, kept for the last 30.</small></span></div>
-<div class="feed" id="score"><span class="feed-icon">${icon('grid', 18)}</span><span><strong>VISI score</strong><small>Our 0 to 100 rating, the same in the PDF and every download. It starts at 70 for Abuse.ch URLhaus, which checks that each URL served malware, 50 to 70 for ThreatFox by its own confidence, and 50 for other feeds. A named malware family adds 10, and 15 more when a feed run by another organization reports the same indicator (URLhaus and ThreatFox are both Abuse.ch, so they don't confirm each other). Where a URL is hosted doesn't change its score: the CSV and STIX files name services such as GitHub in a shared_host field, so block that exact URL, not the domain. A digest counts every indicator scoring 55 or more.</small></span></div>
-<a class="feed" href="${HUB}/feed"><span class="feed-icon">${icon('shield', 18)}</span><span><strong>TAXII 2.1 and firewall blocklists</strong><small>Pull the indicators into your SIEM, threat intelligence platform or firewall automatically. Free with an API key.</small></span></a>
-</div>
 </section>
 <section class="ti-section credit" id="about" aria-labelledby="credit-name">
 <img class="credit-photo" src="${HUB}/api/public/authors/damian/avatar" alt="" width="72" height="72" loading="lazy">
@@ -845,7 +1192,7 @@ export function reportPage(ti, r, list) {
     meta: [{ label: 'Highlighted report' }, { icon: 'clock', text: `${r.minutes} min read` }, { icon: 'calendar', text: day(r.date) }],
     title: r.title,
     lede: r.description || null,
-    byline: r.author ? `By ${r.author}` : null,
+    byline: r.author ? html`By ${person(r.author)}` : null,
     media: r.image ? html`<div class="hero-art"><img src="${r.image}" alt=""></div>` : html`<div class="hero-art">${art('report', r.slug)}</div>`,
   })}
 ${sheet(html`<div class="article-layout has-side">

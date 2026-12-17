@@ -1,0 +1,159 @@
+{
+ "type": "Topology",
+ "transform": {
+  "scale": [
+   0.1,
+   0.1
+  ],
+  "translate": [
+   -180,
+   -90
+  ]
+ },
+ "objects": {
+  "countries": {
+   "type": "GeometryCollection",
+   "geometries": [
+    {
+     "type": "Polygon",
+     "arcs": [
+      [
+       0
+      ]
+     ],
+     "id": "840",
+     "properties": {
+      "name": "United States of America"
+     }
+    },
+    {
+     "type": "Polygon",
+     "arcs": [
+      [
+       1
+      ]
+     ],
+     "id": "250",
+     "properties": {
+      "name": "France"
+     }
+    },
+    {
+     "type": "Polygon",
+     "arcs": [
+      [
+       2
+      ]
+     ],
+     "id": "643",
+     "properties": {
+      "name": "Russia"
+     }
+    },
+    {
+     "type": "MultiPolygon",
+     "arcs": [
+      [
+       [
+        3
+       ]
+      ]
+     ],
+     "properties": {
+      "name": "Kosovo"
+     }
+    }
+   ]
+  }
+ },
+ "arcs": [
+  [
+   [
+    800,
+    1200
+   ],
+   [
+    100,
+    0
+   ],
+   [
+    0,
+    100
+   ],
+   [
+    -100,
+    0
+   ],
+   [
+    0,
+    -100
+   ]
+  ],
+  [
+   [
+    1800,
+    1350
+   ],
+   [
+    50,
+    0
+   ],
+   [
+    0,
+    50
+   ],
+   [
+    -50,
+    0
+   ],
+   [
+    0,
+    -50
+   ]
+  ],
+  [
+   [
+    2200,
+    1400
+   ],
+   [
+    200,
+    0
+   ],
+   [
+    0,
+    100
+   ],
+   [
+    -200,
+    0
+   ],
+   [
+    0,
+    -100
+   ]
+  ],
+  [
+   [
+    2000,
+    1320
+   ],
+   [
+    10,
+    0
+   ],
+   [
+    0,
+    10
+   ],
+   [
+    -10,
+    0
+   ],
+   [
+    0,
+    -10
+   ]
+  ]
+ ]
+}

@@ -1,0 +1,18 @@
+[
+{"id":"t1","type":"targets","from":{"id":"is-1","type":"Intrusion-Set","name":"Fixture Bear"},"to":{"id":"c-us","type":"Country","name":"United States","iso2":"US"},"marking":"TLP:CLEAR","evidence":[{"report_id":"r1"},{"report_id":"r2"}]},
+{"id":"t2","type":"targets","from":{"id":"is-1","type":"Intrusion-Set","name":"Fixture Bear"},"to":{"id":"c-mx","type":"Country","name":"Mexico","iso2":null},"marking":"TLP:CLEAR","evidence":[{"report_id":"r3"}]},
+{"id":"t3","type":"targets","from":{"id":"is-1","type":"Intrusion-Set","name":"Fixture Bear"},"to":{"id":"c-ua","type":"Country","name":"Ukraine","iso2":"UA"},"marking":"TLP:CLEAR","evidence":[]},
+{"id":"t4","type":"targets","from":{"id":"is-1","type":"Intrusion-Set","name":"Fixture Bear"},"to":{"id":"s-edu","type":"Sector","name":"Education"},"marking":"TLP:CLEAR","evidence":[{"report_id":"r1"}]},
+{"id":"t5","type":"targets","from":{"id":"is-2","type":"Intrusion-Set","name":"Fixture Tempest"},"to":{"id":"rg-la","type":"Region","name":"Latin America"},"marking":"TLP:CLEAR","evidence":[{"report_id":"r4"}]},
+{"id":"t6","type":"targets","from":{"id":"is-3","type":"Intrusion-Set","name":"Fixture Border Crew"},"to":{"id":"o-1","type":"Organization","name":"Some Org"},"marking":"TLP:CLEAR","evidence":[{"report_id":"r5"}]},
+{"id":"t7","type":"targets","from":{"id":"mal-1","type":"Malware","name":"Fixture Loader"},"to":{"id":"c-us","type":"Country","name":"United States","iso2":"US"},"marking":"TLP:CLEAR","evidence":[{"report_id":"r1"},{"report_id":"r6"}]},
+{"id":"t8","type":"targets","from":{"id":"is-1","type":"Intrusion-Set","name":"Fixture Bear"},"to":{"id":"c-io","type":"Country","name":"British Indian Ocean Territory","iso2":"IO"},"marking":"TLP:CLEAR","evidence":[{"report_id":"r2"}]},
+{"id":"t9","type":"targets","from":{"id":"is-6","type":"Intrusion-Set","name":"Fixture Lynx"},"to":{"id":"c-kz","type":"Country","name":"Kazakhstan","iso2":"KZ"},"marking":"TLP:CLEAR","evidence":[{"report_id":"r4"}]},
+{"id":"t10","type":"targets","from":{"id":"is-7","type":"Intrusion-Set","name":"Fixture Trooper"},"to":{"id":"c-kz","type":"Country","name":"Kazakhstan","iso2":"KZ"},"marking":"TLP:CLEAR","evidence":[{"report_id":"r4"},{"report_id":"r5"}]},
+{"id":"t11","type":"targets","from":{"id":"mal-1","type":"Malware","name":"Fixture Loader"},"to":{"id":"c-mx","type":"Country","name":"Mexico","iso2":"MX"},"marking":"TLP:CLEAR","evidence":[{"report_id":"r3"}]},
+{"id":"t12","type":"targets","from":{"id":"is-8","type":"Intrusion-Set","name":"Fixture Force"},"to":{"id":"c-us","type":"Country","name":"United States","iso2":"US"},"marking":"TLP:CLEAR","evidence":[{"report_id":"r5"}]},
+{"id":"t13","type":"targets","from":{"id":"mal-3","type":"Malware","name":"rsaenh.dll"},"to":{"id":"c-us","type":"Country","name":"United States","iso2":"US"},"marking":"TLP:CLEAR","evidence":[{"report_id":"r2"}]},
+{"id":"t14","type":"targets","from":{"id":"is-9","type":"Intrusion-Set","name":"Ltd."},"to":{"id":"c-us","type":"Country","name":"United States","iso2":"US"},"marking":"TLP:CLEAR","evidence":[{"report_id":"r5"}]},
+{"id":"t15","type":"targets","from":{"id":"mal-4","type":"Malware","name":"Fixture Rat - S9001"},"to":{"id":"s-edu","type":"Sector","name":"Education"},"marking":"TLP:CLEAR","evidence":[{"report_id":"r3"}]},
+{"id":"t16","type":"targets","from":{"id":"is-1","type":"Intrusion-Set","name":"Fixture Bear"},"to":{"id":"c-us","type":"Country","name":"United States","iso2":"US"},"marking":"TLP:CLEAR","evidence":[{"report_id":"r-not-exported"}]}
+]

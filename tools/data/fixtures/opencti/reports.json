@@ -1,0 +1,8 @@
+[
+{"id":"r1","name":"Fixture report one","vendor":"Fixture Vendor","published":"2026-11-01T00:00:00Z","url":"https://example.org/one","marking":"TLP:CLEAR","objects":{"Intrusion-Set":["is-1"],"Malware":["mal-1"]}},
+{"id":"r2","name":"Fixture report two","vendor":"Fixture Vendor","published":"2026-11-02T00:00:00Z","url":"https://example.org/two","marking":"TLP:CLEAR","objects":{"Intrusion-Set":["is-1"]}},
+{"id":"r3","name":"Fixture report three","vendor":"Fixture News","published":"2026-11-03T00:00:00Z","url":"https://example.org/three","marking":"TLP:CLEAR","objects":{"Intrusion-Set":["is-1"],"Malware":["mal-1"]}},
+{"id":"r4","name":"Fixture report four","vendor":"Fixture News","published":"2026-11-04T00:00:00Z","url":"https://example.org/four","marking":"TLP:CLEAR","objects":{"Intrusion-Set":["is-2","is-6","is-7"]}},
+{"id":"r5","name":"Fixture report five","vendor":"Fixture News","published":"2026-11-05T00:00:00Z","url":"https://example.org/five","marking":"TLP:CLEAR","objects":{"Intrusion-Set":["is-3","is-7","is-8","is-4","is-5"]}},
+{"id":"r6","name":"Fixture report one (RSS copy)","vendor":"Fixture Vendor","published":"2026-11-06T00:00:00Z","url":"https://example.org/one","marking":"TLP:CLEAR","duplicate_of":"r1","objects":{"Malware":["mal-1"]}}
+]

@@ -1,0 +1,1 @@
+{"sharded":true,"shards":[{"shard":"a","path":"uses/a.json","count":2},{"shard":"b","path":"uses/b.json","count":1}]}

@@ -155,6 +155,135 @@ export function ciStatus(run, rule) {
   return 'skip';
 }
 
+/**
+ * Which recorded test wrote each event of datasets/<rule>/<prefix>-sysmon_linux.log,
+ * as tools/record.py lays it out (each test's events in order, counts in
+ * recording.json): [{ n, name, ids: Set(EventRecordID) }], or null when the
+ * file doesn't line up with the recording.
+ */
+export function scenarioIds(recording, text, kind) {
+  const tests = (Array.isArray(recording?.tests) ? recording.tests : []).filter((t) => t && t.kind === kind);
+  const lines = String(text ?? '').split(/\r?\n/).filter((l) => l.includes('<Event>'));
+
+  if (!tests.length || tests.reduce((a, t) => a + (Number(t.sysmon_events) || 0), 0) !== lines.length) return null;
+
+  let at = 0;
+  const out = tests.map((t) => {
+    const n = Number(t.sysmon_events) || 0;
+    const ids = new Set(lines.slice(at, at + n).map((l) => /<EventRecordID>(\d+)<\/EventRecordID>/.exec(l)?.[1]).filter(Boolean));
+
+    at += n;
+
+    return { n: t.n, name: String(t.name ?? ''), ids };
+  });
+
+  return out.reduce((a, x) => a + x.ids.size, 0) === lines.length ? out : null;
+}
+
+// A VISI username as the hub knows it, and the most of a name a page shows.
+const USERNAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+/**
+ * A display name: anything that looks like an email address, and anything in brackets
+ * (an affiliation such as "(VISI)", an address in <...>), taken out.
+ */
+export function cleanName(value) {
+  return String(value ?? '')
+    .replace(/<[^>]*>|\([^)]*\)|\[[^\]]*\]/g, ' ')
+    .replace(/\S+@\S+/g, ' ')
+    .replace(/[()[\]<>]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100);
+}
+
+/**
+ * owners.json at the root of visi-detections, written by VISI TIP:
+ * { "<rule file stem>": [{ "username": "damian", "name": "Damian Villarreal" }, ...] }.
+ * Only the username and name are kept; a missing file is fine (owners then fall back to
+ * the Sigma author), a broken one is a warning.
+ */
+export function readOwners(detections, warnings) {
+  const path = join(detections, 'owners.json');
+
+  if (!existsSync(path)) return {};
+
+  const data = readJson(path, warnings);
+
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    if (data !== null) warnings.push(`${path}: expected an object of rule name to owners`);
+
+    return {};
+  }
+
+  const out = {};
+
+  for (const [rule, list] of Object.entries(data)) {
+    if (!SAFE_NAME.test(rule) || !Array.isArray(list)) continue;
+
+    const seen = new Set();
+    const owners = [];
+
+    for (const o of list) {
+      if (!o || typeof o !== 'object') continue;
+
+      const username = typeof o.username === 'string' && USERNAME.test(o.username) ? o.username : null;
+      const name = cleanName(o.name) || username;
+
+      if (!name || seen.has(username ?? name)) continue;
+      seen.add(username ?? name);
+      owners.push({ username, name });
+    }
+    if (owners.length) out[rule] = owners;
+  }
+
+  return out;
+}
+
+/** The people in a Sigma author field ("A, B and C <a@b.org>"), emails dropped. */
+export function sigmaAuthors(value) {
+  const text = value === null || value === undefined ? '' : Array.isArray(value) ? value.join(', ') : String(value);
+
+  return text
+    .split(/\s*(?:,|;|&|\band\b)\s*/i)
+    .map(cleanName)
+    .filter(Boolean)
+    .map((name) => ({ username: null, name }));
+}
+
+// A model id as a Sigma file may name it ("claude-opus-5-5"); anything else is not shown.
+const MODEL = /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,79}$/;
+
+/**
+ * Whether a rule was drafted by AI, from its Sigma keys: x_visi_ai_drafted: true,
+ * x_visi_drafted_by: "<model id>", x_visi_approved_by: "<hub username>". Returns null for a
+ * rule people wrote, else { model, approver } where either may be null when the file does
+ * not record a usable one. The approver's display name comes from owners.json when TIP has
+ * it; otherwise the username stands in (the hub card still finds them by username).
+ */
+export function aiDrafted(rule, names = {}) {
+  const flag = rule?.x_visi_ai_drafted;
+
+  if (!(flag === true || (typeof flag === 'string' && flag.trim().toLowerCase() === 'true'))) return null;
+
+  const model = typeof rule.x_visi_drafted_by === 'string' && MODEL.test(rule.x_visi_drafted_by.trim()) ? rule.x_visi_drafted_by.trim() : null;
+  const by = typeof rule.x_visi_approved_by === 'string' ? rule.x_visi_approved_by.trim() : '';
+  const username = USERNAME.test(by) ? by : null;
+
+  return { model, approver: username ? { username, name: Object.hasOwn(names, username) ? names[username] : username } : null };
+}
+
+/** username -> display name, from every owner listed in owners.json. */
+export function ownerNames(owners) {
+  const out = Object.create(null);
+
+  for (const list of Object.values(owners ?? {})) {
+    for (const o of list) if (o.username && !Object.hasOwn(out, o.username)) out[o.username] = o.name;
+  }
+
+  return out;
+}
+
 export function loadSite({ detections, evidence = null, history = null, upstreamState = null }) {
   const warnings = [];
 
@@ -173,6 +302,8 @@ export function loadSite({ detections, evidence = null, history = null, upstream
 
   runs = (runs ?? []).filter((r) => r && typeof r === 'object').sort((a, b) => String(a.date ?? '').localeCompare(String(b.date ?? '')));
 
+  const owners = readOwners(detections, warnings);
+  const names = ownerNames(owners);
   const state = upstreamState ? readJson(upstreamState, warnings) : null;
   const prState = state && typeof state.prs === 'object' && state.prs ? state.prs : {};
 
@@ -206,6 +337,9 @@ export function loadSite({ detections, evidence = null, history = null, upstream
     const dsDir = join(detections, 'datasets', slug);
     const dataset = readYaml(join(dsDir, 'dataset.yml'), warnings);
     const recording = readJson(join(dsDir, 'recording.json'), warnings);
+    const scenarios = recording
+      ? { 'true positive': scenarioIds(recording, readText(join(dsDir, 'tp-sysmon_linux.log')), 'true_positive'), benign: scenarioIds(recording, readText(join(dsDir, 'benign-sysmon_linux.log')), 'benign') }
+      : null;
     const splunkPath = findFile(join(detections, 'content', 'detections'), `${slug}.yml`);
     const s1Dir = join(detections, 'sentinelone', `${slug}-latest`);
     const s1File = isDir(s1Dir) ? readdirSync(s1Dir).filter((f) => f.endsWith('.conf')).sort()[0] : null;
@@ -219,12 +353,17 @@ export function loadSite({ detections, evidence = null, history = null, upstream
       source,
       dataset: dataset && typeof dataset === 'object' ? dataset : null,
       recording: recording && typeof recording === 'object' ? recording : null,
+      scenarios,
       emulation,
       splunk: splunkPath ? { path: posix(splunkPath.slice(detections.length + 1)), text: readText(splunkPath) } : null,
       s1: s1File ? { path: `sentinelone/${slug}-latest/${s1File}`, text: readText(join(s1Dir, s1File)) } : null,
       evidence: ev && typeof ev === 'object' && !Array.isArray(ev) ? ev : null,
       summary: summary?.rules && typeof summary.rules === 'object' ? (summary.rules[slug] ?? null) : null,
       ci: runs.map((run) => ({ run, status: ciStatus(run, slug) })),
+      // Who looks after the rule: owners.json, else the Sigma author.
+      owners: owners[slug] ?? sigmaAuthors(rule.author),
+      ownersFrom: owners[slug] ? 'owners' : 'author',
+      ai: aiDrafted(rule, names),
       upstream: upstream
         .filter((u) => u.rule === slug)
         .map((u) => ({ ...u, state: u.url ? (prState[u.url]?.state ?? null) : 'not opened', checked: u.url ? (prState[u.url]?.checked ?? null) : null })),

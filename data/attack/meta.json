@@ -1,0 +1,31 @@
+{
+  "source": "MITRE ATT&CK Enterprise",
+  "version": "20.1",
+  "modified": "2026-11-05T15:11:27.678Z",
+  "url": "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/v20.1/enterprise-attack/enterprise-attack-20.1.json",
+  "sha256": "539a843a7b53ed9749740b2123dddae3726b1a4831841c32aca740b011b910b5",
+  "retrieved": "2026-12-16T04:14:34.088Z",
+  "attribution": "© 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation.",
+  "markup": "Plain text: ATT&CK <code> markup is turned into `backticks` and other tags are removed. Escape text when rendering.",
+  "terms": "https://attack.mitre.org/resources/legal-and-branding/terms-of-use/",
+  "notes": "Revoked and deprecated objects removed. Descriptions are the first paragraph (max 800 chars) without citations; procedure text max 280 chars.",
+  "filtered": {
+    "revoked": 157,
+    "deprecated": 289
+  },
+  "counts": {
+    "tactics": 15,
+    "techniques": 706,
+    "subtechniques": 479,
+    "groups": 178,
+    "software": 842,
+    "campaigns": 57,
+    "relationships": 19001,
+    "group_technique": 4815,
+    "group_software": 1166,
+    "software_technique": 11608,
+    "campaign_technique": 1213,
+    "campaign_software": 173,
+    "campaign_group": 26
+  }
+}

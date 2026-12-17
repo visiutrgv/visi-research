@@ -1,0 +1,12 @@
+[
+{"id":"is-1","name":"Fixture Bear","aliases":["Fixture Alpha"],"first_seen":"2026-03-01","last_seen":"2026-11-20","mitre":[{"id":"G9001","url":null}],"marking":"TLP:CLEAR","marking_source":"TLP:CLEAR","counts":{"reports":3}},
+{"id":"is-2","name":"Fixture Tempest","aliases":[],"first_seen":null,"last_seen":"2026-12-01","mitre":[],"marking":"TLP:CLEAR","marking_source":"unmarked","counts":{"reports":1}},
+{"id":"is-3","name":"Fixture Border Crew","aliases":[],"mitre":[],"marking":"TLP:CLEAR","counts":{"reports":1}},
+{"id":"is-4","name":"Fixture Sandstorm","aliases":[],"mitre":[],"marking":"TLP:CLEAR","counts":{"reports":1}},
+{"id":"is-5","name":"Fixture Callisto","aliases":[],"mitre":[],"marking":"TLP:CLEAR","counts":{"reports":1}},
+{"id":"is-6","name":"Fixture Lynx","aliases":[],"mitre":[],"marking":"TLP:CLEAR","counts":{"reports":1}},
+{"id":"is-7","name":"Fixture Trooper","aliases":[],"mitre":[],"marking":"TLP:CLEAR","counts":{"reports":2}},
+{"id":"is-8","name":"Fixture Force","aliases":[],"mitre":[],"marking":"TLP:CLEAR","counts":{"reports":1}},
+{"id":"is-9","name":"Ltd.","aliases":[],"mitre":[],"marking":"TLP:CLEAR","counts":{"reports":1}},
+{"id":"is-10","name":"Fixture Owl (FO Team","aliases":[],"mitre":[],"marking":"TLP:CLEAR","counts":{"reports":1}}
+]

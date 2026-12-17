@@ -1,0 +1,117 @@
+[
+ {
+  "id": "r1",
+  "standard_id": "report--r1",
+  "name": "School Spider goes back to school",
+  "vendor": "AlienVault",
+  "visi_report": false,
+  "via": null,
+  "published": "2026-12-01T10:00:00.000Z",
+  "url": "https://example.com/school-spider",
+  "url_host": "example.com",
+  "otx_url": null,
+  "url_kind": null,
+  "report_types": [
+   "otx-pulse"
+  ],
+  "marking": "TLP:CLEAR",
+  "marking_source": "TLP:CLEAR",
+  "objects": {}
+ },
+ {
+  "id": "r2",
+  "standard_id": "report--r2",
+  "name": "School Spider goes back to school (copy)",
+  "vendor": "AlienVault",
+  "visi_report": false,
+  "via": null,
+  "published": "2026-12-02T10:00:00.000Z",
+  "url": "https://example.com/school-spider-copy",
+  "url_host": "example.com",
+  "otx_url": null,
+  "url_kind": null,
+  "report_types": [
+   "otx-pulse"
+  ],
+  "marking": "TLP:CLEAR",
+  "marking_source": "TLP:CLEAR",
+  "objects": {},
+  "duplicate_of": "r1"
+ },
+ {
+  "id": "r3",
+  "standard_id": "report--r3",
+  "name": "A report with a script link",
+  "vendor": "AlienVault",
+  "visi_report": false,
+  "via": null,
+  "published": "2026-11-20T10:00:00.000Z",
+  "url": "javascript:alert(4)",
+  "url_host": "example.com",
+  "otx_url": null,
+  "url_kind": null,
+  "report_types": [
+   "otx-pulse"
+  ],
+  "marking": "TLP:CLEAR",
+  "marking_source": "TLP:CLEAR",
+  "objects": {}
+ },
+ {
+  "id": "r4",
+  "standard_id": "report--r4",
+  "name": "District news about School Spider",
+  "vendor": "Local Paper",
+  "visi_report": false,
+  "via": null,
+  "published": "2026-12-10T10:00:00.000Z",
+  "url": "https://news.google.com/rss/articles/fixture?oc=5",
+  "url_host": "news.google.com",
+  "otx_url": null,
+  "url_kind": "google-news-redirect",
+  "report_types": [
+   "otx-pulse"
+  ],
+  "marking": "TLP:CLEAR",
+  "marking_source": "TLP:CLEAR",
+  "objects": {}
+ },
+ {
+  "id": "r5",
+  "standard_id": "report--r5",
+  "name": "AbuseHostedReportTitle",
+  "vendor": "AlienVault",
+  "visi_report": false,
+  "via": null,
+  "published": "2026-12-11T10:00:00.000Z",
+  "url": "https://urlhaus.abuse.ch/browse/fixture",
+  "url_host": "urlhaus.abuse.ch",
+  "otx_url": null,
+  "url_kind": null,
+  "report_types": [
+   "otx-pulse"
+  ],
+  "marking": "TLP:CLEAR",
+  "marking_source": "TLP:CLEAR",
+  "objects": {}
+ },
+ {
+  "id": "r6",
+  "standard_id": "report--r6",
+  "name": "An older Education report",
+  "vendor": "AlienVault",
+  "visi_report": false,
+  "via": null,
+  "published": "2026-10-01T10:00:00.000Z",
+  "url": "https://example.org/older",
+  "url_host": "example.org",
+  "otx_url": null,
+  "url_kind": null,
+  "report_types": [
+   "otx-pulse"
+  ],
+  "marking": "TLP:CLEAR",
+  "marking_source": "TLP:CLEAR",
+  "objects": {}
+ }
+]

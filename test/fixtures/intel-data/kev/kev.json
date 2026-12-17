@@ -1,0 +1,67 @@
+{
+ "source": "CISA Known Exploited Vulnerabilities catalog",
+ "url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+ "catalog_version": "2026.12.15",
+ "date_released": "2026-12-15T17:48:53.3599Z",
+ "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+ "retrieved": "2026-12-16T00:00:00Z",
+ "terms": "U.S. Government work; public domain in the U.S.",
+ "count": 4,
+ "ransomware_known": 1,
+ "vulnerabilities": [
+  {
+   "cve": "CVE-2026-0001",
+   "vendor": "Microsoft",
+   "product": "Windows",
+   "name": "Microsoft Windows Fixture Vulnerability",
+   "added": "2026-12-15",
+   "due": "2026-12-31",
+   "ransomware": true,
+   "cwes": [
+    "CWE-20"
+   ],
+   "description": "Fixture description.",
+   "action": "Apply updates."
+  },
+  {
+   "cve": "CVE-2026-0002",
+   "vendor": "Fixture",
+   "product": "Router",
+   "name": "Fixture Router Fixture Vulnerability",
+   "added": "2026-11-01",
+   "due": "2026-12-31",
+   "ransomware": false,
+   "cwes": [
+    "CWE-20"
+   ],
+   "description": "Fixture description.",
+   "action": "Apply updates."
+  },
+  {
+   "cve": "CVE-2025-0003",
+   "vendor": "Example",
+   "product": "Server",
+   "name": "Example Server Fixture Vulnerability",
+   "added": "2025-06-01",
+   "due": "2026-12-31",
+   "ransomware": false,
+   "cwes": [
+    "CWE-20"
+   ],
+   "description": "Fixture description.",
+   "action": "Apply updates."
+  },
+  {
+   "cve": "CVE-bad",
+   "vendor": "Hostile",
+   "product": "<b>Box</b>",
+   "name": "Hostile <b>Box</b> <script>alert(3)</script> Vulnerability",
+   "added": "2024-02-01",
+   "due": "2024-02-22",
+   "ransomware": false,
+   "cwes": [],
+   "description": "Fixture description.",
+   "action": "Apply updates."
+  }
+ ]
+}

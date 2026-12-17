@@ -10,6 +10,7 @@ import { Marked } from 'marked';
 import { parse } from 'yaml';
 
 import { esc } from './html.mjs';
+import { checkScore, FALLBACK_SCORE } from './score.mjs';
 
 export const MAIN = 'https://visiutrgv.org';
 const SLUG = /^\d{4}-\d{2}-\d{2}-([a-z0-9][a-z0-9-]{0,120})\.(md|markdown)$/i;
@@ -98,6 +99,10 @@ function digest(d) {
     stix: mainUrl(d.stix),
     stixKb: num(d.stix_kb),
     s1: parts.length ? parts : mainUrl(d.s1) ? [{ url: mainUrl(d.s1), kb: num(d.s1_kb) }] : [],
+    // Stamped by the worker from Dec. 16, 2026; older entries are placed by date (score.mjs).
+    selection: typeof d.selection === 'string' ? d.selection : null,
+    scoreVersion: typeof d.score_version === 'string' ? d.score_version : null,
+    exported: num(d.exported),
   };
 }
 
@@ -111,11 +116,13 @@ function weekly(w) {
     date,
     title: String(w.title ?? `Weekly report ${date}`),
     summary: w.summary ? String(w.summary) : '',
+    author: w.author ? String(w.author) : '',
     indicators: num(w.indicators),
     pdf: mainUrl(w.pdf),
     pdfKb: num(w.size_kb),
     zip: mainUrl(w.zip),
     zipKb: num(w.zip_kb),
+    scoreVersion: typeof w.score_version === 'string' ? w.score_version : null,
   };
 }
 
@@ -138,14 +145,14 @@ export const readMinutes = (text) => Math.max(1, Math.round(String(text).split(/
 export function loadTi(dir) {
   const warnings = [];
 
-  if (!dir) return { loaded: false, digests: [], weeks: [], reports: [], warnings };
+  if (!dir) return { loaded: false, digests: [], weeks: [], reports: [], score: FALLBACK_SCORE, scoreFrom: 'fallback', warnings };
 
   const root = existsSync(join(dir, 'jekyll', '_data')) ? join(dir, 'jekyll') : dir;
 
   if (!existsSync(join(root, '_data'))) {
     warnings.push(`--ti ${dir}: no jekyll/_data folder; building without threat intelligence`);
 
-    return { loaded: false, digests: [], weeks: [], reports: [], warnings };
+    return { loaded: false, digests: [], weeks: [], reports: [], score: FALLBACK_SCORE, scoreFrom: 'fallback', warnings };
   }
 
   const byDate = (a, b) => b.date.localeCompare(a.date);
@@ -192,7 +199,20 @@ export function loadTi(dir) {
   }
   reports.sort(byDate);
 
-  return { loaded: true, digests, weeks, reports, warnings };
+  // The VISI score versions, as the worker publishes them; this repo's copy until it does.
+  let score = null;
+  const scorePath = join(root, '_data', 'visi_score.json');
+
+  if (existsSync(scorePath)) {
+    try {
+      score = checkScore(JSON.parse(readFileSync(scorePath, 'utf8')));
+      if (!score) warnings.push(`--ti: ${scorePath} is not a VISI score config; using src/visi-score.json`);
+    } catch (e) {
+      warnings.push(`--ti: ${scorePath} is not valid JSON (${e.message}); using src/visi-score.json`);
+    }
+  }
+
+  return { loaded: true, digests, weeks, reports, score: score ?? FALLBACK_SCORE, scoreFrom: score ? 'site' : 'fallback', warnings };
 }
 
 /* ------------------------------------------------------------- markdown */

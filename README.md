@@ -8,7 +8,7 @@ the highlighted reports, read from the main site's data in
 [dsuyu1/visi](https://github.com/dsuyu1/visi). Each page shows the Sigma rule and its Splunk and SentinelOne
 versions, the recorded attack events it matched (with the matching text marked),
 its benign tests, its result on the shared benign baseline with the baseline's
-size stated, its CI history, ATT&CK technique, author, upstream status, and one
+size stated, its CI history, ATT&CK technique, owners and author, upstream status, and one
 command to rerun it yourself.
 
 VISI is an independent Texas nonprofit.
@@ -38,6 +38,28 @@ visi-detections (main)
 dsuyu1/visi (main): jekyll/_data/ioc_digests.json, weekly_reports.json,
                     jekyll/_posts/* tagged highlighted-report
 ```
+
+Rule owners come from `owners.json` at the root of visi-detections, written by VISI
+TIP: `{"<rule file stem>": [{"username": "damian", "name": "Damian Villarreal"}]}`.
+Only the username and name are read. A rule with no entry, or a checkout without the
+file, is listed with its Sigma author labelled "Author" (never "Owner"), and its rule
+page shows VISI as the owner. The file is read from the visi-detections checkout the
+build uses, so while the repository variable `DETECTIONS_REF` points the build at
+another branch, owners only show if that branch has the file (TIP writes it to `main`);
+otherwise the pages quietly fall back as above. Every person's name on the site (owners,
+Sigma authors, the people who prepared a digest or wrote a report) opens their VISI
+member card on hover, focus or tap, fetched in the browser from the hub's public
+author endpoint (`https://hub.visiutrgv.org/api/public/authors/<username or name>`,
+which allows `https://visiutrgv.org`). A name without a public profile, or one the hub
+won't answer for (a local preview on another origin), stays plain text.
+
+AI-drafted rules are disclosed. A Sigma file may carry `x_visi_ai_drafted: true`,
+`x_visi_drafted_by: "<model id>"` and `x_visi_approved_by: "<hub username>"`. Such a
+rule gets an "AI-drafted" label in the detections list and its page header, and a
+"Drafted" fact on its rule page: "Drafted by AI (<model>), tested on the VISI range and
+approved by <approver>", where the approver's name comes from `owners.json` (else the
+username) and opens their member card. The detections page also links the weekly
+detections pack, the `pack-*` releases of visi-detections.
 
 The digests' and reports' files (PDF, CSV, STIX, ZIP) stay on visiutrgv.org; the
 pages link them there with absolute `https://visiutrgv.org/assets/...` URLs.

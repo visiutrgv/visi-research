@@ -3,22 +3,28 @@
 //
 //   node build.mjs --detections ../visi-detections --evidence evidence \
 //     [--history history.json] [--upstream-state upstream-state.json] \
-//     [--ti ../visi] [--base /research/] --out dist
+//     [--ti ../visi] [--intel data] [--geo countries-110m.json] [--base /research/] --out dist
 //
 // Only --detections is required. Missing evidence, history or upstream state
 // shows on the pages as "not run yet" rather than failing the build; without
 // --ti (a checkout of dsuyu1/visi) the threat intelligence pages say so.
+// Without --intel (this repo's data/ folder) no intel pages are built and the
+// Intel section is left out of the navigation. --geo defaults to world-atlas's
+// countries-110m.json; without it the intel pages skip the map.
 
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { layout, resetIds } from './src/layout.mjs';
+import { configureSections, layout, resetIds } from './src/layout.mjs';
 import { loadSite } from './src/load.mjs';
-import { baselinePage, detectionsPage, homePage, licensePage, methodologyPage, notFoundPage, posts, recentPosts, replayPage, reportPage, rulePage, tiPage } from './src/pages.mjs';
+import { baselinePage, detectionsPage, evidenceSource, homePage, licensePage, methodologyPage, notFoundPage, posts, recentPosts, replayPage, reportPage, rulePage, tiPage } from './src/pages.mjs';
 import { loadTi } from './src/ti.mjs';
+import { isTechId, loadIntel, slimIndex } from './src/intel.mjs';
+import { actorPage, actorsPage, countriesPage, countryPage, intelHomePage, kevPage, matrixPage, queryPage, sectorPage, sectorsPage, techniquePage } from './src/intel-pages.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PUBLIC = join(HERE, 'public');
@@ -39,7 +45,47 @@ function zircoliteSha(detections) {
 
 const hashOf = (path) => createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 10);
 
-export function build({ detections, evidence = null, history = null, upstreamState = null, ti: tiDir = null, out, base: baseOpt = '/', origin = 'https://visiutrgv.org', now = new Date() }) {
+/** world-atlas's countries-110m.json as installed, or null. */
+function defaultGeo() {
+  try {
+    return createRequire(import.meta.url).resolve('world-atlas/countries-110m.json');
+  } catch {
+    return null;
+  }
+}
+
+/** The map topology and the world-atlas version it came from, or nulls and a warning. */
+function loadGeo(path, warnings) {
+  if (path === false) return { topo: null, version: null };
+
+  const file = path ?? defaultGeo();
+
+  if (!file) {
+    warnings.push('world-atlas is not installed and no --geo was given; the intel map is left out');
+
+    return { topo: null, version: null };
+  }
+  try {
+    const topo = JSON.parse(readFileSync(file, 'utf8'));
+    let version = null;
+
+    try {
+      const pkg = JSON.parse(readFileSync(join(dirname(file), 'package.json'), 'utf8'));
+
+      if (pkg.name === 'world-atlas' && /^[\d.]+$/.test(String(pkg.version))) version = pkg.version;
+    } catch {
+      // A hand-made topology (the tests) has no package.json next to it.
+    }
+
+    return { topo, version };
+  } catch (e) {
+    warnings.push(`--geo ${file}: not readable (${e.message.split('\n')[0]}); the intel map is left out`);
+
+    return { topo: null, version: null };
+  }
+}
+
+export function build({ detections, evidence = null, history = null, upstreamState = null, ti: tiDir = null, intel: intelDir = null, geo: geoFile = null, out, base: baseOpt = '/', origin = 'https://visiutrgv.org', now = new Date() }) {
   const resolveOpt = (p) => (p ? resolve(p) : null);
   const optional = (p, label, warnings) => {
     if (p && !existsSync(p)) {
@@ -63,7 +109,23 @@ export function build({ detections, evidence = null, history = null, upstreamSta
   const ti = loadTi(optional(resolveOpt(tiDir), '--ti', site.warnings));
 
   site.warnings.push(...ti.warnings);
+
+  // Intel: data/ from this repo. A fixture throws here and stops the build.
+  if (!intelDir) site.warnings.push('no --intel: intel pages not built');
+  const intel = loadIntel(optional(resolveOpt(intelDir), '--intel', site.warnings), { rules: site.rules });
+
+  site.warnings.push(...intel.warnings);
+  if (intel.loaded) {
+    const geo = loadGeo(geoFile ? optional(resolveOpt(geoFile), '--geo', site.warnings) ?? false : null, site.warnings);
+
+    intel.geo = geo.topo;
+    intel.geoVersion = geo.version;
+  }
   site.zircoliteSha = zircoliteSha(resolve(detections));
+  // What produced the published replay (sigma_test.py's source block), for the replay page.
+  site.pin = evidenceSource(site, {});
+  // Highlighted reports join the shared navigation once the first one exists.
+  configureSections({ reports: ti.reports.length > 0, intel: intel.loaded });
 
   const dist = resolve(out);
   const inside = (child, parent) => {
@@ -77,7 +139,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
   if (inside(HERE, dist) || inside(resolve(detections), dist) || existsSync(join(dist, '.git'))) {
     throw new Error(`--out ${out}: refusing to empty a folder that holds a repository`);
   }
-  for (const [flag, p] of [['--evidence', evidence], ['--history', history], ['--upstream-state', upstreamState], ['--ti', tiDir]]) {
+  for (const [flag, p] of [['--evidence', evidence], ['--history', history], ['--upstream-state', upstreamState], ['--ti', tiDir], ['--intel', intelDir], ['--geo', geoFile]]) {
     if (p && inside(resolve(p), dist)) throw new Error(`--out ${out}: refusing to empty a folder that holds ${flag} ${p}`);
   }
   // Only empty a folder this build made: missing, empty, or carrying the marker it writes.
@@ -106,6 +168,12 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     base,
     css: `/site.css?v=${hashOf(join(PUBLIC, 'site.css'))}`,
     js: `/site.js?v=${hashOf(join(PUBLIC, 'site.js'))}`,
+    // Page-specific scripts (layout's extraJs), cache-busted the same way as site.js.
+    extra: Object.fromEntries(
+      readdirSync(PUBLIC)
+        .filter((f) => f.endsWith('.js') && f !== 'site.js')
+        .map((f) => [f.replace(/\.js$/, ''), `/${f}?v=${hashOf(join(PUBLIC, f))}`]),
+    ),
   };
   const list = posts(site, ti);
   const recent = recentPosts(list);
@@ -130,6 +198,9 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     }
   }
 
+  // The VISI score versions the threat intelligence pages explain, as read (see src/score.mjs).
+  writeFileSync(join(dist, 'visi-score.json'), `${JSON.stringify(ti.score, null, 2)}\n`);
+
   write('index.html', { title: null, current: '/', body: homePage(site, ti, list), description: 'Threat research and detections from VISI, a Texas nonprofit: detection rules with their test evidence, daily indicators of compromise and weekly threat reports.' });
   write('detections/index.html', { title: 'Detections', current: '/detections/', body: detectionsPage(site) });
 
@@ -137,7 +208,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     write(`detections/${r.slug}/index.html`, {
       title: String(r.rule.title ?? r.slug),
       current: '/detections/',
-      body: rulePage(site, r),
+      body: rulePage(site, r, intel.loaded ? intel : null),
       description: String(r.rule.description ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) || null,
     });
   }
@@ -152,13 +223,61 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     write(`threat-intelligence/${r.slug}/index.html`, { title: r.title, current: '/threat-intelligence/', body: reportPage(ti, r, list), description: r.description || null });
   }
 
+  const intelOut = { loaded: intel.loaded, actors: 0, countries: 0, sectors: 0, techniquePages: 0 };
+
+  if (intel.loaded) {
+    // The slim JSON first: the overview page shows its sizes.
+    const data = slimIndex(intel, { now });
+    const files = {};
+
+    mkdirSync(join(dist, 'intel', 'data'), { recursive: true });
+    for (const [name, text] of Object.entries(data)) {
+      writeFileSync(join(dist, 'intel', 'data', name), text);
+      files[name] = Buffer.byteLength(text);
+    }
+
+    write('intel/index.html', { title: 'Intel', current: '/intel/', body: intelHomePage(intel, { files }), description: 'Threat actors, the countries and sectors VISI evidence shows them targeting, and their ATT&CK techniques.' });
+    write('intel/actors/index.html', { title: 'Threat actors', current: '/intel/', body: actorsPage(intel), description: 'Threat actor groups named in ATT&CK, MISP Galaxy and VISI evidence, with their techniques and targets.' });
+    for (const a of intel.actors) {
+      write(`intel/actors/${a.id}/index.html`, { title: String(a.name), current: '/intel/', body: actorPage(intel, a), description: `${a.name}: techniques, targets in VISI evidence and related detections.` });
+      intelOut.actors++;
+    }
+    write('intel/countries/index.html', { title: 'Countries', current: '/intel/', body: countriesPage(intel), description: 'Where VISI evidence shows targeting, and where public sources attribute threat actors.' });
+    for (const c of intel.countries) {
+      write(`intel/countries/${c.iso2.toLowerCase()}/index.html`, { title: c.name, current: '/intel/', body: countryPage(intel, c), description: `Threat actors and malware VISI evidence shows targeting ${c.name}.` });
+      intelOut.countries++;
+    }
+    write('intel/sectors/index.html', { title: 'Sectors', current: '/intel/', body: sectorsPage(intel), description: 'Industries VISI evidence shows as targeted, from Education to Finance.' });
+    for (const s of intel.sectors) {
+      write(`intel/sectors/${s.slug}/index.html`, { title: s.name, current: '/intel/', body: sectorPage(intel, s), description: `Threat actors and malware VISI evidence shows targeting the ${s.name} sector.` });
+      intelOut.sectors++;
+    }
+
+    // Part 2: the ATT&CK matrix and technique pages, KEV and the query console. These load intel.js.
+    const scripts = ['intel-query', 'intel'];
+
+    write('intel/attack/index.html', { title: 'ATT&CK matrix', current: '/intel/', body: matrixPage(intel), extraJs: scripts, description: 'ATT&CK Enterprise techniques by tactic, shaded by how many groups use each one and by VISI detection coverage.' });
+    for (const id of [...intel.techPages].sort()) {
+      const t = intel.techById.get(id);
+
+      if (!t || !isTechId(id)) {
+        site.warnings.push(`technique ${JSON.stringify(String(id)).slice(0, 20)} has no usable id, no page`);
+        continue;
+      }
+      write(`intel/attack/${id}/index.html`, { title: `${t.name} (${id})`, current: '/intel/', body: techniquePage(intel, t), description: `${id} ${t.name}: the groups that use it, how, and the VISI detections that cover it.` });
+      intelOut.techniquePages++;
+    }
+    write('intel/kev/index.html', { title: 'Known exploited vulnerabilities', current: '/intel/', body: kevPage(intel, { now, files }), extraJs: scripts, description: "CISA's Known Exploited Vulnerabilities catalog, searchable, with the threat actors VISI evidence ties to each CVE." });
+    write('intel/query/index.html', { title: 'Query', current: '/intel/', body: queryPage(intel, { files }), extraJs: scripts, description: 'A small query language over the intel data: actors, techniques, countries, sectors and KEV.' });
+  }
+
   write('baseline/index.html', { title: 'Benign baseline', current: '/baseline/', body: baselinePage(site) });
   write('replay/index.html', { title: 'Rerun it', current: '/replay/', body: replayPage(site) });
   write('methodology/index.html', { title: 'Methodology', current: '/methodology/', body: methodologyPage(site) });
-  write('license/index.html', { title: 'License', current: null, body: licensePage(site) });
+  write('license/index.html', { title: 'License', current: null, body: licensePage(site, intel.loaded ? intel : null) });
   write('404.html', { title: 'Page not found', current: null, body: notFoundPage(site) });
 
-  return { pages, warnings: site.warnings, rules: site.rules.map((r) => r.slug), ti: { loaded: ti.loaded, digests: ti.digests.length, weeks: ti.weeks.length, reports: ti.reports.map((r) => r.slug) } };
+  return { pages, warnings: site.warnings, rules: site.rules.map((r) => r.slug), ti: { loaded: ti.loaded, digests: ti.digests.length, weeks: ti.weeks.length, reports: ti.reports.map((r) => r.slug) }, intel: intelOut };
 }
 
 /** '/research' or 'research/' -> '/research/'; '' or '/' -> '/'. */
@@ -185,6 +304,8 @@ function main() {
       history: { type: 'string' },
       'upstream-state': { type: 'string' },
       ti: { type: 'string' },
+      intel: { type: 'string' },
+      geo: { type: 'string' },
       out: { type: 'string', default: 'dist' },
       base: { type: 'string', default: '/' },
       help: { type: 'boolean', short: 'h' },
@@ -192,7 +313,7 @@ function main() {
   });
 
   if (values.help || !values.detections) {
-    console.error('usage: node build.mjs --detections <visi-detections checkout> [--evidence DIR] [--history history.json] [--upstream-state upstream-state.json] [--ti <dsuyu1/visi checkout>] [--out dist] [--base /research/]');
+    console.error('usage: node build.mjs --detections <visi-detections checkout> [--evidence DIR] [--history history.json] [--upstream-state upstream-state.json] [--ti <dsuyu1/visi checkout>] [--intel data] [--geo countries-110m.json] [--out dist] [--base /research/]');
 
     return values.help ? 0 : 2;
   }
@@ -204,6 +325,12 @@ function main() {
 
     return 1;
   }
+  // Likewise --intel: asked for and missing is a mistake, not a build without intel.
+  if (values.intel && !existsSync(resolve(values.intel))) {
+    console.error(`build failed: --intel ${values.intel} not found`);
+
+    return 1;
+  }
 
   const result = build({
     detections: values.detections,
@@ -211,6 +338,8 @@ function main() {
     history: values.history,
     upstreamState: values['upstream-state'],
     ti: values.ti,
+    intel: values.intel,
+    geo: values.geo,
     out: values.out,
     base: values.base,
   });
@@ -218,7 +347,7 @@ function main() {
   for (const w of result.warnings) console.warn(`warning: ${w}`);
   const n = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-  console.log(`built ${n(result.pages.length, 'page')} (${n(result.rules.length, 'rule')}, ${result.ti.loaded ? `${n(result.ti.digests, 'digest')}, ${n(result.ti.weeks, 'weekly report')}, ${n(result.ti.reports.length, 'highlighted report')}` : 'no threat intelligence'}) into ${values.out}`);
+  console.log(`built ${n(result.pages.length, 'page')} (${n(result.rules.length, 'rule')}, ${result.ti.loaded ? `${n(result.ti.digests, 'digest')}, ${n(result.ti.weeks, 'weekly report')}, ${n(result.ti.reports.length, 'highlighted report')}` : 'no threat intelligence'}${result.intel.loaded ? `, intel: ${n(result.intel.actors, 'actor')}, ${n(result.intel.countries, 'country', 'countries')}, ${n(result.intel.sectors, 'sector')}, ${n(result.intel.techniquePages, 'technique')}` : ''}) into ${values.out}`);
 
   return 0;
 }

@@ -17,12 +17,27 @@ export const TURNSTILE_SITEKEY = '0x4AAAAAAGEpYMliJySXf9Ih';
 export const SECTIONS = [
   { href: '/detections/', label: 'Detections' },
   { href: '/threat-intelligence/', label: 'Threat Intelligence' },
+  { href: '/intel/', label: 'Intel' },
   { href: '/threat-intelligence/#weekly-reports', label: 'Weekly reports' },
   { href: '/threat-intelligence/#highlighted-reports', label: 'Highlighted reports' },
   { href: '/baseline/', label: 'Benign baseline' },
   { href: '/replay/', label: 'Rerun it' },
   { href: '/methodology/', label: 'Methodology' },
 ];
+
+// Highlighted reports stay out of the shared navigation until the first one is published,
+// and Intel until a build loads its data.
+let hasReports = true;
+let hasIntel = false;
+
+/** Called by the build before rendering: whether any highlighted report exists, and whether intel was loaded. */
+export function configureSections({ reports = true, intel = false } = {}) {
+  hasReports = Boolean(reports);
+  hasIntel = Boolean(intel);
+}
+
+/** The sections shown in the strip and the menu. */
+export const sectionList = () => SECTIONS.filter((s) => (hasReports || s.href !== '/threat-intelligence/#highlighted-reports') && (hasIntel || s.href !== '/intel/'));
 
 const PATHS = {
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
@@ -46,6 +61,31 @@ const PATHS = {
 export const icon = (name, size = 16) =>
   raw(`<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${PATHS[name]}</svg>`);
 
+// Names that are VISI itself, not a member, so no profile is looked up for them.
+const NOT_PEOPLE = new Set(['visi', 'visi research', 'vaquero information security initiative']);
+
+/**
+ * A person's name. Hovering, focusing or tapping it shows their VISI member card
+ * (site.js, from the hub's public author endpoint); a name with no public profile
+ * stays plain text. who: a name, or { username, name }.
+ */
+export function person(who) {
+  const name = typeof who === 'string' ? who : (who?.name ?? who?.username ?? '');
+  const key = typeof who === 'object' && who?.username ? who.username : name;
+
+  if (!name) return '';
+  if (NOT_PEOPLE.has(name.trim().toLowerCase())) return html`<span class="person-name">${name}</span>`;
+
+  return html`<span class="person-name person" data-author="${key}" data-hub="${HUB}" tabindex="0">${name}</span>`;
+}
+
+/** Several people: "A", "A and B", "A, B and C". */
+export function people(list) {
+  const items = (list ?? []).filter((w) => w && (typeof w === 'string' ? w : w.name || w.username));
+
+  return html`${items.map((w, i) => html`${i === 0 ? '' : i === items.length - 1 ? ' and ' : ', '}${person(w)}`)}`;
+}
+
 /** The small square arrow next to a strip label, and the larger accent one on cards. */
 export const arrowBox = (cls = 'arrow-sq') => html`<span class="${cls}" aria-hidden="true">${icon('arrow', cls === 'arrow-sq' ? 14 : 18)}</span>`;
 
@@ -61,8 +101,8 @@ const SOCIAL = [
 const socialLinks = (cls) => html`${SOCIAL.map(([href, label, name]) => html`<a class="${cls}" href="${href}" aria-label="${label}" title="${label}">${icon(name, 16)}</a>`)}`;
 
 /** The category strip: a bordered cell per section, label underlined, a small arrow square. */
-export function categoryStrip(current = null) {
-  return html`<nav class="strip-wrap" aria-label="Sections"><ul class="strip">${SECTIONS.map(
+export function categoryStrip(current = null, cls = '') {
+  return html`<nav class="strip-wrap${cls ? ` ${cls}` : ''}" aria-label="Sections"><ul class="strip">${sectionList().map(
     ({ href, label }) => html`<li class="strip-item"><a class="strip-link"${current === href ? raw(' aria-current="page"') : ''} href="${href}"><span class="strip-label">${label}</span>${arrowBox()}</a></li>`,
   )}</ul></nav>`;
 }
@@ -71,7 +111,7 @@ export function categoryStrip(current = null) {
  * A section hero: large headline left, blurb and buttons right, then the strip.
  * actions: [{ href, label, kind: 'pill'|'ghost'|'rss', icon }]
  */
-export function pageHero({ title, blurb = null, actions = [], strip = true, current = null, kicker = null, compact = false }) {
+export function pageHero({ title, blurb = null, actions = [], strip = true, current = null, kicker = null, stripCls = '', compact = false }) {
   const buttons = actions.map((a) =>
     a.kind === 'rss'
       ? html`<a class="btn-sq" href="${a.href}" aria-label="${a.label}" title="${a.label}">${icon('rss', 16)}</a>`
@@ -83,7 +123,7 @@ export function pageHero({ title, blurb = null, actions = [], strip = true, curr
 <div class="hero-title">${kicker ? html`<p class="kicker">${kicker}</p>` : ''}<h1>${title}</h1></div>
 <div class="hero-side">${blurb ? html`<p class="hero-blurb">${blurb}</p>` : ''}${buttons.length ? html`<div class="btn-row">${buttons}</div>` : ''}</div>
 </div>
-${strip ? html`<div class="container">${categoryStrip(current)}</div>` : ''}
+${strip ? html`<div class="container">${categoryStrip(current, stripCls)}</div>` : ''}
 </section>`;
 }
 
@@ -184,10 +224,10 @@ export const subscribeHref = (list = null) => `/threat-intelligence/${list ? `?l
  * The page frame. recent: [{ href, title, meta }] for the footer.
  * url: the page's public URL, for canonical and Open Graph.
  */
-export function layout({ title, current = null, body, description = null, assets, recent = [], url = null, year = new Date().getUTCFullYear() }) {
+export function layout({ title, current = null, body, description = null, assets, recent = [], url = null, year = new Date().getUTCFullYear(), extraJs = [] }) {
   const fullTitle = title ? `${title} | VISI Research` : 'VISI Research: threat research and detections';
   const desc = description ?? 'Detection rules with their test evidence, daily indicators of compromise and weekly threat reports from VISI, a Texas nonprofit.';
-  const menu = SECTIONS.map(({ href, label }) => html`<a class="menu-link"${current === href ? raw(' aria-current="page"') : ''} href="${href}">${label}</a>`);
+  const menu = sectionList().map(({ href, label }) => html`<a class="menu-link"${current === href ? raw(' aria-current="page"') : ''} href="${href}">${label}</a>`);
 
   return `<!doctype html>
 <html lang="en">
@@ -238,7 +278,7 @@ ${body}
 <div class="foot-cols">
 <div class="foot-about">
 <a class="brand" href="/" aria-label="VISI Research home">${wordmark()}</a>
-<p>VISI is a student-led cybersecurity nonprofit in Texas. VISI Research publishes the detection rules we write, the recorded attacks and benign activity we test them against, and the daily and weekly threat intelligence our analysts review. Everything here is free to use and share, and every result comes with the data to check it.</p>
+<p>VISI is a student-led cybersecurity nonprofit in Texas. VISI Research publishes the detection rules we write, the recorded lab emulations and benign activity we test them against, and the daily and weekly threat intelligence our analysts review. Everything here is free to use and share, and every result comes with the data to check it.</p>
 </div>
 <div class="foot-recent">
 <h2>Recent Posts</h2>
@@ -259,7 +299,7 @@ ${subscribeForm({ compact: true })}
 </footer>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <script src="${esc(assets.js)}" defer></script>
-</body>
+${extraJs.map((name) => assets.extra?.[name]).filter(Boolean).map((src) => `<script src="${esc(src)}" defer></script>\n`).join('')}</body>
 </html>
 `;
 }

@@ -9,6 +9,11 @@
 // 7. Detections: search the rules by title, platform or ATT&CK technique (?q=).
 // 5. "On this page": mark the section in view.
 // 6. The mobile menu closes on Escape and when a link in it is followed; while open it keeps focus and stops the page scrolling.
+// 7. People: hover, focus or tap a name to see the member's VISI profile card (from the hub's public
+//    author endpoint, as on visiutrgv.org's blog). A name with no public profile stays plain text.
+// 9. List filter (intel tables): search, select filters and sort over rows, synced to the URL.
+// 10. Metric switch: buttons that set data-metric on the element they control (the map).
+// 11. The "⋯" menu: Escape or a click outside closes it; "Copy link" copies the page address.
 (function () {
   'use strict';
 
@@ -328,5 +333,362 @@
     el.appendChild(hidden);
     el.appendChild(moving);
     observer.observe(el);
+  });
+})();
+
+/* 7. member cards */
+(function () {
+  'use strict';
+
+  var names = Array.prototype.slice.call(document.querySelectorAll('.person[data-author]'));
+  if (!names.length || !window.fetch) return;
+  var cache = {};
+  var card = null;
+  var owner = null;
+  var hideTimer;
+  var quiet = null; // a name given focus back by Escape, which must not reopen its card
+
+  function load(el) {
+    var key = el.dataset.hub + '|' + el.dataset.author;
+    if (!cache[key]) {
+      cache[key] = fetch(el.dataset.hub + '/api/public/authors/' + encodeURIComponent(el.dataset.author), { credentials: 'omit' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) { return d && typeof d.name === 'string' && d.name ? d : null; })
+        .catch(function () { return null; });
+    }
+    return cache[key];
+  }
+
+  // The bio is Markdown; it is shown as plain text (no markup is ever parsed), shortened.
+  function plain(md, max) {
+    var t = String(md || '')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+[.)])\s+/gm, '')
+      .replace(/(\*\*|__|~~|\*|_|`)(\S(?:[\s\S]*?\S)?)\1/g, '$2')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (t.length <= max) return t;
+    return t.slice(0, max - 1).replace(/\s+\S*$/, '') + '\u2026';
+  }
+
+  function add(parent, tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    parent.appendChild(node);
+    return node;
+  }
+
+  function build(data, hub) {
+    var root = document.createElement('div');
+    root.className = 'member-card';
+    root.id = 'member-card';
+    // A disclosure, not a tooltip: it holds links the keyboard can reach.
+    root.setAttribute('role', 'group');
+    root.setAttribute('aria-label', data.name);
+
+    var head = add(root, 'div', 'member-card-head');
+    var avatar = typeof data.avatarUrl === 'string' && /^\/[^/]/.test(data.avatarUrl) ? hub + data.avatarUrl : null;
+    if (avatar) {
+      var img = add(head, 'img', 'member-card-avatar');
+      img.src = avatar;
+      img.alt = '';
+      img.width = 48;
+      img.height = 48;
+    } else {
+      add(head, 'span', 'member-card-avatar member-card-initial', data.name.trim().charAt(0).toUpperCase()).setAttribute('aria-hidden', 'true');
+    }
+    var who = add(head, 'div', 'member-card-who');
+    add(who, 'strong', 'member-card-name', data.name);
+    var sub = [data.title, data.pronouns].filter(function (x) { return typeof x === 'string' && x; });
+    if (sub.length) add(who, 'span', 'member-card-sub', sub.join(', '));
+
+    if (typeof data.headline === 'string' && data.headline) add(root, 'p', 'member-card-headline', plain(data.headline, 140));
+    var bio = plain(data.bio, 240);
+    if (bio) add(root, 'p', 'member-card-bio', bio);
+
+    var links = (Array.isArray(data.links) ? data.links : []).filter(function (l) {
+      return l && typeof l.url === 'string' && /^https:\/\/[^\s"'<>]+$/i.test(l.url) && typeof l.label === 'string' && l.label;
+    });
+    if (links.length) {
+      var ul = add(root, 'ul', 'member-card-links');
+      links.slice(0, 6).forEach(function (l) {
+        var a = add(add(ul, 'li'), 'a', 'text-link', l.label);
+        a.href = l.url;
+        a.rel = 'noopener noreferrer';
+        a.target = '_blank';
+      });
+    }
+    return root;
+  }
+
+  function place(el) {
+    var r = el.getBoundingClientRect();
+    var w = card.offsetWidth;
+    var h = card.offsetHeight;
+    var left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left));
+    var below = r.bottom + 8;
+    var top = below + h > window.innerHeight && r.top > h + 16 ? r.top - h - 8 : below;
+    card.style.left = left + window.scrollX + 'px';
+    card.style.top = top + window.scrollY + 'px';
+  }
+
+  function hide() {
+    clearTimeout(hideTimer);
+    if (owner) {
+      owner.setAttribute('aria-expanded', 'false');
+      owner.removeAttribute('aria-controls');
+      owner.classList.remove('person-open');
+    }
+    if (card && card.parentNode) card.parentNode.removeChild(card);
+    card = owner = null;
+  }
+
+  // Leaving a name or its card hides the card soon after, unless a click or tap opened it.
+  function later() {
+    clearTimeout(hideTimer);
+    if (owner && owner.classList.contains('person-open')) return;
+    hideTimer = setTimeout(hide, 150);
+  }
+
+  function show(el) {
+    clearTimeout(hideTimer);
+    if (owner === el) return;
+    load(el).then(function (data) {
+      // Skip if the reader moved on while the card loaded.
+      if (!data || !el.matches(':hover, :focus, .person-open')) return;
+      hide();
+      card = build(data, el.dataset.hub);
+      card.addEventListener('pointerenter', function () { clearTimeout(hideTimer); });
+      card.addEventListener('pointerleave', later);
+      card.addEventListener('focusin', function () { clearTimeout(hideTimer); });
+      card.addEventListener('focusout', function (e) { if (!inside(e.relatedTarget)) later(); });
+      card.addEventListener('keydown', cardKey);
+      document.body.appendChild(card);
+      owner = el;
+      el.setAttribute('aria-expanded', 'true');
+      el.setAttribute('aria-controls', 'member-card');
+      place(el);
+    });
+  }
+
+  // Focus within the open card or on its name.
+  function inside(node) {
+    return !!node && ((card && card.contains(node)) || (owner && owner.contains(node)));
+  }
+
+  function cardLinks() {
+    return card ? Array.prototype.slice.call(card.querySelectorAll('a[href]')) : [];
+  }
+
+  // Everything the keyboard can reach on the page, in order, outside the card.
+  function tabbables() {
+    return Array.prototype.slice.call(document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]'))
+      .filter(function (n) {
+        return n.tabIndex >= 0 && !n.disabled && !(card && card.contains(n)) && n.getClientRects().length > 0;
+      });
+  }
+
+  // The card lives at the end of the page so nothing clips it, so Tab is steered: from its
+  // name into its links, and from its last link on to whatever follows the name.
+  function cardKey(e) {
+    if (e.key !== 'Tab' || !owner) return;
+    var links = cardLinks();
+    var i = links.indexOf(document.activeElement);
+    if (e.shiftKey && i <= 0) {
+      e.preventDefault();
+      owner.focus();
+    } else if (!e.shiftKey && i === links.length - 1) {
+      e.preventDefault();
+      var all = tabbables();
+      var next = all[all.indexOf(owner) + 1];
+      hide();
+      if (next) next.focus();
+    }
+  }
+
+  function toggle(el) {
+    // A tap, click, Enter or Space opens the card and a second one closes it.
+    if (owner === el && el.classList.contains('person-open')) { hide(); return; }
+    el.classList.add('person-open');
+    show(el);
+  }
+
+  names.forEach(function (el) {
+    el.addEventListener('pointerenter', function (e) { if (e.pointerType !== 'touch') show(el); });
+    el.addEventListener('pointerleave', later);
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-expanded', 'false');
+    el.addEventListener('focus', function () {
+      if (quiet === el) { quiet = null; return; }
+      show(el);
+    });
+    el.addEventListener('blur', function (e) { if (!inside(e.relatedTarget)) later(); });
+    el.addEventListener('click', function (e) {
+      // Names sit inside cards whose whole area is a link; a tap on the name is for the name.
+      e.preventDefault();
+      e.stopPropagation();
+      toggle(el);
+    });
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        e.stopPropagation();
+        toggle(el);
+      } else if (e.key === 'Tab' && !e.shiftKey && owner === el && card) {
+        // Tab from an open name goes into its card's links first.
+        var links = cardLinks();
+        if (links.length) {
+          e.preventDefault();
+          clearTimeout(hideTimer);
+          links[0].focus();
+        }
+      }
+    });
+    // A name with no public profile (or no answer from the hub) stays plain text.
+    load(el).then(function (data) {
+      if (data) return;
+      el.removeAttribute('tabindex');
+      el.removeAttribute('role');
+      el.removeAttribute('aria-expanded');
+      el.classList.remove('person');
+      el.classList.add('person-plain');
+    });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !card) return;
+    var back = card.contains(document.activeElement) ? owner : null;
+    hide();
+    if (back) { quiet = back; back.focus(); }
+  });
+  document.addEventListener('pointerdown', function (e) {
+    if (card && !card.contains(e.target) && !(owner && owner.contains(e.target))) hide();
+  });
+  window.addEventListener('scroll', function () { if (owner && card) place(owner); }, { passive: true });
+  window.addEventListener('resize', function () { if (owner && card) place(owner); });
+})();
+
+/* 9. list filter */
+(function () {
+  'use strict';
+
+  var form = document.querySelector('form[data-list-filter]');
+  var body = document.querySelector('[data-list]');
+  if (!form || !body) return;
+  var count = document.querySelector('[data-list-count]');
+  var empty = document.querySelector('[data-list-empty]');
+  var rows = Array.prototype.slice.call(body.children);
+  var controls = Array.prototype.filter.call(form.elements, function (el) { return el.name; });
+
+  // Values come back from the URL only when the form offers them.
+  var params = new URLSearchParams(location.search);
+  controls.forEach(function (el) {
+    if (!params.has(el.name)) return;
+    var v = params.get(el.name);
+    if (el.tagName !== 'SELECT' || Array.prototype.some.call(el.options, function (o) { return o.value === v; })) el.value = v;
+  });
+
+  var tokens = function (row, name) { return (row.getAttribute('data-' + name) || '').split(' '); };
+
+  var render = function () {
+    var words = '';
+    var filters = [];
+    var sort = null;
+    controls.forEach(function (el) {
+      if (el.name === 'q') words = el.value.toLowerCase().trim();
+      else if (el.name === 'sort') sort = el.value;
+      else if (el.value) filters.push([el.name, el.value]);
+    });
+    var parts = words.split(/\s+/).filter(Boolean);
+    var shown = 0;
+    rows.forEach(function (row) {
+      var search = row.getAttribute('data-search') || '';
+      var ok = parts.every(function (w) { return search.indexOf(w) !== -1; }) &&
+        filters.every(function (f) { return tokens(row, f[0]).indexOf(f[1]) !== -1; });
+      row.hidden = !ok;
+      if (ok) shown++;
+    });
+    if (sort) {
+      var key = 'data-sort-' + sort;
+      var byName = function (a, b) { return (a.getAttribute('data-sort-name') || '').localeCompare(b.getAttribute('data-sort-name') || ''); };
+      rows.slice().sort(function (a, b) {
+        if (sort === 'name') return byName(a, b);
+        return (Number(b.getAttribute(key)) || 0) - (Number(a.getAttribute(key)) || 0) || byName(a, b);
+      }).forEach(function (row) { body.appendChild(row); });
+    }
+    if (count) {
+      var noun = function (n) { return n === 1 ? count.getAttribute('data-one') : count.getAttribute('data-many'); };
+      count.textContent = shown === rows.length ? rows.length + ' ' + noun(rows.length) : shown + ' of ' + rows.length + ' ' + noun(rows.length) + ' match';
+    }
+    if (empty) empty.hidden = shown > 0;
+
+    var next = new URLSearchParams();
+    controls.forEach(function (el) {
+      var first = el.tagName === 'SELECT' && el.options.length ? el.options[0].value : '';
+      if (el.value.trim() && el.value !== first) next.set(el.name, el.value.trim());
+    });
+    var query = next.toString();
+    history.replaceState(null, '', location.pathname + (query ? '?' + query : '') + location.hash);
+  };
+  form.addEventListener('input', render);
+  form.addEventListener('change', render);
+  form.addEventListener('submit', function (event) { event.preventDefault(); });
+  form.hidden = false;
+  render();
+})();
+
+/* 10. metric switch */
+(function () {
+  'use strict';
+
+  document.querySelectorAll('[data-metric-switch]').forEach(function (sw) {
+    var buttons = Array.prototype.slice.call(sw.querySelectorAll('button[data-value]'));
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function () {
+        var target = document.getElementById(b.getAttribute('aria-controls'));
+        if (target) target.setAttribute('data-metric', b.getAttribute('data-value'));
+        buttons.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      });
+    });
+    sw.hidden = false;
+  });
+})();
+
+/* 11. "⋯" menu */
+(function () {
+  'use strict';
+
+  var menus = Array.prototype.slice.call(document.querySelectorAll('details.more-menu'));
+  if (!menus.length) return;
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') return;
+    menus.forEach(function (m) {
+      if (!m.open) return;
+      m.open = false;
+      m.querySelector('summary').focus();
+    });
+  });
+  document.addEventListener('click', function (event) {
+    menus.forEach(function (m) { if (m.open && !m.contains(event.target)) m.open = false; });
+  });
+  if (navigator.clipboard) {
+    document.querySelectorAll('[data-copy-url]').forEach(function (b) {
+      b.hidden = false;
+      b.addEventListener('click', function () {
+        var label = b.textContent;
+        navigator.clipboard.writeText(location.href).then(function () {
+          b.textContent = 'Link copied';
+          setTimeout(function () { b.textContent = label; }, 1500);
+        });
+      });
+    });
+  }
+  // A menu starts hidden when all it holds is script-only buttons; it shows once one is shown.
+  menus.forEach(function (m) {
+    if (Array.prototype.some.call(m.querySelectorAll('.more-link'), function (b) { return !b.hidden; })) m.hidden = false;
   });
 })();

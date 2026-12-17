@@ -1,0 +1,19 @@
+{
+  "source": "MISP Galaxy threat-actor cluster",
+  "galaxy_version": 361,
+  "commit": "af375c0418b4815159604c4d948c6ad3034b1052",
+  "commit_date": "2026-12-10T14:26:03Z",
+  "url": "https://raw.githubusercontent.com/MISP/misp-galaxy/af375c0418b4815159604c4d948c6ad3034b1052/clusters/threat-actor.json",
+  "sha256": "c85a52c299fbdcec3d583850c6a04d8f7b3b4f753822b19af3d89e0b70c6afeb",
+  "retrieved": "2026-12-16T04:14:25.600Z",
+  "license": "CC0-1.0 OR BSD-2-Clause (dual-licensed JSON, LICENSE.md at the pinned commit)",
+  "license_url": "https://github.com/MISP/misp-galaxy/blob/af375c0418b4815159604c4d948c6ad3034b1052/LICENSE.md",
+  "notes": "Descriptions omitted (often quoted from vendor reports). \"country\" is the attributed origin as recorded by MISP Galaxy, not a VISI finding.",
+  "counts": {
+    "actors": 1132,
+    "with_country": 494,
+    "with_attack_id": 80,
+    "with_victims": 151,
+    "with_target_categories": 161
+  }
+}

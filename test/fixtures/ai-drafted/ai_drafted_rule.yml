@@ -1,0 +1,20 @@
+title: AI Drafted Cron Persistence
+id: 00000000-0000-4000-8000-000000000003
+status: experimental
+description: Fixture rule drafted by AI, tested on the range and approved by an owner.
+author: VISI
+date: 2026-12-16
+x_visi_ai_drafted: true
+x_visi_drafted_by: claude-opus-5-5
+x_visi_approved_by: damian
+tags:
+    - attack.persistence
+    - attack.t1053.003
+logsource:
+    product: linux
+    category: file_event
+detection:
+    selection:
+        TargetFilename|startswith: '/etc/cron.d/'
+    condition: selection
+level: medium

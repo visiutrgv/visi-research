@@ -1,0 +1,1 @@
+[{"id":"u3","type":"uses","from":{"id":"is-1","type":"Intrusion-Set","name":"Fixture Bear"},"to":{"id":"m-1","type":"Malware","name":"Fixture Loader"},"marking":"TLP:CLEAR","evidence":[{"report_id":"r1"}]}]

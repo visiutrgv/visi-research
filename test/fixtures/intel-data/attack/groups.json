@@ -1,0 +1,13 @@
+[
+ {
+  "id": "G0001",
+  "name": "Fixture Group",
+  "aliases": [
+   "FG One"
+  ],
+  "description": "Fixture Group sends mail from <DOMAIN> addresses to schools.",
+  "url": "https://attack.mitre.org/groups/G0001",
+  "created": "2020-01-01",
+  "modified": "2026-01-01"
+ }
+]

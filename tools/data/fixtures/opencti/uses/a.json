@@ -1,0 +1,2 @@
+[{"id":"u1","type":"uses","from":{"id":"is-1","type":"Intrusion-Set","name":"Fixture Bear"},"to":{"id":"ap-1","type":"Attack-Pattern","name":"Spearphishing Attachment","mitre_id":"T1566.001"},"marking":"TLP:CLEAR","evidence":[{"report_id":"r1"},{"report_id":"r2"}]},
+{"id":"u2","type":"uses","from":{"id":"is-1","type":"Intrusion-Set","name":"Fixture Bear"},"to":{"id":"ap-2","type":"Attack-Pattern","name":"Password Spraying","mitre_id":"T1110.003"},"marking":"TLP:CLEAR","evidence":[]}]
