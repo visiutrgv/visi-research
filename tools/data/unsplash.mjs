@@ -34,9 +34,16 @@ const QUERY = {
   BS: 'Bahamas beach',
   GE: 'Georgia Tbilisi',
   CU: 'Cuba Havana',
-  KR: 'South Korea Seoul',
+  KR: 'Seoul Gyeongbokgung palace',
   KP: 'Pyongyang',
   TW: 'Taiwan Taipei',
+  // Plain-name searches picked a flag, an Arizona desert, or photos with no sense of place.
+  US: 'Golden Gate Bridge San Francisco',
+  MX: 'Mexico City Palacio de Bellas Artes',
+  UY: 'Montevideo Rambla',
+  PS: 'Bethlehem old city',
+  TJ: 'Tajikistan Pamir mountains',
+  BO: 'Bolivia Salar de Uyuni',
 };
 
 const PEOPLE = /\b(person|people|man|men|woman|women|girl|girls|boy|boys|child|children|kid|kids|baby|crowd|portrait|face|selfie|couple|family|student|students|tourist|tourists|wearing)\b/i;
