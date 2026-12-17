@@ -479,6 +479,32 @@ a.feed:hover .feed-icon { background: var(--accent); }
 .foot-legal a { color: var(--text-2); text-decoration: none; }
 .foot-legal a:hover { color: var(--accent); }
 
+/* ------------------------------------------------------ section tabs, how we test */
+.subnav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 40px; }
+.subnav-link { display: inline-flex; align-items: center; min-height: 38px; padding: 8px 18px; border-radius: 8px; border: 1px solid var(--line); background: var(--field); color: #fff; font-size: 14px; text-decoration: none; transition: border-color 0.15s, background 0.15s, color 0.15s; }
+.subnav-link:hover { border-color: #fff; }
+.subnav-link[aria-current] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.start-points { gap: 0; padding: 1px 0 0 1px; margin-bottom: 40px; }
+.start-point { margin: -1px 0 0 -1px; border: 1px solid var(--line); padding: 28px; min-width: 0; }
+.more-panel { border-top: 1px solid var(--line); padding: 24px 0; }
+.more-panel > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; }
+.more-panel > summary::-webkit-details-marker { display: none; }
+.more-panel > summary::before { content: "+"; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: #fff; color: var(--accent-ink); font-weight: 600; flex: none; }
+.more-panel[open] > summary::before { content: "\2212"; background: var(--accent); }
+.more-panel > summary .section-head { margin: 0; }
+.more-panel[open] > summary { margin-bottom: 20px; }
+.panel + .note + .stats { margin-top: 40px; }
+
+/* ------------------------------------------------- digest and weekly pages */
+.files-box { display: flex; flex-direction: column; gap: 18px; }
+.files-box .kicker { margin: 0; }
+.file-group h3 { font-size: 15px; color: #fff; margin-bottom: 8px; }
+.file-group .note { margin: 0 0 10px; font-size: 13px; }
+.file-group .plain { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+.ti-item { max-width: 860px; }
+.ti-item .prose p + p { margin-top: 12px; }
+.item-nav { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 32px; border-top: 1px solid var(--line); }
+
 /* ------------------------------------------------------------ responsive */
 /* SentinelLabs' breakpoints: 1279 (hamburger, stacked hero and cards), 1023, 767. */
 /* ---------------------------------------------------------------- intel */
@@ -625,6 +651,17 @@ a.feed:hover .feed-icon { background: var(--accent); }
 
 @media (max-width: 767px) {
   :root { --pad: 24px; }
+  /* The rules table becomes one card per rule, each value under its column's name. */
+  .table-wrap:has(> table.rules) { border: 0; border-radius: 0; overflow: visible; }
+  table.rules, table.rules tbody, table.rules tr, table.rules td { display: block; width: 100%; }
+  table.rules thead { display: none; }
+  table.rules tr { border: 1px solid var(--line); border-radius: 8px; padding: 6px 16px; margin-bottom: 12px; }
+  table.rules td { border: 0; padding: 8px 0; min-width: 0; }
+  table.rules td + td { border-top: 1px solid var(--line-soft); }
+  table.rules td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+  table.rules tbody tr:hover td { background: none; }
+  .start-point { padding: 20px; }
+  .code pre { padding-top: 50px; }
   .wm-text { font-size: 24px; }
   .hero .btn-row { flex-wrap: wrap; align-items: flex-start; }
   .strip-wrap { margin-top: 32px; }

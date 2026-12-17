@@ -18,26 +18,34 @@ export const SECTIONS = [
   { href: '/detections/', label: 'Detections' },
   { href: '/threat-intelligence/', label: 'Threat Intelligence' },
   { href: '/intel/', label: 'Intel' },
-  { href: '/threat-intelligence/#weekly-reports', label: 'Weekly reports' },
-  { href: '/threat-intelligence/#highlighted-reports', label: 'Highlighted reports' },
-  { href: '/baseline/', label: 'Benign baseline' },
-  { href: '/replay/', label: 'Rerun it' },
-  { href: '/methodology/', label: 'Methodology' },
+  { href: '/methodology/', label: 'How we test' },
 ];
 
-// Highlighted reports stay out of the shared navigation until the first one is published,
-// and Intel until a build loads its data.
-let hasReports = true;
+/** The pages under "How we test", shown as tabs at the top of each. */
+export const HOW_WE_TEST = [
+  { href: '/methodology/', label: 'Method' },
+  { href: '/baseline/', label: 'Benign baseline' },
+  { href: '/replay/', label: 'Rerun it' },
+];
+
+// Intel stays out of the shared navigation until a build loads its data. (Weekly and
+// highlighted reports live under Threat Intelligence, so the strip no longer lists them.)
 let hasIntel = false;
 
-/** Called by the build before rendering: whether any highlighted report exists, and whether intel was loaded. */
-export function configureSections({ reports = true, intel = false } = {}) {
-  hasReports = Boolean(reports);
+/** Called by the build before rendering: whether intel was loaded. `reports` is accepted and ignored. */
+export function configureSections({ intel = false } = {}) {
   hasIntel = Boolean(intel);
 }
 
 /** The sections shown in the strip and the menu. */
-export const sectionList = () => SECTIONS.filter((s) => (hasReports || s.href !== '/threat-intelligence/#highlighted-reports') && (hasIntel || s.href !== '/intel/'));
+export const sectionList = () => SECTIONS.filter((s) => hasIntel || s.href !== '/intel/');
+
+/** Tabs for the pages of one section: [{ href, label }], the current one marked. */
+export function subNav(items, current, label) {
+  return html`<nav class="subnav" aria-label="${label}">${items.map(
+    ({ href, label: text }) => html`<a class="subnav-link"${current === href ? raw(' aria-current="page"') : ''} href="${href}">${text}</a>`,
+  )}</nav>`;
+}
 
 const PATHS = {
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
