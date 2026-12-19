@@ -145,14 +145,14 @@ export const readMinutes = (text) => Math.max(1, Math.round(String(text).split(/
 export function loadTi(dir) {
   const warnings = [];
 
-  if (!dir) return { loaded: false, digests: [], weeks: [], reports: [], score: FALLBACK_SCORE, scoreFrom: 'fallback', warnings };
+  if (!dir) return { loaded: false, digests: [], weeks: [], reports: [], sandbox: null, score: FALLBACK_SCORE, scoreFrom: 'fallback', warnings };
 
   const root = existsSync(join(dir, 'jekyll', '_data')) ? join(dir, 'jekyll') : dir;
 
   if (!existsSync(join(root, '_data'))) {
     warnings.push(`--ti ${dir}: no jekyll/_data folder; building without threat intelligence`);
 
-    return { loaded: false, digests: [], weeks: [], reports: [], score: FALLBACK_SCORE, scoreFrom: 'fallback', warnings };
+    return { loaded: false, digests: [], weeks: [], reports: [], sandbox: null, score: FALLBACK_SCORE, scoreFrom: 'fallback', warnings };
   }
 
   const byDate = (a, b) => b.date.localeCompare(a.date);
@@ -212,7 +212,57 @@ export function loadTi(dir) {
     }
   }
 
-  return { loaded: true, digests, weeks, reports, score: score ?? FALLBACK_SCORE, scoreFrom: score ? 'site' : 'fallback', warnings };
+  // The malware sandbox's weekly numbers (the Control Center worker's sandboxsite.mjs); none until the first run.
+  let sandbox = null;
+  const sandboxPath = join(root, '_data', 'sandbox_weekly.json');
+
+  if (existsSync(sandboxPath)) {
+    try {
+      sandbox = sandboxData(JSON.parse(readFileSync(sandboxPath, 'utf8')));
+      if (!sandbox) warnings.push(`--ti: ${sandboxPath} has no sandbox weeks; leaving the sandbox section out`);
+    } catch (e) {
+      warnings.push(`--ti: ${sandboxPath} is not valid JSON (${e.message}); leaving the sandbox section out`);
+    }
+  }
+
+  return { loaded: true, digests, weeks, reports, sandbox, score: score ?? FALLBACK_SCORE, scoreFrom: score ? 'site' : 'fallback', warnings };
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const count = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
+const named = (list, key, test) =>
+  (Array.isArray(list) ? list : [])
+    .map((x) => ({ [key]: String(x?.[key] ?? '').replace(/[^\w .()/-]/g, '').trim().slice(0, 60), count: count(x?.count) }))
+    .filter((x) => x[key] && x.count > 0 && (!test || test.test(x[key])));
+
+/** The sandbox's weekly numbers, checked and trimmed to what the page shows; null when there are none. */
+export function sandboxData(d) {
+  if (!d || !Array.isArray(d.weeks)) return null;
+  const weeks = d.weeks
+    .filter((w) => DAY.test(String(w?.week)) && count(w.detonations) > 0)
+    .map((w) => ({
+      week: w.week,
+      from: DAY.test(String(w.from)) ? w.from : null,
+      detonations: count(w.detonations),
+      windows: count(w.windows),
+      linux: count(w.linux),
+      contained: count(w.contained),
+      families: named(w.families, 'name'),
+      techniques: named(w.techniques, 'id', /^T\d{4}(\.\d{3})?$/),
+      fileTypes: named(w.file_types, 'type', /^[a-z0-9]{1,10}$/),
+    }))
+    .sort((a, b) => b.week.localeCompare(a.week));
+
+  if (!weeks.length) return null;
+  const families = new Set(weeks.flatMap((w) => w.families.map((f) => f.name)));
+
+  return {
+    weeks,
+    runs: weeks.reduce((a, w) => a + w.detonations, 0),
+    contained: weeks.reduce((a, w) => a + w.contained, 0),
+    // From the weeks shown, so every number on the strip covers the same weeks.
+    families: families.size,
+  };
 }
 
 /* ------------------------------------------------------------- markdown */
