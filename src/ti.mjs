@@ -515,7 +515,10 @@ export function defang(value) {
   const s = String(value ?? '');
   const m = /^([a-z][a-z0-9+.-]*):\/\/([^/?#]*)(.*)$/i.exec(s);
 
-  if (m) return `${m[1].replace(/^http/i, 'hxxp').replace(/^ftp/i, 'fxp')}://${m[2].replace(/\./g, '[.]')}${m[3]}`;
+  // An address anywhere else in a URL (a beacon's query string, say) is defanged too.
+  const ips = (t) => t.replace(/\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b/g, '$1[.]$2[.]$3[.]$4');
+
+  if (m) return `${m[1].replace(/^http/i, 'hxxp').replace(/^ftp/i, 'fxp')}://${m[2].replace(/\./g, '[.]')}${ips(m[3])}`;
 
   return s.replace(/\./g, '[.]');
 }
