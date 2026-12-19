@@ -1,0 +1,14 @@
+{
+  "generated": "2026-12-21T20:40:00Z",
+  "source": "Public MalwareBazaar samples detonated in VISI's sealed sandbox.",
+  "totals": { "detonations": 5, "families": 3, "contained": 5 },
+  "weeks": [
+    { "week": "2026-12-21", "from": "2026-12-15", "detonations": 3, "linux": 2, "windows": 1, "contained": 3,
+      "families": [{ "name": "VShell", "count": 2 }, { "name": "<script>Vidar", "count": 1 }],
+      "techniques": [{ "id": "T1055", "count": 1 }, { "id": "bad", "count": 2 }],
+      "file_types": [{ "type": "elf", "count": 2 }, { "type": "exe", "count": 1 }] },
+    { "week": "2026-12-28", "from": "2026-12-22", "detonations": 2, "linux": 0, "windows": 2, "contained": 2,
+      "families": [{ "name": "AgentTesla", "count": 2 }], "techniques": [{ "id": "T1055", "count": 2 }], "file_types": [] },
+    { "week": "not-a-day", "detonations": 9 }
+  ]
+}

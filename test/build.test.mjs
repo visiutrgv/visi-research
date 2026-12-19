@@ -8,8 +8,8 @@ import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { build, normalizeBase, withBase } from '../build.mjs';
-import { isoDay, loadTi, mainUrl, renderMarkdown } from '../src/ti.mjs';
-import { baselineResult } from '../src/pages.mjs';
+import { isoDay, loadTi, mainUrl, renderMarkdown, sandboxData } from '../src/ti.mjs';
+import { baselineResult, tiPage } from '../src/pages.mjs';
 import { coveredHours } from '../src/load.mjs';
 import { highlight, markText, matchValue, parseDetection } from '../src/sigma.mjs';
 
@@ -517,6 +517,27 @@ describe('threat intelligence loading', () => {
     assert.equal(ti.digests[0].s1.length, 2);
     assert.equal(ti.weeks.length, 1);
     assert.deepEqual(ti.reports.map((r) => r.slug), ['fixture-highlight']);
+  });
+
+  test('reads the sandbox weeks, newest first, and drops what does not fit', () => {
+    const sb = loadTi(join(FIX, 'ti')).sandbox;
+
+    assert.deepEqual(sb.weeks.map((w) => w.week), ['2026-12-28', '2026-12-21']);
+    assert.equal(sb.runs, 5);
+    assert.equal(sb.contained, 5);
+    assert.deepEqual(sb.weeks[1].families.map((f) => f.name), ['VShell', 'scriptVidar']);
+    assert.deepEqual(sb.weeks[1].techniques.map((t) => t.id), ['T1055']);
+    assert.equal(sandboxData({ weeks: [] }), null);
+    assert.equal(sandboxData(null), null);
+
+    const page = String(tiPage(loadTi(join(FIX, 'ti'))));
+
+    assert.match(page, /id="sandbox"/);
+    assert.match(page, /From the VISI sandbox/);
+    assert.match(page, /5 of 5/);
+    assert.match(page, /AgentTesla \(2\)/);
+    assert.match(page, /attack\.mitre\.org\/techniques\/T1055\//);
+    assert.doesNotMatch(page, /<script>Vidar/);
   });
 
   test('post dates are Chicago days, as Jekyll shows them', () => {
