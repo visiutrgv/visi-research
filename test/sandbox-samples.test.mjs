@@ -213,3 +213,9 @@ test('URLs lose any user:password and only web or FTP schemes are kept', async (
   const urls = (out.samples ?? out)[0].network.urls;
   assert.deepEqual(urls, ['http://evil.com/', 'https://c2.example.net/a']);
 });
+
+test('an address in a URL query string is defanged too', async () => {
+  const { defang } = await import('../src/ti.mjs');
+  assert.equal(defang('http://202.79.169.158:8084/?a=l64&h=202.79.169.158&p=8084'), 'hxxp://202[.]79[.]169[.]158:8084/?a=l64&h=202[.]79[.]169[.]158&p=8084');
+  assert.equal(defang('http://evil.com/x.php?v=1.2'), 'hxxp://evil[.]com/x.php?v=1.2');
+});
