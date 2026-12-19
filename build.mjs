@@ -25,8 +25,8 @@ import { parseArgs } from 'node:util';
 import { configureSections, layout, LIBRARY, LIBRARY_LABEL, MOVED, REPORTS, REPORTS_LABEL, resetIds } from './src/layout.mjs';
 import { esc } from './src/html.mjs';
 import { loadSite } from './src/load.mjs';
-import { baselinePage, detectionsPage, evidenceSource, homePage, licensePage, methodologyPage, notFoundPage, posts, recentPosts, replayPage, reportPage, rulePage, tiPage, tiItemPage } from './src/pages.mjs';
-import { loadTi } from './src/ti.mjs';
+import { baselinePage, detectionsPage, evidenceSource, homePage, licensePage, methodologyPage, notFoundPage, posts, recentPosts, replayPage, reportPage, rulePage, samplePage, sandboxIndexPage, tiPage, tiItemPage } from './src/pages.mjs';
+import { indicatorCsv, loadTi, sampleIndicators } from './src/ti.mjs';
 import { isTechId, loadIntel, slimIndex } from './src/intel.mjs';
 import { actorPage, actorsPage, countriesPage, countryPage, intelHomePage, kevPage, matrixPage, queryPage, sectorPage, sectorsPage, techniquePage } from './src/intel-pages.mjs';
 
@@ -233,6 +233,23 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     write(`reports/${r.slug}/index.html`, { title: r.title, current: REPORTS, body: reportPage(ti, r, list), description: r.description || null });
   }
 
+  // The sandbox's sample reports, with their indicators as CSV and JSON next to them (raw, not defanged).
+  if (ti.samples) {
+    const json = (rows) => `${JSON.stringify({ generated: ti.samples.generated, source: 'Public MalwareBazaar samples detonated in VISI\'s sealed sandbox. TLP:CLEAR.', indicators: rows }, null, 1)}\n`;
+    const everything = ti.samples.samples.flatMap(sampleIndicators);
+
+    write('sandbox/index.html', { title: 'Sandbox reports', current: REPORTS, body: sandboxIndexPage(ti.samples), description: 'What public MalwareBazaar samples did in VISI\'s sealed sandbox, sample by sample, with their indicators. TLP:CLEAR.' });
+    writeFileSync(join(dist, 'sandbox', 'indicators.csv'), indicatorCsv(everything));
+    writeFileSync(join(dist, 'sandbox', 'indicators.json'), json(everything));
+    for (const x of ti.samples.samples) {
+      const rows = sampleIndicators(x);
+
+      write(`sandbox/${x.sha256}/index.html`, { title: `${x.family || 'Sample'} ${x.sha256.slice(0, 12)}`, current: REPORTS, body: samplePage(ti.samples, x), description: `What ${x.family ? `a ${x.family} sample` : 'a MalwareBazaar sample'} did in VISI's sealed sandbox: techniques, network indicators, files and processes.` });
+      writeFileSync(join(dist, 'sandbox', x.sha256, 'indicators.csv'), indicatorCsv(rows));
+      writeFileSync(join(dist, 'sandbox', x.sha256, 'indicators.json'), json(rows));
+    }
+  }
+
   const intelOut = { loaded: intel.loaded, actors: 0, countries: 0, sectors: 0, techniquePages: 0 };
 
   if (intel.loaded) {
@@ -305,7 +322,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
 
   writeFileSync(join(dist, 'sitemap.xml'), sitemap(pages.filter((p) => p !== '404.html').map((p) => `${origin}${base}${p.replace(/index\.html$/, '')}`)));
 
-  return { pages, redirects, warnings: site.warnings, rules: site.rules.map((r) => r.slug), ti: { loaded: ti.loaded, digests: ti.digests.length, weeks: ti.weeks.length, reports: ti.reports.map((r) => r.slug) }, intel: intelOut };
+  return { pages, redirects, warnings: site.warnings, rules: site.rules.map((r) => r.slug), ti: { loaded: ti.loaded, samples: ti.samples?.samples.length ?? 0, digests: ti.digests.length, weeks: ti.weeks.length, reports: ti.reports.map((r) => r.slug) }, intel: intelOut };
 }
 
 /**
@@ -411,7 +428,7 @@ function main() {
   for (const w of result.warnings) console.warn(`warning: ${w}`);
   const n = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-  console.log(`built ${n(result.pages.length, 'page')} (${n(result.rules.length, 'rule')}, ${result.ti.loaded ? `${n(result.ti.digests, 'digest')}, ${n(result.ti.weeks, 'weekly report')}, ${n(result.ti.reports.length, 'highlighted report')}` : 'reports and feeds not loaded'}${result.intel.loaded ? `, threat library: ${n(result.intel.actors, 'actor')}, ${n(result.intel.countries, 'country', 'countries')}, ${n(result.intel.sectors, 'sector')}, ${n(result.intel.techniquePages, 'technique')}` : ''}${result.redirects.length ? `; ${n(result.redirects.length, 'redirect')} from old addresses` : ''}) into ${values.out}`);
+  console.log(`built ${n(result.pages.length, 'page')} (${n(result.rules.length, 'rule')}, ${result.ti.loaded ? `${n(result.ti.digests, 'digest')}, ${n(result.ti.weeks, 'weekly report')}, ${n(result.ti.reports.length, 'highlighted report')}${result.ti.samples ? `, ${n(result.ti.samples, 'sandbox report')}` : ''}` : 'reports and feeds not loaded'}${result.intel.loaded ? `, threat library: ${n(result.intel.actors, 'actor')}, ${n(result.intel.countries, 'country', 'countries')}, ${n(result.intel.sectors, 'sector')}, ${n(result.intel.techniquePages, 'technique')}` : ''}${result.redirects.length ? `; ${n(result.redirects.length, 'redirect')} from old addresses` : ''}) into ${values.out}`);
 
   return 0;
 }

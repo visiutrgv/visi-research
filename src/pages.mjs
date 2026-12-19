@@ -3,8 +3,8 @@
 
 import { day, esc, html, num, plural, raw, safeUrl, when } from './html.mjs';
 import { art } from './art.mjs';
-import { arrowBox, articleHero, HOW_WE_TEST, subNav, codeBlock, FEED, HUB, icon, IMAGE, ISSUES, LIBRARY, MAIN, metaLine, pageHero, panel, people, person, pill, REPO, REPORTS, REPORTS_LABEL, sheet, subscribeForm, subscribeHref, tile } from './layout.mjs';
-import { renderMarkdown } from './ti.mjs';
+import { arrowBox, articleHero, HOW_WE_TEST, subNav, codeBlock, FEED, HUB, icon, IMAGE, ISSUES, LIBRARY, MAIN, metaLine, pageHero, panel, people, person, pill, REPO, REPORTS, REPORTS_LABEL, SANDBOX, sheet, subscribeForm, subscribeHref, tile } from './layout.mjs';
+import { defang, indicatorCount, renderMarkdown, sampleIndicators } from './ti.mjs';
 import { evidenceFiles, sigmaAuthors } from './load.mjs';
 import { evaluate, getField, highlight, markText, parseDetection } from './sigma.mjs';
 import { apDay, currentSelectionSince, currentVersion, digestNote, scoreExplanation, span, versionFor, weeklyNote } from './score.mjs';
@@ -1121,7 +1121,7 @@ export function tiPage(ti) {
     ['subscribe', 'Get it by email'],
     ['weekly-reports', 'Weekly reports'],
     reports.length ? ['highlighted-reports', 'Highlighted reports'] : null,
-    ti.sandbox ? ['sandbox', 'Sandbox'] : null,
+    ti.sandbox || ti.samples ? ['sandbox', 'Sandbox'] : null,
     ['feeds', 'Feeds and downloads'],
     ['score', 'VISI score'],
     ['archive', 'Archive'],
@@ -1169,7 +1169,7 @@ ${reports.length ? html`<section class="ti-section" id="highlighted-reports" ari
 <p>Weekly reports written by VISI student analysts and reviewed by an experienced analyst. Each one has a PDF you can download and share.</p>
 <div class="card-list">${reports.slice(0, 3).map((r) => reportCard(r, 'lg'))}</div>
 </section>` : ''}
-${ti.sandbox ? sandboxSection(ti.sandbox) : ''}
+${ti.sandbox || ti.samples ? sandboxSection(ti.sandbox, ti.samples) : ''}
 ${feeds}
 <section class="ti-section" id="archive" aria-labelledby="archive-title">
 <div class="ti-head"><h2 id="archive-title">Archive</h2><span class="label">TLP:CLEAR</span></div>
@@ -1195,9 +1195,9 @@ ${archiveSize ? html`<div class="card-list archive" data-ti-archive>${weeks.map(
 ${sheet(html`<div class="article-layout ti-layout"><aside class="toc"><h2>On this page</h2><ul>${toc.map(([id, label]) => html`<li><a href="#${id}">${label}</a></li>`)}</ul></aside><div class="article-main">${main}</div></div>`)}`;
 }
 
-/** The malware sandbox's weekly numbers: counts, families and ATT&CK techniques, no per-sample data. */
-export function sandboxSection(sb) {
-  const latest = sb.weeks[0];
+/** The malware sandbox's weekly numbers (counts, families and ATT&CK techniques) and its latest sample reports. Either can be null. */
+export function sandboxSection(sb, samples = null) {
+  const latest = sb?.weeks[0];
   const weekOf = (w) => (w.from ? `${apDay(w.from)} to ${apDay(w.week)}` : `Week to ${apDay(w.week)}`);
   const fams = (w, n) => (w.families.length ? w.families.slice(0, n).map((f) => `${f.name} (${num(f.count)})`).join(', ') : 'Not named');
   const ttp = (t) => {
@@ -1209,7 +1209,7 @@ export function sandboxSection(sb) {
   return html`<section class="ti-section" id="sandbox" aria-labelledby="sandbox-title">
 <div class="ti-head"><h2 id="sandbox-title">From the VISI sandbox</h2><span class="label">TLP:CLEAR</span></div>
 <p>Every week VISI detonates public samples from MalwareBazaar's most reported families in a sealed lab with no internet: a Windows 11 guest under CAPEv2, and a Debian guest that records Sysmon for Linux and auditd. Whatever a sample tries to reach is answered inside the lab, so nothing it does leaves it. An analyst approves every run. Weeks run Tuesday to Monday, like the weekly report.</p>
-${statStrip([
+${sb ? html`${statStrip([
   [num(sb.runs), `Samples detonated since ${apDay(sb.weeks.at(-1).from ?? sb.weeks.at(-1).week)}`],
   [num(sb.families), 'Malware families'],
   [`${num(sb.contained)} of ${num(sb.runs)}`, 'Runs that stayed contained'],
@@ -1220,8 +1220,116 @@ ${statStrip([
 ${latest.techniques.length ? html`<p>ATT&amp;CK techniques seen: ${latest.techniques.map((t, i) => html`${i ? ', ' : ''}${ttp(t)}`)}.</p>` : ''}
 ${sb.weeks.length > 1 ? html`<h3 class="sub-head">Week by week</h3><div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Week</th><th scope="col">Samples</th><th scope="col">Windows</th><th scope="col">Linux</th><th scope="col">Contained</th><th scope="col">Families</th></tr></thead><tbody>${sb.weeks.map(
   (w) => html`<tr><td>${weekOf(w)}</td><td>${num(w.detonations)}</td><td>${num(w.windows)}</td><td>${num(w.linux)}</td><td>${num(w.contained)}</td><td class="wrap">${fams(w, 5)}</td></tr>`,
-)}</tbody></table></div>` : ''}
+)}</tbody></table></div>` : ''}` : ''}
+${samples ? html`<h3 class="sub-head">Recent samples</h3>
+<ul class="plain">${samples.samples.slice(0, 5).map((x) => html`<li><a class="text-link" href="${sampleHref(x)}">${sampleName(x)}</a> <span class="muted">${[x.guest, day(x.date)].filter(Boolean).join(', ')}</span></li>`)}</ul>
+<p><a class="text-link" href="${SANDBOX}">Every sample report and its indicators</a></p>` : ''}
 </section>`;
+}
+
+/* ------------------------------------------------- sandbox sample reports */
+
+export const sampleHref = (x) => `${SANDBOX}${x.sha256}/`;
+const sampleName = (x) => `${x.family || 'Unnamed family'} ${x.fileType ? `${x.fileType} ` : ''}${x.sha256.slice(0, 12)}`;
+const VERDICT_TONE = { malicious: 'bad', suspicious: 'wait', clean: 'ok', unknown: 'off' };
+const verdictPill = (x) => html`<span class="pill" data-tone="${VERDICT_TONE[x.verdict]}">${x.verdict}${x.malscore !== null ? ` ${x.malscore}/10` : ''}</span>`;
+const containedPill = (x) => html`<span class="pill" data-tone="${x.contained ? 'ok' : 'bad'}">${x.contained ? 'Contained' : 'Not shown contained'}</span>`;
+const SANDBOX_ABOUT = 'Public MalwareBazaar samples detonated in VISI’s sealed lab with no internet: whatever a sample tries to reach is answered inside the lab. An analyst approves every run. VISI does not host the samples; each report links to the sample on MalwareBazaar.';
+
+/** /sandbox/: every sample report, searchable, with all the indicators to download. */
+export function sandboxIndexPage(samples) {
+  const list = samples.samples;
+  const guests = [...new Set(list.map((x) => x.guest).filter(Boolean))].sort();
+
+  return html`${pageHero({
+    title: 'Sandbox reports',
+    blurb: SANDBOX_ABOUT,
+    actions: [
+      { href: `${SANDBOX}indicators.csv`, label: 'All indicators (CSV)', icon: 'download' },
+      { href: `${REPORTS}#sandbox`, label: 'Weekly sandbox numbers', kind: 'ghost' },
+    ],
+    current: REPORTS,
+  })}
+${sheet(html`<section class="ti-section" id="samples" aria-labelledby="samples-title">
+<div class="ti-head"><h2 id="samples-title">Samples</h2><span class="label">TLP:CLEAR</span></div>
+<p>Each report shows what one sample did in the lab: the ATT&amp;CK techniques and signatures it matched, where it tried to connect, the files and registry keys it wrote and the processes it started. Indicators on these pages are defanged (hxxp://, [.]); the downloads have the raw values. No samples can be downloaded here.</p>
+<p class="downloads-row">${dlLink(`${SANDBOX}indicators.csv`, 'All indicators (CSV)')}${dlLink(`${SANDBOX}indicators.json`, 'All indicators (JSON)')}</p>
+<form class="ti-filters" role="search" data-sb-filters hidden>
+<label class="ti-search"><span class="visually-hidden">Search samples</span>${icon('search', 16)}<input type="search" name="q" placeholder="Search, e.g. a family, a hash or a date" autocomplete="off"></label>
+<label><span class="visually-hidden">Guest</span><select name="guest"><option value="">All guests</option>${guests.map((g) => html`<option value="${g}">${g}</option>`)}</select></label>
+<label><span class="visually-hidden">Verdict</span><select name="verdict"><option value="">All verdicts</option>${['malicious', 'suspicious', 'clean', 'unknown'].filter((v) => list.some((x) => x.verdict === v)).map((v) => html`<option value="${v}">${v}</option>`)}</select></label>
+</form>
+<div class="count-row"><p class="meta-count" data-sb-count aria-live="polite">${plural(list.length, 'sample')}, newest first</p><button type="button" class="btn btn-small" data-sb-clear hidden>Clear filters</button></div>
+<div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Date</th><th scope="col">Sample</th><th scope="col">File type</th><th scope="col">Guest</th><th scope="col">Verdict</th><th scope="col">Indicators</th><th scope="col">Contained</th></tr></thead><tbody>${list.map(
+  (x) => html`<tr data-sb-row data-guest="${x.guest}" data-verdict="${x.verdict}" data-search="${`${x.family} ${x.sha256} ${x.sha1} ${x.md5} ${x.fileType} ${x.guest} ${x.verdict} ${x.date} ${day(x.date)} ${x.attack.join(' ')}`.toLowerCase()}"><td>${day(x.date)}</td><td class="wrap"><a class="text-link" href="${sampleHref(x)}">${x.family || 'Unnamed family'}</a> <code>${x.sha256.slice(0, 12)}</code></td><td>${x.fileType}</td><td>${x.guest}</td><td>${verdictPill(x)}</td><td>${num(indicatorCount(x))}</td><td>${x.contained ? 'Yes' : 'No'}</td></tr>`,
+)}</tbody></table></div>
+<p class="empty" data-sb-empty hidden>Nothing matches that search. Try a malware family, a hash or a date.</p>
+<p class="note">Samples from <a class="text-link" href="https://bazaar.abuse.ch/">MalwareBazaar by abuse.ch</a>. TLP:CLEAR, free to share.</p>
+</section>`)}`;
+}
+
+function dlLink(href, text) {
+  return html`<a class="dl" href="${href}" download>${icon('download', 13)}${text}</a>`;
+}
+
+const codeList = (lines) => (lines.length ? codeBlock(lines.join('\n')) : '');
+
+/** /sandbox/<sha256>/: one sample's report. */
+export function samplePage(samples, x) {
+  const all = samples.samples;
+  const i = all.indexOf(x);
+  const newer = i > 0 ? all[i - 1] : null;
+  const older = i >= 0 && i < all.length - 1 ? all[i + 1] : null;
+  const net = x.network;
+  const rows = sampleIndicators(x).filter((r) => !['sha256', 'sha1', 'md5'].includes(r.type));
+  const ttp = (id) => {
+    const [base, sub] = id.split('.');
+
+    return html`<a class="text-link" href="https://attack.mitre.org/techniques/${base}/${sub ? `${sub}/` : ''}">${id}</a>`;
+  };
+  const section = (id, title, body) => (body ? html`<section class="panel" id="${id}"><h2 class="section-head">${title}</h2>${body}</section>` : '');
+
+  return html`${articleHero({
+    trail: [[REPORTS, REPORTS_LABEL], [SANDBOX, 'Sandbox reports'], [null, x.sha256.slice(0, 12)]],
+    meta: [{ label: 'Sandbox report' }, { label: 'TLP:CLEAR', tone: 'off' }, { icon: 'shield', text: x.guest || x.os }, { icon: 'calendar', text: day(x.date) }],
+    title: sampleName(x),
+    lede: `${x.family ? `A ${x.family} sample` : 'A sample'} from MalwareBazaar, detonated ${x.runs === 1 ? 'once' : `${num(x.runs)} times`} in VISI’s sealed lab${x.engine ? ` (${x.engine})` : ''}. Nothing it did left the lab.`,
+    after: html`<div class="btn-row"><a class="btn btn-white" href="${x.bazaarUrl}"><span class="btn-label">The sample on MalwareBazaar</span>${icon('arrow', 14)}</a><a class="btn btn-ghost" href="${SANDBOX}"><span class="btn-label">All sandbox reports</span>${icon('search', 14)}</a></div>`,
+    media: html`<div class="verdict files-box"><p class="kicker">Verdict</p><p>${verdictPill(x)} ${containedPill(x)}</p>${fileGroup(null, 'Indicators', 'Raw values, not defanged: handle with care.', [
+      { href: `${sampleHref(x)}indicators.csv`, label: 'CSV' },
+      { href: `${sampleHref(x)}indicators.json`, label: 'JSON' },
+    ])}</div>`,
+  })}
+${sheet(html`<div class="ti-item">
+<section class="panel"><h2 class="section-head">The sample</h2><dl class="facts">
+<dt>SHA-256</dt><dd><code>${x.sha256}</code></dd>
+${x.sha1 ? html`<dt>SHA-1</dt><dd><code>${x.sha1}</code></dd>` : ''}
+${x.md5 ? html`<dt>MD5</dt><dd><code>${x.md5}</code></dd>` : ''}
+<dt>Family</dt><dd>${x.family || 'Not named'}</dd>
+${x.fileType ? html`<dt>File type</dt><dd>${x.fileType}</dd>` : ''}
+${x.size !== null ? html`<dt>Size</dt><dd>${plural(x.size, 'byte')}</dd>` : ''}
+<dt>Guest</dt><dd>${[x.guest, x.engine].filter(Boolean).join(' under ') || x.os}</dd>
+<dt>Latest run</dt><dd>${day(x.date)}</dd>
+<dt>Runs</dt><dd>${num(x.runs)}</dd>
+<dt>Verdict</dt><dd>${x.verdict}${x.malscore !== null ? `, score ${x.malscore} of 10` : ''}</dd>
+<dt>Contained</dt><dd>${x.contained ? 'Yes: every packet stayed inside the lab' : 'Not shown: the run did not record both containment checks'}</dd>
+</dl>
+<p class="note">Sample from <a class="text-link" href="${x.bazaarUrl}">MalwareBazaar by abuse.ch</a>. VISI does not host the sample, and none of what it collected is published. TLP:CLEAR, free to share.</p></section>
+${section('attack', 'ATT&CK techniques', x.attack.length ? html`<p>${x.attack.map((t, n) => html`${n ? ', ' : ''}${ttp(t)}`)}</p>` : '')}
+${section('signatures', 'Signatures', x.signatures.length ? html`<div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Signature</th><th scope="col">Description</th><th scope="col">Severity</th></tr></thead><tbody>${x.signatures.map((g) => html`<tr><td>${g.name}</td><td class="wrap">${g.description}</td><td>${g.severity ?? ''}</td></tr>`)}</tbody></table></div>` : '')}
+${section('network', 'Network', rows.length || net.http.length || net.dns.length ? html`<p>Where the sample tried to connect. Every connection was answered inside the lab. Shown defanged; the downloads above have the raw values.</p>
+${rows.length ? html`<div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Type</th><th scope="col">Indicator</th></tr></thead><tbody>${rows.map((r) => html`<tr><td>${r.type}</td><td class="wrap"><code>${r.type === 'dropped-sha256' ? r.value : defang(r.value)}</code></td></tr>`)}</tbody></table></div>` : ''}
+${net.http.length ? html`<h3 class="sub-head">HTTP requests</h3>${codeList(net.http.map((h) => `${h.method || 'GET'} ${defang(`http://${h.host}`).slice(7)}${h.uri}`))}` : ''}
+${net.dns.length ? html`<h3 class="sub-head">DNS lookups</h3>${codeList(net.dns.map((d) => `${d.type || 'A'} ${defang(d.request)}`))}` : ''}
+${net.contacted.length ? html`<h3 class="sub-head">Contacted</h3>${codeList(net.contacted.map(defang))}` : ''}` : '')}
+${section('files', 'Files', x.files.dropped.length || x.files.written.length || x.files.deleted.length ? html`${x.files.dropped.length ? html`<h3 class="sub-head">Dropped</h3><div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Size</th><th scope="col">SHA-256</th></tr></thead><tbody>${x.files.dropped.map((f) => html`<tr><td class="wrap">${f.name}</td><td class="wrap">${f.type}</td><td>${f.size !== null ? num(f.size) : ''}</td><td><code>${f.sha256}</code></td></tr>`)}</tbody></table></div>` : ''}
+${x.files.written.length ? html`<h3 class="sub-head">Written</h3>${codeList(x.files.written)}` : ''}
+${x.files.deleted.length ? html`<h3 class="sub-head">Deleted</h3>${codeList(x.files.deleted)}` : ''}` : '')}
+${section('registry', 'Registry keys written', codeList(x.registry))}
+${section('mutexes', 'Mutexes', codeList(x.mutexes))}
+${section('processes', 'Processes', codeList(x.processes))}
+<nav class="item-nav" aria-label="Other samples">${newer ? html`<a class="btn btn-ghost" href="${sampleHref(newer)}"><span class="btn-label">Newer: ${sampleName(newer)}</span></a>` : ''}${older ? html`<a class="btn btn-ghost" href="${sampleHref(older)}"><span class="btn-label">Older: ${sampleName(older)}</span></a>` : ''}<a class="btn btn-ghost" href="${SANDBOX}">${icon('search', 14)}<span class="btn-label">All sandbox reports</span></a></nav>
+</div>`)}`;
 }
 
 /* ------------------------------------------- digest and weekly report pages */

@@ -18,6 +18,8 @@ export const TURNSTILE_SITEKEY = '0x4AAAAAAGEpYMliJySXf9Ih';
 // the build leaves a redirect stub at every old address (see MOVED).
 export const REPORTS = '/reports/';
 export const REPORTS_LABEL = 'Reports and feeds';
+// The sandbox's per-sample reports, part of Reports and feeds (the strip marks that section).
+export const SANDBOX = '/sandbox/';
 export const LIBRARY = '/library/';
 export const LIBRARY_LABEL = 'Threat library';
 
