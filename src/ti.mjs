@@ -254,15 +254,37 @@ export function sandboxData(d) {
     .sort((a, b) => b.week.localeCompare(a.week));
 
   if (!weeks.length) return null;
-  const families = new Set(weeks.flatMap((w) => w.families.map((f) => f.name)));
+  const familyTotals = totals(weeks, 'families', 'name');
 
   return {
     weeks,
     runs: weeks.reduce((a, w) => a + w.detonations, 0),
     contained: weeks.reduce((a, w) => a + w.contained, 0),
     // From the weeks shown, so every number on the strip covers the same weeks.
-    families: families.size,
+    families: familyTotals.length,
+    familyTotals,
+    techniqueTotals: totals(weeks, 'techniques', 'id'),
+    // Per-sample pages (/sandbox/<sha256>/) are not published yet: whatever per-sample data the
+    // file carries is left out until VISI decides what may be public. See src/sandbox.mjs.
+    samples: [],
   };
+}
+
+/** One list summed over the weeks: [{ [key], count, weeks }], most first, then by name. */
+function totals(weeks, list, key) {
+  const by = new Map();
+
+  for (const w of weeks) {
+    for (const x of w[list]) {
+      const t = by.get(x[key]) ?? { [key]: x[key], count: 0, weeks: 0 };
+
+      t.count += x.count;
+      t.weeks += 1;
+      by.set(x[key], t);
+    }
+  }
+
+  return [...by.values()].sort((a, b) => b.count - a.count || a[key].localeCompare(b[key]));
 }
 
 /* ------------------------------------------------------------- markdown */

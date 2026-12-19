@@ -9,7 +9,8 @@
 // shows on the pages as "not run yet" rather than failing the build; without
 // --ti (a checkout of dsuyu1/visi) the Reports and feeds page (/reports/) says so.
 // Without --intel (this repo's data/ folder) no Threat library pages (/library/)
-// are built and the section is left out of the navigation. --geo defaults to
+// are built and the section is left out of the navigation; likewise the Malware sandbox
+// (/sandbox/) without --ti's _data/sandbox_weekly.json. --geo defaults to
 // world-atlas's countries-110m.json; without it the library pages skip the map.
 //
 // Both sections used to live elsewhere (/threat-intelligence/ and /intel/); every
@@ -22,11 +23,12 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { configureSections, layout, LIBRARY, LIBRARY_LABEL, MOVED, REPORTS, REPORTS_LABEL, resetIds } from './src/layout.mjs';
+import { configureSections, layout, LIBRARY, LIBRARY_LABEL, MOVED, REPORTS, REPORTS_LABEL, resetIds, SANDBOX } from './src/layout.mjs';
 import { esc } from './src/html.mjs';
 import { loadSite } from './src/load.mjs';
 import { baselinePage, detectionsPage, evidenceSource, homePage, licensePage, methodologyPage, notFoundPage, posts, recentPosts, replayPage, reportPage, rulePage, tiPage, tiItemPage } from './src/pages.mjs';
 import { loadTi } from './src/ti.mjs';
+import { sandboxPages } from './src/sandbox.mjs';
 import { isTechId, loadIntel, slimIndex } from './src/intel.mjs';
 import { actorPage, actorsPage, countriesPage, countryPage, intelHomePage, kevPage, matrixPage, queryPage, sectorPage, sectorsPage, techniquePage } from './src/intel-pages.mjs';
 
@@ -128,8 +130,8 @@ export function build({ detections, evidence = null, history = null, upstreamSta
   site.zircoliteSha = zircoliteSha(resolve(detections));
   // What produced the published replay (sigma_test.py's source block), for the replay page.
   site.pin = evidenceSource(site, {});
-  // The Threat library joins the shared navigation when its data was loaded.
-  configureSections({ intel: intel.loaded });
+  // The Threat library and the Malware sandbox join the shared navigation when their data was loaded.
+  configureSections({ intel: intel.loaded, sandbox: Boolean(ti.sandbox) });
 
   const dist = resolve(out);
   const inside = (child, parent) => {
@@ -233,6 +235,11 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     write(`reports/${r.slug}/index.html`, { title: r.title, current: REPORTS, body: reportPage(ti, r, list), description: r.description || null });
   }
 
+  // The Malware sandbox: the overview, and later a page per detonated sample (src/sandbox.mjs).
+  for (const p of sandboxPages(ti.sandbox)) {
+    write(p.path, { title: p.title, current: SANDBOX, body: p.body, description: p.description });
+  }
+
   const intelOut = { loaded: intel.loaded, actors: 0, countries: 0, sectors: 0, techniquePages: 0 };
 
   if (intel.loaded) {
@@ -305,7 +312,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
 
   writeFileSync(join(dist, 'sitemap.xml'), sitemap(pages.filter((p) => p !== '404.html').map((p) => `${origin}${base}${p.replace(/index\.html$/, '')}`)));
 
-  return { pages, redirects, warnings: site.warnings, rules: site.rules.map((r) => r.slug), ti: { loaded: ti.loaded, digests: ti.digests.length, weeks: ti.weeks.length, reports: ti.reports.map((r) => r.slug) }, intel: intelOut };
+  return { pages, redirects, warnings: site.warnings, rules: site.rules.map((r) => r.slug), ti: { loaded: ti.loaded, digests: ti.digests.length, weeks: ti.weeks.length, reports: ti.reports.map((r) => r.slug), sandbox: Boolean(ti.sandbox) }, intel: intelOut };
 }
 
 /**
