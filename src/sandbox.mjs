@@ -182,7 +182,7 @@ ${x.size !== null ? html`<dt>Size</dt><dd>${plural(x.size, 'byte')}</dd>` : ''}
 <dt>Verdict</dt><dd>${x.verdict}${x.malscore !== null ? `, score ${x.malscore} of 10` : ''}</dd>
 <dt>Contained</dt><dd>${x.contained ? 'Yes: every packet stayed inside the lab' : 'Not shown: the run did not record both containment checks'}</dd>
 </dl>
-<p class="note">Sample from <a class="text-link" href="${x.bazaarUrl}">MalwareBazaar by abuse.ch</a>. VISI does not host the sample, and none of what it collected is published. TLP:CLEAR, free to share.</p></section>
+<p class="note">Sample from <a class="text-link" href="${x.bazaarUrl}">MalwareBazaar by abuse.ch</a>. VISI does not host the sample or anything it stole. TLP:CLEAR, free to share.</p></section>
 ${section('attack', 'ATT&CK techniques', x.attack.length ? html`<p>${x.attack.map((t, n) => html`${n ? ', ' : ''}${ttpLink(t)}`)}</p>` : '')}
 ${section('signatures', 'Signatures', x.signatures.length ? html`<div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Signature</th><th scope="col">Description</th><th scope="col">Severity</th></tr></thead><tbody>${x.signatures.map((g) => html`<tr><td>${g.name}</td><td class="wrap">${g.description}</td><td>${g.severity ?? ''}</td></tr>`)}</tbody></table></div>` : '')}
 ${section('network', 'Network', rows.length || net.http.length || net.dns.length ? html`<p>Where the sample tried to connect. Every connection was answered inside the lab. Shown defanged; the downloads above have the raw values.</p>

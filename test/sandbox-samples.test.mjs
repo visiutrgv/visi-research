@@ -202,3 +202,14 @@ describe('sandbox sample reports', () => {
     });
   });
 });
+
+test('URLs lose any user:password and only web or FTP schemes are kept', async () => {
+  const { noUserinfo, sandboxSamples } = await import('../src/ti.mjs');
+  assert.equal(noUserinfo('http://user:pw@evil.com/x'), 'http://evil.com/x');
+  assert.equal(noUserinfo('http://evil.com/x'), 'http://evil.com/x');
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/ti/jekyll/_data/sandbox_samples.json', import.meta.url), 'utf8'));
+  const base = { ...fixture.samples[0], network: { ...fixture.samples[0].network, urls: ['http://user:pw@evil.com/', 'javascript://evil.com/%0aalert(1)', 'https://c2.example.net/a'] } };
+  const out = sandboxSamples({ samples: [base] });
+  const urls = (out.samples ?? out)[0].network.urls;
+  assert.deepEqual(urls, ['http://evil.com/', 'https://c2.example.net/a']);
+});

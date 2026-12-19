@@ -410,7 +410,8 @@ function sample(x) {
     network: {
       ips: texts(net.ips, 200, (s) => /^[0-9a-f.:]+$/i.test(s) && publicHost(s)),
       domains: texts(net.domains, 200, (s) => /^[a-z0-9_.-]+$/i.test(s) && s.includes('.') && publicHost(s)),
-      urls: texts(net.urls, 200, (s) => /^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(s) && publicHost(s)),
+      // Web and FTP URLs only, with any user:password@ removed: never publish credentials.
+      urls: texts(net.urls, 200, (s) => /^(?:https?|ftp):\/\/\S+$/i.test(s) && publicHost(s)).map(noUserinfo).filter(Boolean),
       contacted: texts(net.contacted, 200, (s) => CONTACTED.test(s) && publicHost(s)),
       http: (Array.isArray(net.http) ? net.http : [])
         .map((h) => ({ method: text(h?.method, 10).toUpperCase().replace(/[^A-Z]/g, ''), host: text(h?.host, 255), uri: text(h?.uri) }))
@@ -437,6 +438,21 @@ function sample(x) {
 }
 
 /** The sandbox's per-sample reports, newest first, one per sha256, at most 500; null when there are none. */
+/** The URL without its user:password@ part, or '' when it does not parse. */
+export function noUserinfo(s) {
+  try {
+    const u = new URL(s);
+
+    if (!u.username && !u.password) return s;
+    u.username = '';
+    u.password = '';
+
+    return u.href;
+  } catch {
+    return '';
+  }
+}
+
 export function sandboxSamples(d) {
   if (!d || !Array.isArray(d.samples)) return null;
   const seen = new Set();
