@@ -20,7 +20,7 @@ export const REPORTS = '/reports/';
 export const REPORTS_LABEL = 'Reports and feeds';
 export const LIBRARY = '/library/';
 export const LIBRARY_LABEL = 'Threat library';
-// The malware sandbox: weekly numbers today, and later one page per detonated sample at
+// The malware sandbox: weekly numbers and one page per detonated sample at
 // /sandbox/<sample id>/ (see src/sandbox.mjs). Until 2026-12 a section of Reports and feeds.
 export const SANDBOX = '/sandbox/';
 export const SANDBOX_LABEL = 'Malware sandbox';
@@ -49,7 +49,7 @@ export const HOW_WE_TEST = [
 
 // The Threat library stays out of the shared navigation until a build loads its data. (Weekly and
 // highlighted reports live under Reports and feeds, so the strip does not list them.)
-// The sandbox likewise until a build has its weekly numbers.
+// The sandbox likewise until a build has its weekly numbers or sample reports.
 let hasIntel = false;
 let hasSandbox = false;
 

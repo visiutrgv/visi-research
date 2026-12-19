@@ -46,6 +46,8 @@ describe('full build from fixtures', () => {
       'reports/index.html',
       'reports/fixture-highlight/index.html',
       'sandbox/index.html',
+      `sandbox/${'a'.repeat(64)}/index.html`,
+      `sandbox/${'e'.repeat(64)}/index.html`,
       '404.html',
       'site.css',
       'site.js',
@@ -459,7 +461,7 @@ describe('served under /research/', () => {
     assert.ok(page.includes('<a class="strip-link" aria-current="page" href="/research/sandbox/"><span class="strip-label">Malware sandbox</span>'));
     assert.ok(/strip-label">Threat library<\/span>.*?strip-label">Malware sandbox<\/span>/s.test(home), 'after the Threat library');
     assert.ok(read(out, 'reports/index.html').includes('href="/research/sandbox/">See the malware sandbox</a>'));
-    // The fixture's per-sample entry reaches no page or file.
+    // The weekly file's stray samples list reaches no page or file: samples come from sandbox_samples.json only.
     for (const file of htmlFiles(out)) {
       const text = read(file, '');
 
@@ -479,6 +481,7 @@ describe('served under /research/', () => {
     assert.ok(urls.includes('https://visiutrgv.org/research/library/'));
     assert.ok(urls.includes('https://visiutrgv.org/research/library/actors/school-spider/'));
     assert.ok(urls.includes('https://visiutrgv.org/research/sandbox/'));
+    assert.ok(urls.includes(`https://visiutrgv.org/research/sandbox/${'a'.repeat(64)}/`), 'a page per sample');
     assert.ok(!urls.some((u) => /\/research\/(?:intel|threat-intelligence)\//.test(u)), 'no old address');
     assert.ok(!urls.some((u) => u.endsWith('404.html')));
     assert.equal(new Set(urls).size, urls.length);
@@ -586,17 +589,29 @@ describe('threat intelligence loading', () => {
     assert.doesNotMatch(page, /·/);
   });
 
-  test('no per-sample data is published yet, and sample URLs are SHA-256 only', () => {
-    const sb = loadTi(join(FIX, 'ti')).sandbox;
+  test('per-sample reports publish the allowed fields, and never configs, screenshots or lab values', () => {
+    const ti = loadTi(join(FIX, 'ti'));
+    const sha = 'a'.repeat(64);
+    const pages = sandboxPages(ti.sandbox, ti.samples);
+    const page = String(pages.find((p) => p.path === `sandbox/${sha}/index.html`).body);
+    const files = pages.map((p) => String(p.body ?? p.content)).join('\n');
 
-    assert.deepEqual(sb.samples, [], 'the fixture has a samples list; it is left out');
-    assert.deepEqual(sandboxPages(sb).map((p) => p.path), ['sandbox/index.html']);
-    assert.deepEqual(sandboxPages(null), []);
+    assert.equal(ti.sandbox.samples, undefined, 'the weekly file carries no samples into the build');
+    for (const want of [`<code>${sha}</code>`, 'VShell', 'malicious', 'T1547/001', 'c2[.]example[.]net', 'MalwareBazaar by abuse.ch', 'VISI does not host the sample', 'Processes', 'x.sh']) {
+      assert.ok(page.includes(want), want);
+    }
+    const other = String(pages.find((p) => p.path === `sandbox/${'e'.repeat(64)}/index.html`).body);
+
+    assert.ok(other.includes('Mutexes') && other.includes('Registry keys written'));
+    for (const never of ['must-never-show', 'screenshot', '"config"', '10.88.0.', 'ct-123', 'sandbox.visi.internal', '5a'.repeat(32)]) {
+      assert.ok(!files.includes(never), never);
+    }
     assert.equal(sampleHref('5a'.repeat(32)), `/sandbox/${'5a'.repeat(32)}/`);
     assert.equal(sampleHref('5A'.repeat(32)), null);
     assert.equal(sampleHref('../x'), null);
     assert.equal(sampleHref('ab'), null);
     assert.equal(isSampleId(null), false);
+    assert.deepEqual(sandboxPages(null), []);
   });
 
   test('post dates are Chicago days, as Jekyll shows them', () => {

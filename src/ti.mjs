@@ -5,6 +5,7 @@
 // and the pages say the data was not loaded.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { isIP } from 'node:net';
 import { join } from 'node:path';
 import { Marked } from 'marked';
 import { parse } from 'yaml';
@@ -145,14 +146,14 @@ export const readMinutes = (text) => Math.max(1, Math.round(String(text).split(/
 export function loadTi(dir) {
   const warnings = [];
 
-  if (!dir) return { loaded: false, digests: [], weeks: [], reports: [], sandbox: null, score: FALLBACK_SCORE, scoreFrom: 'fallback', warnings };
+  if (!dir) return { loaded: false, digests: [], weeks: [], reports: [], sandbox: null, samples: null, score: FALLBACK_SCORE, scoreFrom: 'fallback', warnings };
 
   const root = existsSync(join(dir, 'jekyll', '_data')) ? join(dir, 'jekyll') : dir;
 
   if (!existsSync(join(root, '_data'))) {
     warnings.push(`--ti ${dir}: no jekyll/_data folder; building without threat intelligence`);
 
-    return { loaded: false, digests: [], weeks: [], reports: [], sandbox: null, score: FALLBACK_SCORE, scoreFrom: 'fallback', warnings };
+    return { loaded: false, digests: [], weeks: [], reports: [], sandbox: null, samples: null, score: FALLBACK_SCORE, scoreFrom: 'fallback', warnings };
   }
 
   const byDate = (a, b) => b.date.localeCompare(a.date);
@@ -225,7 +226,20 @@ export function loadTi(dir) {
     }
   }
 
-  return { loaded: true, digests, weeks, reports, sandbox, score: score ?? FALLBACK_SCORE, scoreFrom: score ? 'site' : 'fallback', warnings };
+  // The sandbox's per-sample reports and indicators (sandboxsite.mjs again); none until the first run.
+  let samples = null;
+  const samplesPath = join(root, '_data', 'sandbox_samples.json');
+
+  if (existsSync(samplesPath)) {
+    try {
+      samples = sandboxSamples(JSON.parse(readFileSync(samplesPath, 'utf8')));
+      if (!samples) warnings.push(`--ti: ${samplesPath} has no usable samples; leaving the sandbox reports out`);
+    } catch (e) {
+      warnings.push(`--ti: ${samplesPath} is not valid JSON (${e.message}); leaving the sandbox reports out`);
+    }
+  }
+
+  return { loaded: true, digests, weeks, reports, sandbox, samples, score: score ?? FALLBACK_SCORE, scoreFrom: score ? 'site' : 'fallback', warnings };
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -264,9 +278,6 @@ export function sandboxData(d) {
     families: familyTotals.length,
     familyTotals,
     techniqueTotals: totals(weeks, 'techniques', 'id'),
-    // Per-sample pages (/sandbox/<sha256>/) are not published yet: whatever per-sample data the
-    // file carries is left out until VISI decides what may be public. See src/sandbox.mjs.
-    samples: [],
   };
 }
 
@@ -285,6 +296,228 @@ function totals(weeks, list, key) {
   }
 
   return [...by.values()].sort((a, b) => b.count - a.count || a[key].localeCompare(b[key]));
+}
+
+/* ------------------------------------------------- sandbox sample reports */
+
+// Every string from sandbox_samples.json is untrusted: control characters out, trimmed, capped.
+// The exporter already keeps lab internals out; the checks here are a second line, not the first.
+const CTRL = /[\u0000-\u001f\u007f-\u009f]/g;
+const text = (v, max = 500) => (typeof v === 'string' || typeof v === 'number' ? String(v).replace(CTRL, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+const texts = (list, cap, test = null) => [...new Set((Array.isArray(list) ? list : []).map((x) => text(x)).filter((x) => x && (!test || test(x))))].slice(0, cap);
+const hex = (v, n) => (new RegExp(`^[0-9a-f]{${n}}$`).test(String(v ?? '').toLowerCase()) ? String(v).toLowerCase() : '');
+const VERDICTS = new Set(['malicious', 'suspicious', 'clean', 'unknown']);
+const TECH = /^T\d{4}(\.\d{3})?$/;
+
+// Addresses and names that are never a sample's real infrastructure: the lab's own ranges and test names.
+const LAB_IPV4 = [/^0\./, /^10\./, /^127\./, /^169\.254\./, /^172\.(1[6-9]|2\d|3[01])\./, /^192\.168\./, /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./, /^192\.0\.[02]\./, /^198\.1[89]\./, /^198\.51\.100\./, /^203\.0\.113\./, /^(22[4-9]|2[3-5]\d)\./];
+const LAB_NAME = /(\.(invalid|local|internal|lan|localdomain|arpa|test|example)$|visi|^localhost$|^(ct|vm)-\d+)/i;
+// WHATWG host parsing: hex, octal and short IPv4 forms become dotted quads, IPv6 is compressed; null when it is no valid host.
+const canonHost = (h) => {
+  try {
+    return new URL(`http://${isIP(h) === 6 ? `[${h}]` : h}/`).hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
+  } catch {
+    return null;
+  }
+};
+
+/** The bare host of an address, host:port, [v6]:port or URL, normalized; '' when it does not parse. */
+const hostOf = (s) => {
+  if (isIP(s)) return canonHost(s) ?? '';
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) {
+    let url;
+
+    try {
+      url = new URL(s);
+    } catch {
+      return '';
+    }
+
+    return url.hostname ? canonHost(url.hostname.replace(/^\[|\]$/g, '')) ?? '' : '';
+  }
+
+  const m = /^\[([0-9a-f:.]+)\](?::\d{1,5})?$/i.exec(s) ?? /^([^:]+?)(?::\d{1,5})?$/.exec(s);
+
+  if (!m || (s.startsWith('[') && isIP(m[1]) !== 6)) return '';
+
+  return canonHost(m[1]) ?? '';
+};
+
+const publicV4 = (h) => !LAB_IPV4.some((r) => r.test(h));
+
+// Only global unicast IPv6: not loopback, unspecified, unique-local, link-local, multicast, documentation,
+// nor a mapped, compatible or NAT64 form of a non-public IPv4.
+const publicV6 = (h) => {
+  const [l, r] = h.includes('::') ? h.split('::') : [h, null];
+  const left = l ? l.split(':') : [];
+  const right = r ? r.split(':') : [];
+  const g = (r === null ? left : [...left, ...Array(8 - left.length - right.length).fill('0'), ...right]).map((x) => parseInt(x, 16));
+
+  if (g.length !== 8 || g.some((x) => !(x >= 0 && x <= 0xffff))) return false;
+  if ((g[0] & 0xfe00) === 0xfc00 || (g[0] & 0xffc0) === 0xfe80 || (g[0] & 0xff00) === 0xff00) return false;
+  if (g[0] === 0x2001 && g[1] === 0x0db8) return false;
+
+  const v4 = `${g[6] >> 8}.${g[6] & 0xff}.${g[7] >> 8}.${g[7] & 0xff}`;
+
+  if (g.slice(0, 5).every((x) => x === 0) && (g[5] === 0 || g[5] === 0xffff)) return g[5] === 0xffff ? publicV4(v4) : false;
+  if (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((x) => x === 0)) return publicV4(v4);
+
+  return true;
+};
+
+/** ip:port as the exporter writes it: IPv4:port or [v6]:port, never a bare address. */
+const CONTACTED = /^(?:\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f.:]+\]):\d{1,5}$/i;
+
+export const publicHost = (s) => {
+  const h = hostOf(s);
+
+  if (!h) return false;
+  if (isIP(h) === 4) return publicV4(h);
+  if (isIP(h) === 6) return publicV6(h);
+
+  return !LAB_NAME.test(h);
+};
+
+/** One sample from sandbox_samples.json, checked and trimmed to what the pages show; null when it has no sha256 or day. */
+function sample(x) {
+  const sha256 = hex(x?.sha256, 64);
+
+  if (!sha256 || !DAY.test(String(x?.date))) return null;
+  const net = x.network ?? {};
+  const files = x.files ?? {};
+  const malscore = Number(x.malscore);
+
+  return {
+    sha256,
+    md5: hex(x.md5, 32),
+    sha1: hex(x.sha1, 40),
+    fileType: /^[a-z0-9]{1,10}$/.test(String(x.file_type)) ? x.file_type : '',
+    size: Number.isInteger(x.size) && x.size >= 0 ? x.size : null,
+    os: x.os === 'windows' || x.os === 'linux' ? x.os : '',
+    guest: text(x.guest, 60),
+    engine: text(x.engine, 60),
+    date: x.date,
+    runs: Math.max(1, count(x.runs)),
+    family: text(x.family, 60).replace(/[^\w .()/-]/g, '').trim(),
+    verdict: VERDICTS.has(x.verdict) ? x.verdict : 'unknown',
+    malscore: typeof x.malscore === 'number' && Number.isFinite(malscore) && malscore >= 0 && malscore <= 10 ? malscore : null,
+    contained: x.contained === true,
+    attack: texts(x.attack, 60, (t) => TECH.test(t)),
+    signatures: (Array.isArray(x.signatures) ? x.signatures : [])
+      .map((g) => ({ name: text(g?.name, 120), description: text(g?.description), severity: Number.isInteger(g?.severity) && g.severity >= 0 && g.severity <= 5 ? g.severity : null }))
+      .filter((g) => g.name)
+      .slice(0, 40),
+    network: {
+      ips: texts(net.ips, 200, (s) => /^[0-9a-f.:]+$/i.test(s) && publicHost(s)),
+      domains: texts(net.domains, 200, (s) => /^[a-z0-9_.-]+$/i.test(s) && s.includes('.') && publicHost(s)),
+      // Web and FTP URLs only, with any user:password@ removed: never publish credentials.
+      urls: texts(net.urls, 200, (s) => /^(?:https?|ftp):\/\/\S+$/i.test(s) && publicHost(s)).map(noUserinfo).filter(Boolean),
+      contacted: texts(net.contacted, 200, (s) => CONTACTED.test(s) && publicHost(s)),
+      http: (Array.isArray(net.http) ? net.http : [])
+        .map((h) => ({ method: text(h?.method, 10).toUpperCase().replace(/[^A-Z]/g, ''), host: text(h?.host, 255), uri: text(h?.uri) }))
+        .filter((h) => h.host && publicHost(h.host))
+        .slice(0, 100),
+      dns: (Array.isArray(net.dns) ? net.dns : [])
+        .map((d) => ({ type: text(d?.type, 10).toUpperCase().replace(/[^A-Z0-9]/g, ''), request: text(d?.request, 255) }))
+        .filter((d) => d.request && publicHost(d.request))
+        .slice(0, 100),
+    },
+    files: {
+      dropped: (Array.isArray(files.dropped) ? files.dropped : [])
+        .map((f) => ({ sha256: hex(f?.sha256, 64), name: text(f?.name, 255), type: text(f?.type, 200), size: Number.isInteger(f?.size) && f.size >= 0 ? f.size : null }))
+        .filter((f) => f.sha256 || f.name)
+        .slice(0, 50),
+      written: texts(files.written, 100),
+      deleted: texts(files.deleted, 100),
+    },
+    registry: texts(x.registry_written, 100),
+    mutexes: texts(x.mutexes, 100),
+    processes: texts(x.processes, 40),
+    bazaarUrl: `https://bazaar.abuse.ch/sample/${sha256}/`,
+  };
+}
+
+/** The sandbox's per-sample reports, newest first, one per sha256, at most 500; null when there are none. */
+/** The URL without its user:password@ part, or '' when it does not parse. */
+export function noUserinfo(s) {
+  try {
+    const u = new URL(s);
+
+    if (!u.username && !u.password) return s;
+    u.username = '';
+    u.password = '';
+
+    return u.href;
+  } catch {
+    return '';
+  }
+}
+
+export function sandboxSamples(d) {
+  if (!d || !Array.isArray(d.samples)) return null;
+  const seen = new Set();
+  const samples = [];
+
+  for (const x of d.samples) {
+    let s = null;
+
+    try {
+      s = sample(x);
+    } catch {
+      s = null;
+    }
+    if (!s || seen.has(s.sha256)) continue;
+    seen.add(s.sha256);
+    samples.push(s);
+  }
+  samples.sort((a, b) => b.date.localeCompare(a.date));
+  if (!samples.length) return null;
+
+  return { generated: text(d.generated, 40), samples: samples.slice(0, 500) };
+}
+
+/** A sample's indicators with their raw values, for the downloads: [{ type, value, sha256, family, date }]. */
+export function sampleIndicators(s) {
+  const rows = [
+    ['sha256', s.sha256],
+    ['sha1', s.sha1],
+    ['md5', s.md5],
+    ...s.network.ips.map((v) => ['ip', v]),
+    ...s.network.domains.map((v) => ['domain', v]),
+    ...s.network.urls.map((v) => ['url', v]),
+    ...s.network.contacted.map((v) => ['ip:port', v]),
+    ...s.files.dropped.filter((f) => f.sha256).map((f) => ['dropped-sha256', f.sha256]),
+  ];
+  const seen = new Set();
+
+  return rows
+    .filter(([type, value]) => value && !seen.has(`${type} ${value}`) && seen.add(`${type} ${value}`))
+    .map(([type, value]) => ({ type, value, sha256: s.sha256, family: s.family, date: s.date }));
+}
+
+/** What a sample did on the network, counted for the index table (its own hashes are not counted). */
+export const indicatorCount = (s) => sampleIndicators(s).filter((r) => !['sha256', 'sha1', 'md5'].includes(r.type)).length;
+
+/** One CSV cell: a cell a spreadsheet would run as a formula starts with a quote; quoted when it needs to be. */
+export function csvCell(v) {
+  let s = String(v ?? '');
+
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** Indicator rows as CSV with a header line. */
+export const indicatorCsv = (rows) => `type,value,sha256,family,date\r\n${rows.map((r) => [r.type, r.value, r.sha256, r.family, r.date].map(csvCell).join(',')).join('\r\n')}${rows.length ? '\r\n' : ''}`;
+
+/** An indicator made safe to show: hxxp:// for URLs, [.] for the dots in a host, so nobody clicks it by accident. */
+export function defang(value) {
+  const s = String(value ?? '');
+  const m = /^([a-z][a-z0-9+.-]*):\/\/([^/?#]*)(.*)$/i.exec(s);
+
+  if (m) return `${m[1].replace(/^http/i, 'hxxp').replace(/^ftp/i, 'fxp')}://${m[2].replace(/\./g, '[.]')}${m[3]}`;
+
+  return s.replace(/\./g, '[.]');
 }
 
 /* ------------------------------------------------------------- markdown */

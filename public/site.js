@@ -213,6 +213,49 @@
     render();
   }
 
+  /* 7b. sandbox sample search */
+  var sform = document.querySelector('[data-sb-filters]');
+  if (sform) {
+    var srows = Array.prototype.slice.call(document.querySelectorAll('[data-sb-row]'));
+    var scount = document.querySelector('[data-sb-count]');
+    var sclear = document.querySelector('[data-sb-clear]');
+    var sempty = document.querySelector('[data-sb-empty]');
+    var sparams = new URLSearchParams(location.search);
+    ['q', 'guest', 'verdict'].forEach(function (name) {
+      if (sparams.has(name) && sform.elements[name]) sform.elements[name].value = sparams.get(name);
+    });
+    var sdraw = function () {
+      var words = sform.elements.q.value.toLowerCase().split(/\s+/).filter(Boolean);
+      var guest = sform.elements.guest.value;
+      var verdict = sform.elements.verdict.value;
+      var n = 0;
+      srows.forEach(function (row) {
+        var ok = (!guest || row.dataset.guest === guest) && (!verdict || row.dataset.verdict === verdict) &&
+          words.every(function (w) { return row.dataset.search.indexOf(w) !== -1; });
+        row.hidden = !ok;
+        if (ok) n++;
+      });
+      var filtered = words.length || guest || verdict;
+      scount.textContent = filtered
+        ? n + ' of ' + srows.length + (srows.length === 1 ? ' sample matches' : ' samples match')
+        : srows.length + (srows.length === 1 ? ' sample' : ' samples') + ', newest first';
+      sclear.hidden = !filtered;
+      sempty.hidden = n > 0;
+      var next = new URLSearchParams();
+      if (words.length) next.set('q', sform.elements.q.value.trim());
+      if (guest) next.set('guest', guest);
+      if (verdict) next.set('verdict', verdict);
+      var query = next.toString();
+      history.replaceState(history.state, '', location.pathname + (query ? '?' + query : '') + location.hash);
+    };
+    sform.addEventListener('input', sdraw);
+    sform.addEventListener('change', sdraw);
+    sform.addEventListener('submit', function (event) { event.preventDefault(); });
+    sclear.addEventListener('click', function () { sform.reset(); sdraw(); sform.elements.q.focus(); });
+    sform.hidden = false;
+    sdraw();
+  }
+
   /* 7. detection search */
   var rform = document.querySelector('[data-rule-filters]');
   if (rform) {

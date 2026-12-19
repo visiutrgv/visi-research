@@ -1122,7 +1122,7 @@ export function tiPage(ti) {
     ['subscribe', 'Get it by email'],
     ['weekly-reports', 'Weekly reports'],
     reports.length ? ['highlighted-reports', 'Highlighted reports'] : null,
-    ti.sandbox ? ['sandbox', 'Sandbox'] : null,
+    ti.sandbox || ti.samples ? ['sandbox', 'Sandbox'] : null,
     ['feeds', 'Feeds and downloads'],
     ['score', 'VISI score'],
     ['archive', 'Archive'],
@@ -1170,7 +1170,7 @@ ${reports.length ? html`<section class="ti-section" id="highlighted-reports" ari
 <p>Weekly reports written by VISI student analysts and reviewed by an experienced analyst. Each one has a PDF you can download and share.</p>
 <div class="card-list">${reports.slice(0, 3).map((r) => reportCard(r, 'lg'))}</div>
 </section>` : ''}
-${ti.sandbox ? sandboxPointer(ti.sandbox) : ''}
+${ti.sandbox || ti.samples ? sandboxPointer(ti.sandbox, ti.samples) : ''}
 ${feeds}
 <section class="ti-section" id="archive" aria-labelledby="archive-title">
 <div class="ti-head"><h2 id="archive-title">Archive</h2><span class="label">TLP:CLEAR</span></div>
@@ -1202,7 +1202,7 @@ export const digestHref = (d) => `${REPORTS}digests/${d.date}/`;
 export const weeklyHref = (w) => `${REPORTS}weekly/${w.date}/`;
 
 /** A group of downloads under one heading: [{ href, label, size, note }]. */
-function fileGroup(id, title, note, files) {
+export function fileGroup(id, title, note, files) {
   const list = files.filter((f) => f.href);
 
   if (!list.length) return '';
