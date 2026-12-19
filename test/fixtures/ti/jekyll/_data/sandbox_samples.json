@@ -1,0 +1,42 @@
+{
+  "generated": "2026-12-19T21:00:00Z",
+  "source": "Public MalwareBazaar samples detonated in VISI's sealed sandbox (no internet; every connection answered inside the lab).",
+  "samples": [
+    {
+      "sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "md5": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "sha1": "cccccccccccccccccccccccccccccccccccccccc",
+      "file_type": "elf", "size": 4096, "os": "linux", "guest": "Debian Linux", "engine": "VISI Linux sandbox",
+      "date": "2026-12-18", "runs": 2, "family": "VShell", "verdict": "malicious", "malscore": 7.5, "contained": true,
+      "attack": ["T1055", "T1547.001", "bad"],
+      "signatures": [{ "name": "c2_beacon", "description": "Beacons to <b>a</b> C2 \"server\"", "severity": 3 }],
+      "network": {
+        "ips": ["192.0.2.1", "10.88.0.2", "8.8.4.4"],
+        "domains": ["c2.example.net", "sandbox.visi.internal", "=cmd|' /C calc'!A0"],
+        "urls": ["http://c2.example.net:8084/?a=l64&b=\"><script>alert(1)</script>"],
+        "contacted": ["8.8.4.4:8084", "10.88.0.1:53"],
+        "http": [{ "method": "GET", "host": "c2.example.net:8084", "uri": "/?a=l64" }],
+        "dns": [{ "type": "A", "request": "c2.example.net" }, { "type": "A", "request": "ct-123.lan" }]
+      },
+      "files": {
+        "dropped": [{ "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "name": "x.sh", "type": "POSIX shell script", "size": 40 }],
+        "written": ["/home/<user>/.config/x"], "deleted": []
+      },
+      "registry_written": [], "mutexes": [],
+      "processes": ["<sample> --daemon\u0007"],
+      "config": { "token": "must-never-show" }
+    },
+    {
+      "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "md5": "", "sha1": "", "file_type": "exe", "size": null, "os": "windows", "guest": "Windows 11", "engine": "CAPEv2",
+      "date": "2026-12-16", "runs": 1, "family": "<script>Vidar", "verdict": "weird", "malscore": null, "contained": false,
+      "attack": [], "signatures": [],
+      "network": { "ips": [], "domains": [], "urls": ["=HYPERLINK(\"http://x\")"], "contacted": [], "http": [], "dns": [] },
+      "files": { "dropped": [], "written": ["C:\\Users\\<user>\\AppData\\Roaming\\x.exe"], "deleted": [] },
+      "registry_written": ["HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\x"], "mutexes": ["Global\\x"], "processes": []
+    },
+    { "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "date": "2026-12-01", "family": "Duplicate" },
+    { "sha256": "nothex", "date": "2026-12-17" },
+    { "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "date": "yesterday" },
+    "not an object"
+  ]
+}

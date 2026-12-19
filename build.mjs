@@ -10,7 +10,7 @@
 // --ti (a checkout of dsuyu1/visi) the Reports and feeds page (/reports/) says so.
 // Without --intel (this repo's data/ folder) no Threat library pages (/library/)
 // are built and the section is left out of the navigation; likewise the Malware sandbox
-// (/sandbox/) without --ti's _data/sandbox_weekly.json. --geo defaults to
+// (/sandbox/) without --ti's _data/sandbox_weekly.json or sandbox_samples.json. --geo defaults to
 // world-atlas's countries-110m.json; without it the library pages skip the map.
 //
 // Both sections used to live elsewhere (/threat-intelligence/ and /intel/); every
@@ -131,7 +131,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
   // What produced the published replay (sigma_test.py's source block), for the replay page.
   site.pin = evidenceSource(site, {});
   // The Threat library and the Malware sandbox join the shared navigation when their data was loaded.
-  configureSections({ intel: intel.loaded, sandbox: Boolean(ti.sandbox) });
+  configureSections({ intel: intel.loaded, sandbox: Boolean(ti.sandbox || ti.samples) });
 
   const dist = resolve(out);
   const inside = (child, parent) => {
@@ -235,9 +235,14 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     write(`reports/${r.slug}/index.html`, { title: r.title, current: REPORTS, body: reportPage(ti, r, list), description: r.description || null });
   }
 
-  // The Malware sandbox: the overview, and later a page per detonated sample (src/sandbox.mjs).
-  for (const p of sandboxPages(ti.sandbox)) {
-    write(p.path, { title: p.title, current: SANDBOX, body: p.body, description: p.description });
+  // The Malware sandbox: the overview, a page per detonated sample and the indicator downloads (src/sandbox.mjs).
+  for (const p of sandboxPages(ti.sandbox, ti.samples)) {
+    if ('content' in p) {
+      mkdirSync(dirname(join(dist, p.path)), { recursive: true });
+      writeFileSync(join(dist, p.path), p.content);
+    } else {
+      write(p.path, { title: p.title, current: SANDBOX, body: p.body, description: p.description });
+    }
   }
 
   const intelOut = { loaded: intel.loaded, actors: 0, countries: 0, sectors: 0, techniquePages: 0 };
@@ -312,7 +317,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
 
   writeFileSync(join(dist, 'sitemap.xml'), sitemap(pages.filter((p) => p !== '404.html').map((p) => `${origin}${base}${p.replace(/index\.html$/, '')}`)));
 
-  return { pages, redirects, warnings: site.warnings, rules: site.rules.map((r) => r.slug), ti: { loaded: ti.loaded, digests: ti.digests.length, weeks: ti.weeks.length, reports: ti.reports.map((r) => r.slug), sandbox: Boolean(ti.sandbox) }, intel: intelOut };
+  return { pages, redirects, warnings: site.warnings, rules: site.rules.map((r) => r.slug), ti: { loaded: ti.loaded, digests: ti.digests.length, weeks: ti.weeks.length, reports: ti.reports.map((r) => r.slug), sandbox: Boolean(ti.sandbox || ti.samples), samples: ti.samples?.samples.length ?? 0 }, intel: intelOut };
 }
 
 /**
@@ -418,7 +423,7 @@ function main() {
   for (const w of result.warnings) console.warn(`warning: ${w}`);
   const n = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-  console.log(`built ${n(result.pages.length, 'page')} (${n(result.rules.length, 'rule')}, ${result.ti.loaded ? `${n(result.ti.digests, 'digest')}, ${n(result.ti.weeks, 'weekly report')}, ${n(result.ti.reports.length, 'highlighted report')}` : 'reports and feeds not loaded'}${result.intel.loaded ? `, threat library: ${n(result.intel.actors, 'actor')}, ${n(result.intel.countries, 'country', 'countries')}, ${n(result.intel.sectors, 'sector')}, ${n(result.intel.techniquePages, 'technique')}` : ''}${result.redirects.length ? `; ${n(result.redirects.length, 'redirect')} from old addresses` : ''}) into ${values.out}`);
+  console.log(`built ${n(result.pages.length, 'page')} (${n(result.rules.length, 'rule')}, ${result.ti.loaded ? `${n(result.ti.digests, 'digest')}, ${n(result.ti.weeks, 'weekly report')}, ${n(result.ti.reports.length, 'highlighted report')}${result.ti.samples ? `, ${n(result.ti.samples, 'sandbox report')}` : ''}` : 'reports and feeds not loaded'}${result.intel.loaded ? `, threat library: ${n(result.intel.actors, 'actor')}, ${n(result.intel.countries, 'country', 'countries')}, ${n(result.intel.sectors, 'sector')}, ${n(result.intel.techniquePages, 'technique')}` : ''}${result.redirects.length ? `; ${n(result.redirects.length, 'redirect')} from old addresses` : ''}) into ${values.out}`);
 
   return 0;
 }
