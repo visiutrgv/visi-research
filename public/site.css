@@ -461,8 +461,8 @@ a.feed:hover .feed-icon { background: var(--accent); }
 
 /* ---------------------------------------------------------------- footer */
 .site-foot { padding: 72px 0 40px; }
-.foot-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px 20px; padding-bottom: 64px; }
-.foot-about, .foot-recent, .foot-subscribe { display: flex; flex-direction: column; gap: 16px; max-width: 301px; }
+.foot-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px 40px; padding-bottom: 64px; }
+.foot-about, .foot-recent, .foot-subscribe { display: flex; flex-direction: column; gap: 16px; max-width: 360px; }
 .foot-about { gap: 28px; }
 .foot-about .brand { margin: 0; }
 .foot-about p { font-size: 14px; line-height: 1.4; }
@@ -472,7 +472,6 @@ a.feed:hover .feed-icon { background: var(--accent); }
 .foot-recent li a:hover { color: var(--accent); }
 .foot-recent .meta { gap: 4px 10px; }
 .foot-recent .meta-item { font-size: 12px; }
-.foot-subscribe { grid-column: 1; max-width: 360px; }
 .foot-subscribe > p { font-size: 14px; line-height: 1.4; }
 .foot-subscribe .nl-row { gap: 12px; }
 .foot-subscribe .nl-email input { border-radius: 6px; }
@@ -612,6 +611,9 @@ a.feed:hover .feed-icon { background: var(--accent); }
 .query-examples .filter-pill { font-family: var(--mono); font-size: 12px; padding: 6px 12px; border: 1px solid var(--line-soft); }
 
 @media (max-width: 1279px) {
+  /* Footer: two columns, the sign-up under the blurb. */
+  .foot-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .foot-subscribe { grid-column: 1; }
   :root { --pad: 40px; }
   .toplinks, .topsocial { display: none; }
   .menu { display: block; }
