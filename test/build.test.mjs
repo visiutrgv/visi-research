@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { build, normalizeBase, withBase } from '../build.mjs';
 import { isoDay, loadTi, mainUrl, renderMarkdown, sandboxData } from '../src/ti.mjs';
 import { baselineResult, tiPage } from '../src/pages.mjs';
+import { isSampleId, sampleHref, sandboxPage, sandboxPages } from '../src/sandbox.mjs';
 import { coveredHours } from '../src/load.mjs';
 import { highlight, markText, matchValue, parseDetection } from '../src/sigma.mjs';
 
@@ -44,6 +45,7 @@ describe('full build from fixtures', () => {
       'license/index.html',
       'reports/index.html',
       'reports/fixture-highlight/index.html',
+      'sandbox/index.html',
       '404.html',
       'site.css',
       'site.js',
@@ -192,7 +194,7 @@ describe('full build from fixtures', () => {
 
     assert.ok(home.includes('Threat research and detections from the Rio Grande Valley'));
     assert.ok(!/utrgv/i.test(home.replaceAll('visiutrgv', '')), 'VISI is not part of any university');
-    assert.deepEqual([...home.matchAll(/<span class="strip-label">([^<]+)<\/span>/g)].map((m) => m[1]), ['Detections', 'Reports and feeds', 'How we test']);
+    assert.deepEqual([...home.matchAll(/<span class="strip-label">([^<]+)<\/span>/g)].map((m) => m[1]), ['Detections', 'Reports and feeds', 'Malware sandbox', 'How we test']);
     // Browse detections is the primary action; the digest and Subscribe sit beside it.
     assert.ok(/<a class="btn btn-white" href="\/detections\/"><span class="btn-label">Browse detections<\/span>/.test(home));
     assert.ok(home.includes('href="/reports/digests/2026-12-15/"><span class="btn-label">Read the latest digest</span>'));
@@ -315,6 +317,9 @@ describe('threat intelligence missing', () => {
     assert.ok(page.includes('The threat intelligence data was not loaded into this build.'));
     assert.ok(page.includes('action="https://hub.visiutrgv.org/newsletter/subscribe"'));
     assert.ok(read(out, 'index.html').includes('Threat intelligence was not loaded into this build'));
+    assert.equal(result.ti.sandbox, false);
+    assert.ok(!existsSync(join(out, 'sandbox')));
+    assert.ok(!read(out, 'index.html').includes('href="/sandbox/"'), 'no sandbox data, no section in the strip');
   });
 
   test('a --ti folder without data warns and still builds', () => {
@@ -447,6 +452,22 @@ describe('served under /research/', () => {
     assert.equal(to, '/research/reports/?list=weekly#subscribe');
   });
 
+  test('the Malware sandbox is its own section, in the strip next to the Threat library', () => {
+    const page = read(out, 'sandbox/index.html');
+    const home = read(out, 'index.html');
+
+    assert.ok(page.includes('<a class="strip-link" aria-current="page" href="/research/sandbox/"><span class="strip-label">Malware sandbox</span>'));
+    assert.ok(/strip-label">Threat library<\/span>.*?strip-label">Malware sandbox<\/span>/s.test(home), 'after the Threat library');
+    assert.ok(read(out, 'reports/index.html').includes('href="/research/sandbox/">See the malware sandbox</a>'));
+    // The fixture's per-sample entry reaches no page or file.
+    for (const file of htmlFiles(out)) {
+      const text = read(file, '');
+
+      assert.ok(!text.includes('5a'.repeat(32)) && !text.includes('fixture-c2') && !text.includes('198.51.100.77'), file);
+    }
+    assert.ok(!existsSync(join(out, 'threat-intelligence', 'sandbox')), 'a new section: no stub under the old address');
+  });
+
   test('sitemap: the new addresses only, no stubs', () => {
     const map = read(out, 'sitemap.xml');
     const urls = [...map.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
@@ -457,6 +478,7 @@ describe('served under /research/', () => {
     assert.ok(urls.includes('https://visiutrgv.org/research/reports/fixture-highlight/'));
     assert.ok(urls.includes('https://visiutrgv.org/research/library/'));
     assert.ok(urls.includes('https://visiutrgv.org/research/library/actors/school-spider/'));
+    assert.ok(urls.includes('https://visiutrgv.org/research/sandbox/'));
     assert.ok(!urls.some((u) => /\/research\/(?:intel|threat-intelligence)\//.test(u)), 'no old address');
     assert.ok(!urls.some((u) => u.endsWith('404.html')));
     assert.equal(new Set(urls).size, urls.length);
@@ -530,14 +552,51 @@ describe('threat intelligence loading', () => {
     assert.equal(sandboxData({ weeks: [] }), null);
     assert.equal(sandboxData(null), null);
 
+    assert.deepEqual(sb.familyTotals, [{ name: 'AgentTesla', count: 2, weeks: 1 }, { name: 'VShell', count: 2, weeks: 1 }, { name: 'scriptVidar', count: 1, weeks: 1 }]);
+    assert.deepEqual(sb.techniqueTotals, [{ id: 'T1055', count: 3, weeks: 2 }]);
+    assert.equal(sb.families, 3);
+  });
+
+  test('Reports and feeds keeps a short pointer at #sandbox, not the whole section', () => {
     const page = String(tiPage(loadTi(join(FIX, 'ti'))));
 
-    assert.match(page, /id="sandbox"/);
+    assert.match(page, /<li><a href="#sandbox">Sandbox<\/a><\/li>/);
+    assert.match(page, /<section class="ti-section" id="sandbox"/);
     assert.match(page, /From the VISI sandbox/);
+    assert.match(page, /5 samples from 3 families since Dec\. 15/);
+    assert.match(page, /href="\/sandbox\/">See the malware sandbox<\/a>/);
+    assert.doesNotMatch(page, /Week by week/);
+    assert.doesNotMatch(page, /attack\.mitre\.org/);
+  });
+
+  test('the sandbox page: overview, latest week, week by week, families and techniques', () => {
+    const page = String(sandboxPage(loadTi(join(FIX, 'ti')).sandbox));
+
+    for (const id of ['overview', 'latest', 'weeks', 'families', 'techniques']) {
+      assert.match(page, new RegExp(`<section class="ti-section" id="${id}"`), id);
+      assert.match(page, new RegExp(`<li><a href="#${id}">`), `${id} in the table of contents`);
+    }
     assert.match(page, /5 of 5/);
+    assert.match(page, /The week to Dec\. 28/);
     assert.match(page, /AgentTesla \(2\)/);
-    assert.match(page, /attack\.mitre\.org\/techniques\/T1055\//);
+    assert.match(page, /<tr><td>AgentTesla<\/td><td>2<\/td><td>1<\/td><\/tr>/);
+    assert.match(page, /<tr><td><a class="text-link" href="https:\/\/attack\.mitre\.org\/techniques\/T1055\/">T1055<\/a><\/td><td>3<\/td><td>2<\/td><\/tr>/);
+    assert.match(page, /aria-current="page" href="\/sandbox\/"/);
     assert.doesNotMatch(page, /<script>Vidar/);
+    assert.doesNotMatch(page, /·/);
+  });
+
+  test('no per-sample data is published yet, and sample URLs are SHA-256 only', () => {
+    const sb = loadTi(join(FIX, 'ti')).sandbox;
+
+    assert.deepEqual(sb.samples, [], 'the fixture has a samples list; it is left out');
+    assert.deepEqual(sandboxPages(sb).map((p) => p.path), ['sandbox/index.html']);
+    assert.deepEqual(sandboxPages(null), []);
+    assert.equal(sampleHref('5a'.repeat(32)), `/sandbox/${'5a'.repeat(32)}/`);
+    assert.equal(sampleHref('5A'.repeat(32)), null);
+    assert.equal(sampleHref('../x'), null);
+    assert.equal(sampleHref('ab'), null);
+    assert.equal(isSampleId(null), false);
   });
 
   test('post dates are Chicago days, as Jekyll shows them', () => {

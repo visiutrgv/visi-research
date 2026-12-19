@@ -20,6 +20,10 @@ export const REPORTS = '/reports/';
 export const REPORTS_LABEL = 'Reports and feeds';
 export const LIBRARY = '/library/';
 export const LIBRARY_LABEL = 'Threat library';
+// The malware sandbox: weekly numbers today, and later one page per detonated sample at
+// /sandbox/<sample id>/ (see src/sandbox.mjs). Until 2026-12 a section of Reports and feeds.
+export const SANDBOX = '/sandbox/';
+export const SANDBOX_LABEL = 'Malware sandbox';
 
 /** Old site-relative folder -> the folder it moved to, for the build's redirect stubs. */
 export const MOVED = [
@@ -32,6 +36,7 @@ export const SECTIONS = [
   { href: '/detections/', label: 'Detections' },
   { href: REPORTS, label: REPORTS_LABEL },
   { href: LIBRARY, label: LIBRARY_LABEL },
+  { href: SANDBOX, label: SANDBOX_LABEL },
   { href: '/methodology/', label: 'How we test' },
 ];
 
@@ -44,15 +49,18 @@ export const HOW_WE_TEST = [
 
 // The Threat library stays out of the shared navigation until a build loads its data. (Weekly and
 // highlighted reports live under Reports and feeds, so the strip does not list them.)
+// The sandbox likewise until a build has its weekly numbers.
 let hasIntel = false;
+let hasSandbox = false;
 
-/** Called by the build before rendering: whether the threat library's data was loaded. */
-export function configureSections({ intel = false } = {}) {
+/** Called by the build before rendering: whether the threat library's and the sandbox's data were loaded. */
+export function configureSections({ intel = false, sandbox = false } = {}) {
   hasIntel = Boolean(intel);
+  hasSandbox = Boolean(sandbox);
 }
 
 /** The sections shown in the strip and the menu. */
-export const sectionList = () => SECTIONS.filter((s) => hasIntel || s.href !== LIBRARY);
+export const sectionList = () => SECTIONS.filter((s) => (hasIntel || s.href !== LIBRARY) && (hasSandbox || s.href !== SANDBOX));
 
 /** Tabs for the pages of one section: [{ href, label }], the current one marked. */
 export function subNav(items, current, label) {

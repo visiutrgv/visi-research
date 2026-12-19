@@ -5,6 +5,7 @@ import { day, esc, html, num, plural, raw, safeUrl, when } from './html.mjs';
 import { art } from './art.mjs';
 import { arrowBox, articleHero, HOW_WE_TEST, subNav, codeBlock, FEED, HUB, icon, IMAGE, ISSUES, LIBRARY, MAIN, metaLine, pageHero, panel, people, person, pill, REPO, REPORTS, REPORTS_LABEL, sheet, subscribeForm, subscribeHref, tile } from './layout.mjs';
 import { renderMarkdown } from './ti.mjs';
+import { sandboxPointer } from './sandbox.mjs';
 import { evidenceFiles, sigmaAuthors } from './load.mjs';
 import { evaluate, getField, highlight, markText, parseDetection } from './sigma.mjs';
 import { apDay, currentSelectionSince, currentVersion, digestNote, scoreExplanation, span, versionFor, weeklyNote } from './score.mjs';
@@ -1169,7 +1170,7 @@ ${reports.length ? html`<section class="ti-section" id="highlighted-reports" ari
 <p>Weekly reports written by VISI student analysts and reviewed by an experienced analyst. Each one has a PDF you can download and share.</p>
 <div class="card-list">${reports.slice(0, 3).map((r) => reportCard(r, 'lg'))}</div>
 </section>` : ''}
-${ti.sandbox ? sandboxSection(ti.sandbox) : ''}
+${ti.sandbox ? sandboxPointer(ti.sandbox) : ''}
 ${feeds}
 <section class="ti-section" id="archive" aria-labelledby="archive-title">
 <div class="ti-head"><h2 id="archive-title">Archive</h2><span class="label">TLP:CLEAR</span></div>
@@ -1193,35 +1194,6 @@ ${archiveSize ? html`<div class="card-list archive" data-ti-archive>${weeks.map(
 
   return html`${hero(latest)}
 ${sheet(html`<div class="article-layout ti-layout"><aside class="toc"><h2>On this page</h2><ul>${toc.map(([id, label]) => html`<li><a href="#${id}">${label}</a></li>`)}</ul></aside><div class="article-main">${main}</div></div>`)}`;
-}
-
-/** The malware sandbox's weekly numbers: counts, families and ATT&CK techniques, no per-sample data. */
-export function sandboxSection(sb) {
-  const latest = sb.weeks[0];
-  const weekOf = (w) => (w.from ? `${apDay(w.from)} to ${apDay(w.week)}` : `Week to ${apDay(w.week)}`);
-  const fams = (w, n) => (w.families.length ? w.families.slice(0, n).map((f) => `${f.name} (${num(f.count)})`).join(', ') : 'Not named');
-  const ttp = (t) => {
-    const [base, sub] = t.id.split('.');
-
-    return html`<a class="text-link" href="https://attack.mitre.org/techniques/${base}/${sub ? `${sub}/` : ''}">${t.id}</a> (${num(t.count)})`;
-  };
-
-  return html`<section class="ti-section" id="sandbox" aria-labelledby="sandbox-title">
-<div class="ti-head"><h2 id="sandbox-title">From the VISI sandbox</h2><span class="label">TLP:CLEAR</span></div>
-<p>Every week VISI detonates public samples from MalwareBazaar's most reported families in a sealed lab with no internet: a Windows 11 guest under CAPEv2, and a Debian guest that records Sysmon for Linux and auditd. Whatever a sample tries to reach is answered inside the lab, so nothing it does leaves it. An analyst approves every run. Weeks run Tuesday to Monday, like the weekly report.</p>
-${statStrip([
-  [num(sb.runs), `Samples detonated since ${apDay(sb.weeks.at(-1).from ?? sb.weeks.at(-1).week)}`],
-  [num(sb.families), 'Malware families'],
-  [`${num(sb.contained)} of ${num(sb.runs)}`, 'Runs that stayed contained'],
-  [num(latest.detonations), `Samples in the week to ${apDay(latest.week)}`],
-])}
-<h3 class="sub-head">The week to ${apDay(latest.week)}</h3>
-<p>${num(latest.detonations)} ${latest.detonations === 1 ? 'sample' : 'samples'}${latest.windows || latest.linux ? ` (${[latest.windows ? `${num(latest.windows)} on Windows` : '', latest.linux ? `${num(latest.linux)} on Linux` : ''].filter(Boolean).join(', ')})` : ''}. Families: ${fams(latest, 15)}.${latest.fileTypes.length ? ` File types: ${latest.fileTypes.map((f) => `${f.type} (${num(f.count)})`).join(', ')}.` : ''}</p>
-${latest.techniques.length ? html`<p>ATT&amp;CK techniques seen: ${latest.techniques.map((t, i) => html`${i ? ', ' : ''}${ttp(t)}`)}.</p>` : ''}
-${sb.weeks.length > 1 ? html`<h3 class="sub-head">Week by week</h3><div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Week</th><th scope="col">Samples</th><th scope="col">Windows</th><th scope="col">Linux</th><th scope="col">Contained</th><th scope="col">Families</th></tr></thead><tbody>${sb.weeks.map(
-  (w) => html`<tr><td>${weekOf(w)}</td><td>${num(w.detonations)}</td><td>${num(w.windows)}</td><td>${num(w.linux)}</td><td>${num(w.contained)}</td><td class="wrap">${fams(w, 5)}</td></tr>`,
-)}</tbody></table></div>` : ''}
-</section>`;
 }
 
 /* ------------------------------------------- digest and weekly report pages */
