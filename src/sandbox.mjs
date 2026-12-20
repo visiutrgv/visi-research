@@ -118,7 +118,10 @@ ${sheet(html`<div class="article-layout ti-layout"><aside class="toc"><h2>On thi
 
 const sampleName = (x) => `${x.family || 'Unnamed family'} ${x.fileType ? `${x.fileType} ` : ''}${x.sha256.slice(0, 12)}`;
 const VERDICT_TONE = { malicious: 'bad', suspicious: 'wait', clean: 'ok', unknown: 'off' };
-const verdictPill = (x) => html`<span class="pill" data-tone="${VERDICT_TONE[x.verdict]}">${x.verdict}${x.malscore !== null ? ` ${x.malscore}/10` : ''}</span>`;
+const byBazaar = (x) => x.verdictBy === 'MalwareBazaar';
+// A verdict from MalwareBazaar's listing carries no score of ours: the score is the sandbox's, shown in the facts.
+const verdictPill = (x) => html`<span class="pill" data-tone="${VERDICT_TONE[x.verdict]}">${x.verdict}${x.malscore !== null && !byBazaar(x) ? ` ${x.malscore}/10` : ''}</span>`;
+const verdictSource = (x) => (byBazaar(x) ? html` <span class="muted">per MalwareBazaar</span>` : '');
 const containedPill = (x) => html`<span class="pill" data-tone="${x.contained ? 'ok' : 'bad'}">${x.contained ? 'Contained' : 'Not shown contained'}</span>`;
 const dlLink = (href, text) => html`<a class="dl" href="${href}" download>${icon('download', 13)}${text}</a>`;
 const codeList = (lines) => (lines.length ? codeBlock(lines.join('\n')) : '');
@@ -139,7 +142,7 @@ export function samplesSection(samples) {
 </form>
 <div class="count-row"><p class="meta-count" data-sb-count aria-live="polite">${plural(list.length, 'sample')}, newest first</p><button type="button" class="btn btn-small" data-sb-clear hidden>Clear filters</button></div>
 <div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Date</th><th scope="col">Sample</th><th scope="col">File type</th><th scope="col">Guest</th><th scope="col">Verdict</th><th scope="col">Indicators</th><th scope="col">Contained</th></tr></thead><tbody>${list.map(
-  (x) => html`<tr data-sb-row data-guest="${x.guest}" data-verdict="${x.verdict}" data-search="${`${x.family} ${x.sha256} ${x.sha1} ${x.md5} ${x.fileType} ${x.guest} ${x.verdict} ${x.date} ${day(x.date)} ${x.attack.join(' ')}`.toLowerCase()}"><td class="nowrap">${day(x.date)}</td><td class="wrap"><a class="text-link" href="${sampleHref(x.sha256)}">${x.family || 'Unnamed family'}</a> <code>${x.sha256.slice(0, 12)}</code></td><td>${x.fileType}</td><td>${x.guest}</td><td>${verdictPill(x)}</td><td>${num(indicatorCount(x))}</td><td>${x.contained ? 'Yes' : 'No'}</td></tr>`,
+  (x) => html`<tr data-sb-row data-guest="${x.guest}" data-verdict="${x.verdict}" data-search="${`${x.family} ${x.sha256} ${x.sha1} ${x.md5} ${x.fileType} ${x.guest} ${x.verdict} ${x.date} ${day(x.date)} ${x.attack.join(' ')}`.toLowerCase()}"><td class="nowrap">${day(x.date)}</td><td class="wrap"><a class="text-link" href="${sampleHref(x.sha256)}">${x.family || 'Unnamed family'}</a> <code>${x.sha256.slice(0, 12)}</code></td><td>${x.fileType}</td><td>${x.guest}</td><td>${verdictPill(x)}${verdictSource(x)}</td><td>${num(indicatorCount(x))}</td><td>${x.contained ? 'Yes' : 'No'}</td></tr>`,
 )}</tbody></table></div>
 <p class="empty" data-sb-empty hidden>Nothing matches that search. Try a malware family, a hash or a date.</p>
 </section>`;
@@ -163,7 +166,7 @@ export function samplePage(samples, x) {
     title: sampleName(x),
     lede: `${x.family ? `A ${x.family} sample` : 'A sample'} from MalwareBazaar, detonated ${x.runs === 1 ? 'once' : `${num(x.runs)} times`} in VISI’s sealed lab${x.engine ? ` (${x.engine})` : ''}. Nothing it did left the lab.`,
     after: html`<div class="btn-row"><a class="btn btn-white" href="${x.bazaarUrl}"><span class="btn-label">The sample on MalwareBazaar</span>${icon('arrow', 14)}</a><a class="btn btn-ghost" href="${SANDBOX}#samples"><span class="btn-label">All samples</span>${icon('search', 14)}</a></div>`,
-    media: html`<div class="verdict files-box"><p class="kicker">Verdict</p><p>${verdictPill(x)} ${containedPill(x)}</p>${fileGroup(null, 'Indicators', 'Raw values, not defanged: handle with care.', [
+    media: html`<div class="verdict files-box"><p class="kicker">Verdict</p><p>${verdictPill(x)}${verdictSource(x)} ${containedPill(x)}</p>${fileGroup(null, 'Indicators', 'Raw values, not defanged: handle with care.', [
       { href: `${href}indicators.csv`, label: 'CSV' },
       { href: `${href}indicators.json`, label: 'JSON' },
     ])}</div>`,
@@ -179,7 +182,9 @@ ${x.size !== null ? html`<dt>Size</dt><dd>${plural(x.size, 'byte')}</dd>` : ''}
 <dt>Guest</dt><dd>${[x.guest, x.engine].filter(Boolean).join(' under ') || x.os}</dd>
 <dt>Latest run</dt><dd>${day(x.date)}</dd>
 <dt>Runs</dt><dd>${num(x.runs)}</dd>
-<dt>Verdict</dt><dd>${x.verdict}${x.malscore !== null ? `, score ${x.malscore} of 10` : ''}</dd>
+<dt>Verdict</dt><dd>${byBazaar(x)
+  ? `${x.verdict}, because MalwareBazaar lists it as malware. The sandbox alone: ${x.sandboxVerdict ?? 'unknown'}${x.malscore !== null ? `, score ${x.malscore} of 10` : ''}.`
+  : `${x.verdict}${x.malscore !== null ? `, score ${x.malscore} of 10` : ''}`}</dd>
 <dt>Contained</dt><dd>${x.contained ? 'Yes: every packet stayed inside the lab' : 'Not shown: the run did not record both containment checks'}</dd>
 </dl>
 <p class="note">Sample from <a class="text-link" href="${x.bazaarUrl}">MalwareBazaar by abuse.ch</a>. VISI does not host the sample or anything it stole. TLP:CLEAR, free to share.</p></section>

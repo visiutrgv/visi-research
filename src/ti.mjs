@@ -400,6 +400,9 @@ function sample(x) {
     runs: Math.max(1, count(x.runs)),
     family: text(x.family, 60).replace(/[^\w .()/-]/g, '').trim(),
     verdict: VERDICTS.has(x.verdict) ? x.verdict : 'unknown',
+    // MalwareBazaar lists only malware, so a real sample's verdict can be its listing's; the sandbox's own is kept beside it.
+    verdictBy: x.verdict_by === 'MalwareBazaar' ? 'MalwareBazaar' : 'sandbox',
+    sandboxVerdict: VERDICTS.has(x.sandbox_verdict) ? x.sandbox_verdict : null,
     malscore: typeof x.malscore === 'number' && Number.isFinite(malscore) && malscore >= 0 && malscore <= 10 ? malscore : null,
     contained: x.contained === true,
     attack: texts(x.attack, 60, (t) => TECH.test(t)),
