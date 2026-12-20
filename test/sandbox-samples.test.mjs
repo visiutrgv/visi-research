@@ -25,6 +25,7 @@ describe('sandbox sample reports', () => {
     assert.equal(a.family, 'VShell');
     assert.equal(e.family, 'scriptVidar');
     assert.equal(e.verdict, 'unknown');
+    assert.deepEqual([a.verdictBy, a.sandboxVerdict, e.verdictBy, e.sandboxVerdict], ['sandbox', null, 'MalwareBazaar', 'clean']);
     assert.equal(a.malscore, 7.5);
     assert.equal(e.malscore, null);
     assert.deepEqual(a.attack, ['T1055', 'T1547.001']);
@@ -154,6 +155,10 @@ describe('sandbox sample reports', () => {
       assert.ok(read(out, 'reports/index.html').includes('href="/research/sandbox/"'));
       assert.ok(read(out, `sandbox/${A}/index.html`).includes('aria-current="page" href="/research/sandbox/"'), 'in the sandbox section');
       assert.ok(!read(out, 'sitemap.xml').includes('indicators.csv'), 'downloads are not pages');
+      const ePage = read(out, `sandbox/${E}/index.html`);
+      assert.match(ePage, /<span class="muted">per MalwareBazaar<\/span>/);
+      assert.match(ePage, /because MalwareBazaar lists it as malware\. The sandbox alone: clean\./);
+      assert.doesNotMatch(read(out, `sandbox/${A}/index.html`), /per MalwareBazaar/, 'the sandbox\'s own verdict has no note');
     });
 
     test('without the samples file: the weekly overview only', () => {

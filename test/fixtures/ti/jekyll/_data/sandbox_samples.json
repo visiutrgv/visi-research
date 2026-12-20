@@ -28,7 +28,7 @@
     {
       "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
       "md5": "", "sha1": "", "file_type": "exe", "size": null, "os": "windows", "guest": "Windows 11", "engine": "CAPEv2",
-      "date": "2026-12-16", "runs": 1, "family": "<script>Vidar", "verdict": "weird", "malscore": null, "contained": false,
+      "date": "2026-12-16", "runs": 1, "family": "<script>Vidar", "verdict": "weird", "verdict_by": "MalwareBazaar", "sandbox_verdict": "clean", "malscore": null, "contained": false,
       "attack": [], "signatures": [],
       "network": { "ips": [], "domains": [], "urls": ["=HYPERLINK(\"http://x\")"], "contacted": [], "http": [], "dns": [] },
       "files": { "dropped": [], "written": ["C:\\Users\\<user>\\AppData\\Roaming\\x.exe"], "deleted": [] },
