@@ -18,6 +18,7 @@ const PALETTE = {
   replay: ['#ff9d5c', '#59a8d4', '#1d2420'],
   methodology: ['#ffc555', '#8a8cd9', '#272727'],
   intel: ['#8a8cd9', '#59a8d4', '#241c18'],
+  fuzzing: ['#ff9d5c', '#ffc555', '#1d2420'],
 };
 
 function seedOf(s) {
@@ -144,6 +145,34 @@ export function art(kind, seed = '') {
       for (let x = 10; x <= W; x += 10) d += ` L${x} ${f(y + amp * Math.sin(x / 38 + ph))}`;
       parts.push(`<path d="${d}" fill="none" stroke="${i % 3 ? '#fff' : a}" stroke-opacity="${i % 3 ? 0.18 : 0.75}" stroke-width="${i % 3 ? 1 : 1.6}"/>`);
     }
+  } else if (k === 'fuzzing') {
+    // Bytes on the left, a few of them changed; paths through a program on the right, some ending in a crash.
+    for (let y = 0; y < 11; y++) {
+      for (let x = 0; x < 6; x++) {
+        const lit = r() > 0.88;
+
+        parts.push(`<rect x="${24 + x * 18}" y="${42 + y * 20}" width="13" height="13" rx="2" fill="${lit ? a : '#fff'}" fill-opacity="${lit ? 0.95 : f(0.1 + r() * 0.14)}"/>`);
+      }
+    }
+    const grow = (x, y, depth, spread) => {
+      if (depth === 4) {
+        const hit = r() > 0.8;
+
+        parts.push(`<circle cx="${f(x)}" cy="${f(y)}" r="${hit ? 5 : 2.2}" fill="${hit ? a : '#fff'}" fill-opacity="${hit ? 1 : 0.6}"/>`);
+        if (hit) parts.push(`<circle cx="${f(x)}" cy="${f(y)}" r="11" fill="none" stroke="${a}" stroke-opacity="0.5"/>`);
+
+        return;
+      }
+      for (const side of [-1, 1]) {
+        const nx = x + 48 + r() * 10;
+        const ny = y + side * spread * (0.85 + r() * 0.3);
+
+        parts.push(`<path d="M${f(x)} ${f(y)} C${f(x + 26)} ${f(y)} ${f(nx - 26)} ${f(ny)} ${f(nx)} ${f(ny)}" fill="none" stroke="url(#${id}c)" stroke-opacity="${f(0.9 - depth * 0.15)}" stroke-width="${f(2 - depth * 0.3)}"/>`);
+        grow(nx, ny, depth + 1, spread / 2);
+      }
+    };
+
+    grow(148, 150, 0, 44);
   } else {
     // Methodology: diagonal hatching with a highlighted band.
     for (let x = -H; x < W; x += 14) parts.push(`<line x1="${x}" y1="${H}" x2="${x + H}" y2="0" stroke="#fff" stroke-opacity="${f(0.05 + r() * 0.12)}"/>`);

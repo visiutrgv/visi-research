@@ -24,6 +24,9 @@ export const LIBRARY_LABEL = 'Threat library';
 // /sandbox/<sample id>/ (see src/sandbox.mjs). Until 2026-12 a section of Reports and feeds.
 export const SANDBOX = '/sandbox/';
 export const SANDBOX_LABEL = 'Malware sandbox';
+// VISI Lapin, the fuzzing lab: a page about it, not the lab itself (see src/lapin.mjs).
+export const LAPIN = '/lapin/';
+export const LAPIN_LABEL = 'Fuzzing lab';
 
 /** Old site-relative folder -> the folder it moved to, for the build's redirect stubs. */
 export const MOVED = [
@@ -37,6 +40,7 @@ export const SECTIONS = [
   { href: REPORTS, label: REPORTS_LABEL },
   { href: LIBRARY, label: LIBRARY_LABEL },
   { href: SANDBOX, label: SANDBOX_LABEL },
+  { href: LAPIN, label: LAPIN_LABEL },
   { href: '/methodology/', label: 'How we test' },
 ];
 

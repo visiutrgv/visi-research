@@ -119,6 +119,7 @@ a folder that holds a repository or any of the `--evidence`, `--history`,
 | `/reports/`, `/reports/<slug>/` | Reports and feeds: the daily digests, weekly reports, highlighted reports, feeds and the email sign-up (`#subscribe`, `#weekly-reports`, `#highlighted-reports`, `#feeds`, `#score`, `#archive`) | `--ti` |
 | `/library/` and `/library/actors/`, `countries/`, `sectors/`, `attack/`, `kev/`, `query/` | Threat library: actors, targeting, ATT&CK, KEV and the query console | `--intel` (left out, with its menu item, without it) |
 | `/library/data/*.json` | The slim JSON the library pages and their scripts read | `--intel` |
+| `/lapin/` | Fuzzing lab: what VISI Lapin is, how it reports bugs, how to take part | `--ti` (`_data/lapin_public.json`: totals and published findings; without it, the dated snapshot in `src/lapin.mjs`) |
 | `/baseline/`, `/replay/`, `/methodology/`, `/license/` | Benign baseline, Rerun it, Methodology, License | `--detections` |
 | `/sitemap.xml` | Every page above (not the 404 page or the redirect stubs). Nothing points crawlers at it: a `robots.txt` only counts at the host root, which is the main site, so submit `https://visiutrgv.org/research/sitemap.xml` in Search Console or add a `Sitemap:` line to the main site's `robots.txt` | |
 
