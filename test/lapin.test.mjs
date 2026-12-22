@@ -2,14 +2,50 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { dailyChart } from '../src/lapin-art.mjs';
-import { dailyHours, lapinPage, NUMBERS } from '../src/lapin.mjs';
+import { dailyHours, lapinData, lapinPage, NUMBERS } from '../src/lapin.mjs';
+
+const finding = { title: 'Overflow in the <x> parser', project: 'Example', severity: 'high', cwe: 'CWE-787', cve: 'CVE-2026-12345', advisory: 'https://example.org/advisory', fix: null, fixed_version: '1.2', published: '2026-11-26' };
+const feed = (over = {}) => ({ generated: '2026-11-28T06:50:00Z', since: '2026-11-25', as_of: '2026-11-27', projects: 9, targets: 11, runs: 2_400_000_000, daily: [5, 0, 7.5], languages: [{ name: 'Python', projects: 4, targets: 5, hours: 12.5 }], findings: [], ...over });
+
+test('the feed replaces the dated copy, and lists published findings', () => {
+  const empty = String(lapinPage(lapinData(feed(), new Date('2026-11-28T12:00:00Z'))));
+
+  assert.match(empty, /updated daily/);
+  assert.doesNotMatch(String(lapinPage(lapinData(feed(), new Date('2026-12-20T12:00:00Z')))), /updated daily|by hand/);
+  assert.match(empty, /None yet\. A finding is listed here once/);
+  const page = String(lapinPage(lapinData(feed({ findings: [finding, { ...finding, title: 'Unlinked', advisory: 'javascript:alert(1)' }] }))));
+
+  assert.match(page, /href="https:\/\/example\.org\/advisory">Overflow in the &lt;x&gt; parser</);
+  assert.match(page, /CVE-2026-12345/);
+  assert.doesNotMatch(page, /Unlinked|javascript:|undefined|NaN/);
+});
+
+test('a feed that would describe one project loses its table; a broken one is refused', () => {
+  assert.deepEqual(lapinData(feed({ languages: [{ name: 'Go', projects: 1, targets: 3, hours: 9 }] })).languages, []);
+  assert.doesNotMatch(String(lapinPage(lapinData(feed({ languages: [] })))), /By language/);
+  for (const bad of [null, [], feed({ daily: [1] }), feed({ since: 'x' }), feed({ projects: 0 })]) assert.equal(lapinData(bad), null);
+});
+
+test('an idle or level chart still draws', () => {
+  const idle = String(dailyChart([['2026-12-01', 0], ['2026-12-02', 0]], { title: 'T', caption: 'C' }));
+
+  assert.doesNotMatch(idle, /NaN|chart-peak/);
+  assert.equal(String(dailyChart([['2026-12-01', 9], ['2026-12-02', 9]], { title: 'T', caption: 'C' })).match(/chart-peak/g).length, 1);
+});
+
+test('the chart keeps eight weeks', () => {
+  const daily = Array.from({ length: 70 }, () => 3);
+  const page = String(lapinPage(lapinData(feed({ as_of: '2027-02-02', daily }))));
+
+  assert.equal(page.match(/class="chart-day"/g).length, 56);
+  assert.match(page, /last eight weeks/);
+});
 
 test('the Fuzzing lab page dates its totals and says when nothing is published', () => {
   const page = String(lapinPage());
 
   assert.match(page, /None yet/);
   assert.match(page, /Nov\.? 25, 2026 to Dec\.? 21, 2026/);
-  assert.match(String(lapinPage({ ...NUMBERS, published: 2 })), />2</);
 });
 
 test('the Fuzzing lab page names no target and links to nothing inside the lab', () => {
@@ -46,7 +82,7 @@ test('the bar chart draws what its table says', () => {
 
   assert.deepEqual([...page.matchAll(/class="chart-bar" style="height:([\d.]+)%"/g)].map((m) => m[1]), ['100.0', '50.0', '0.0']);
   assert.deepEqual([...page.matchAll(/class="chart-peak">([^<]+)</g)].map((m) => m[1]), ['100']);
-  assert.deepEqual([...page.matchAll(/class="chart-tick">([^<]+)</g)].map((m) => m[1]), ['Dec. 3']);
+  assert.deepEqual([...page.matchAll(/class="chart-tick[^"]*">([^<]+)</g)].map((m) => m[1]), ['Dec. 3']);
   assert.match(page, /<tbody data-all-rows>/, 'the long-table script leaves the numbers whole');
   assert.deepEqual([...page.matchAll(/<td>([^<]+)<\/td>/g)].map((m) => m[1]), ['100', '50', '0']);
 });

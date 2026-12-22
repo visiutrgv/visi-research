@@ -11,6 +11,7 @@ import { Marked } from 'marked';
 import { parse } from 'yaml';
 
 import { esc } from './html.mjs';
+import { lapinData } from './lapin.mjs';
 import { checkScore, FALLBACK_SCORE } from './score.mjs';
 
 export const MAIN = 'https://visiutrgv.org';
@@ -146,14 +147,14 @@ export const readMinutes = (text) => Math.max(1, Math.round(String(text).split(/
 export function loadTi(dir) {
   const warnings = [];
 
-  if (!dir) return { loaded: false, digests: [], weeks: [], reports: [], sandbox: null, samples: null, score: FALLBACK_SCORE, scoreFrom: 'fallback', warnings };
+  if (!dir) return { loaded: false, digests: [], weeks: [], reports: [], sandbox: null, samples: null, lapin: null, score: FALLBACK_SCORE, scoreFrom: 'fallback', warnings };
 
   const root = existsSync(join(dir, 'jekyll', '_data')) ? join(dir, 'jekyll') : dir;
 
   if (!existsSync(join(root, '_data'))) {
     warnings.push(`--ti ${dir}: no jekyll/_data folder; building without threat intelligence`);
 
-    return { loaded: false, digests: [], weeks: [], reports: [], sandbox: null, samples: null, score: FALLBACK_SCORE, scoreFrom: 'fallback', warnings };
+    return { loaded: false, digests: [], weeks: [], reports: [], sandbox: null, samples: null, lapin: null, score: FALLBACK_SCORE, scoreFrom: 'fallback', warnings };
   }
 
   const byDate = (a, b) => b.date.localeCompare(a.date);
@@ -239,7 +240,20 @@ export function loadTi(dir) {
     }
   }
 
-  return { loaded: true, digests, weeks, reports, sandbox, samples, score: score ?? FALLBACK_SCORE, scoreFrom: score ? 'site' : 'fallback', warnings };
+  // The fuzzing lab's public totals and published findings (the worker's lapinsite.mjs); the page has a dated copy.
+  let lapin = null;
+  const lapinPath = join(root, '_data', 'lapin_public.json');
+
+  if (existsSync(lapinPath)) {
+    try {
+      lapin = lapinData(JSON.parse(readFileSync(lapinPath, 'utf8')));
+      if (!lapin) warnings.push(`--ti: ${lapinPath} is not usable; the Fuzzing lab page shows its dated copy`);
+    } catch (e) {
+      warnings.push(`--ti: ${lapinPath} is not valid JSON (${e.message}); the Fuzzing lab page shows its dated copy`);
+    }
+  }
+
+  return { loaded: true, digests, weeks, reports, sandbox, samples, lapin, score: score ?? FALLBACK_SCORE, scoreFrom: score ? 'site' : 'fallback', warnings };
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;

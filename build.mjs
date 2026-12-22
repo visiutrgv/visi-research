@@ -294,7 +294,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     write('library/query/index.html', { title: 'Query', current: LIBRARY, body: queryPage(intel, { files }), extraJs: scripts, description: 'A small query language over the threat library data: actors, techniques, countries, sectors and KEV.' });
   }
 
-  write('lapin/index.html', { title: LAPIN_LABEL, current: LAPIN, body: lapinPage(), description: 'VISI Lapin, the fuzzing lab where VISI members test open-source software for security bugs and report what they find privately.' });
+  write('lapin/index.html', { title: LAPIN_LABEL, current: LAPIN, body: lapinPage(ti.lapin ?? undefined), description: 'VISI Lapin, the fuzzing lab where VISI members test open-source software for security bugs and report what they find privately.' });
   write('baseline/index.html', { title: 'Benign baseline', current: '/methodology/', body: baselinePage(site) });
   write('replay/index.html', { title: 'Rerun it', current: '/methodology/', body: replayPage(site) });
   write('methodology/index.html', { title: 'How we test', current: '/methodology/', body: methodologyPage(site) });

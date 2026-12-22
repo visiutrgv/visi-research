@@ -823,6 +823,7 @@
     plot.setAttribute('aria-valuemin', '0');
     plot.setAttribute('aria-valuemax', String(days.length - 1));
     plot.setAttribute('aria-valuenow', String(days.length - 1));
+    plot.setAttribute('aria-valuetext', days[days.length - 1].getAttribute('data-day') + ', ' + days[days.length - 1].getAttribute('data-value'));
     var show = function (i) {
       if (i === at) return;
       if (at >= 0) days[at].classList.remove('is-on');

@@ -600,6 +600,8 @@ a.feed:hover .feed-icon { background: var(--accent); }
 .chart-peak { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); font-size: 12px; line-height: 16px; color: var(--text); }
 .chart-tick { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); font-size: 12px; line-height: 16px; color: var(--text-3); white-space: nowrap; }
 .chart-day:last-child .chart-tick { left: auto; right: 0; transform: none; }
+.findings-table { margin-top: 20px; }
+@media (max-width: 767px) { .chart-long .chart-tick-odd { display: none; } }
 .chart-tip { position: absolute; z-index: 2; transform: translateX(-50%); padding: 6px 10px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; line-height: 1.35; white-space: nowrap; pointer-events: none; }
 .chart-tip strong { display: block; color: var(--text); font-weight: 600; }
 .chart-data > summary { width: fit-content; cursor: pointer; font-size: 14px; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }

@@ -31,7 +31,8 @@ const STEPS = {
 export const stepArt = (name) => raw(`<svg class="step-art" viewBox="0 0 240 96" aria-hidden="true" focusable="false">${STEPS[name]}</svg>`);
 
 /** The next round number to draw the axis up to, and its step. */
-function axis(max) {
+function axis(peak) {
+  const max = Math.max(peak, 1); // all zeros still need a scale
   const step = [10, 20, 25, 50, 100, 200, 250, 500, 1000].find((s) => max / s <= 4) ?? Math.ceil(max / 4);
 
   return { step, top: Math.ceil(max / step) * step };
@@ -46,15 +47,17 @@ export function dailyChart(days, { title, caption }) {
   const { step, top } = axis(peak);
   const ticks = Array.from({ length: top / step + 1 }, (_, i) => i * step);
   const last = days.length - 1;
+  // One label, on the latest of equal busiest days.
+  const peakAt = peak > 0 ? days.findLastIndex(([, v]) => v === peak) : -1;
   // A date label every week, counted back from the last day.
   const labelled = (i) => (last - i) % 7 === 0;
   const hours = (v) => `${num(Math.round(v))} hours`;
 
-  return html`<figure class="chart" data-chart>
+  return html`<figure class="chart${days.length > 42 ? ' chart-long' : ''}" data-chart>
 <figcaption><h3 class="sub-head">${title}</h3><p class="note">${caption}</p></figcaption>
 <div class="chart-plot" role="img" aria-label="${title}: ${days.length} days, from ${apDay(days[0][0])} to ${apDay(days[last][0])}. The busiest had ${hours(peak)}. Every day is in the table below.">
 ${ticks.map((t) => html`<span class="chart-grid" style="bottom:${(t / top) * 100}%"><span>${num(t)}</span></span>`)}
-<div class="chart-bars">${days.map(([d, v], i) => html`<span class="chart-day" data-day="${apDay(d)}" data-value="${hours(v)}"><span class="chart-bar" style="height:${((v / top) * 100).toFixed(1)}%">${v === peak ? html`<span class="chart-peak">${num(Math.round(v))}</span>` : ''}</span>${labelled(i) ? html`<span class="chart-tick">${apDay(d)}</span>` : ''}</span>`)}</div>
+<div class="chart-bars">${days.map(([d, v], i) => html`<span class="chart-day" data-day="${apDay(d)}" data-value="${hours(v)}"><span class="chart-bar" style="height:${((v / top) * 100).toFixed(1)}%">${i === peakAt ? html`<span class="chart-peak">${num(Math.round(v))}</span>` : ''}</span>${labelled(i) ? html`<span class="chart-tick${(last - i) % 14 ? ' chart-tick-odd' : ''}">${apDay(d)}</span>` : ''}</span>`)}</div>
 </div>
 <details class="chart-data"><summary>Show the numbers</summary><div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Day</th><th scope="col">Hours</th></tr></thead><tbody data-all-rows>${days.map(([d, v]) => html`<tr><th scope="row">${apDay(d)}</th><td>${num(Math.round(v))}</td></tr>`)}</tbody></table></div></details>
 </figure>`;
