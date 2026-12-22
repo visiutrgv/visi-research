@@ -350,6 +350,8 @@ ul.versions strong { color: var(--text); font-weight: 600; }
 
 /* tables */
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+.ti-head + .table-wrap, p + .table-wrap { margin-top: 24px; }
+.ti-section > .count-row + .table-wrap { margin-top: 16px; }
 .machines tbody tr.clipped { display: none; }
 .machines a[href^="https://nvd.nist.gov/"] { white-space: nowrap; }
 .table-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; margin: 12px 0 0; }
