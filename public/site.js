@@ -16,6 +16,7 @@
 // 11. The "⋯" menu: Escape or a click outside closes it; "Copy link" copies the page address.
 // 12. Long tables: the first rows, then "Show more".
 // 13. Bar charts: a readout on hover or touch, and with the arrow keys once the chart has focus.
+// 14. Timelines below the screen draw in step by step as they are scrolled to.
 (function () {
   'use strict';
 
@@ -864,5 +865,30 @@
       event.preventDefault();
       show(next);
     });
+  });
+})();
+
+// 14. Timelines: each step's dot, line and text appear in turn once it is in view. One already on
+// screen at load is left alone, and so is everything for people who prefer less motion.
+(function () {
+  if (!('IntersectionObserver' in window)) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll('.timeline').forEach(function (list) {
+    if (list.getBoundingClientRect().top < window.innerHeight) return;
+    var GAP = 350;
+    var next = 0;
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        observer.unobserve(entry.target);
+        // Steps side by side arrive together, so they take turns.
+        var now = Date.now();
+        next = Math.max(now, next);
+        setTimeout(function () { entry.target.classList.add('is-in'); }, next - now);
+        next += GAP;
+      });
+    }, { rootMargin: '0px 0px -12% 0px' });
+    list.classList.add('is-waiting');
+    Array.prototype.forEach.call(list.children, function (step) { observer.observe(step); });
   });
 })();
