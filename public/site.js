@@ -14,6 +14,8 @@
 // 9. List filter (intel tables): search, select filters and sort over rows, synced to the URL.
 // 10. Metric switch: buttons that set data-metric on the element they control (the map).
 // 11. The "⋯" menu: Escape or a click outside closes it; "Copy link" copies the page address.
+// 12. Long tables: the first rows, then "Show more".
+// 13. Bar charts: a readout on hover or touch, and with the arrow keys once the chart has focus.
 (function () {
   'use strict';
 
@@ -748,7 +750,7 @@
   var form = document.querySelector('form[data-list-filter]');
 
   document.querySelectorAll('table.machines > tbody').forEach(function (body) {
-    if (body.hasAttribute('data-kev-rows') || body.children.length <= FIRST + 5) return;
+    if (body.hasAttribute('data-kev-rows') || body.hasAttribute('data-all-rows') || body.children.length <= FIRST + 5) return;
     var wrap = body.closest('.table-wrap') || body.parentNode;
     var limit = FIRST;
     var bar = document.createElement('p');
@@ -795,5 +797,71 @@
       form.addEventListener('change', reset);
     }
     draw();
+  });
+})();
+
+// 13. Bar charts: the day and its value above the bar in view.
+(function () {
+  document.querySelectorAll('[data-chart]').forEach(function (chart) {
+    var plot = chart.querySelector('.chart-plot');
+    var days = Array.prototype.slice.call(chart.querySelectorAll('.chart-day'));
+    if (!plot || !days.length) return;
+    var tip = document.createElement('div');
+    var value = document.createElement('strong');
+    var label = document.createElement('span');
+    var at = -1;
+    tip.className = 'chart-tip';
+    tip.hidden = true;
+    tip.setAttribute('aria-hidden', 'true');
+    tip.appendChild(value);
+    tip.appendChild(label);
+    plot.parentNode.insertBefore(tip, plot.nextSibling);
+    // A slider, so screen readers pass the arrow keys on and read each day out.
+    plot.tabIndex = 0;
+    plot.setAttribute('role', 'slider');
+    plot.setAttribute('aria-readonly', 'true');
+    plot.setAttribute('aria-valuemin', '0');
+    plot.setAttribute('aria-valuemax', String(days.length - 1));
+    plot.setAttribute('aria-valuenow', String(days.length - 1));
+    var show = function (i) {
+      if (i === at) return;
+      if (at >= 0) days[at].classList.remove('is-on');
+      at = i;
+      tip.hidden = i < 0;
+      if (i < 0) return;
+      days[i].classList.add('is-on');
+      value.textContent = days[i].getAttribute('data-value');
+      label.textContent = days[i].getAttribute('data-day');
+      plot.setAttribute('aria-valuenow', String(i));
+      plot.setAttribute('aria-valuetext', label.textContent + ', ' + value.textContent);
+      // Centred over its bar, but never past the chart's edges.
+      var half = tip.offsetWidth / 2;
+      var x = plot.offsetLeft + days[i].offsetLeft + days[i].offsetWidth / 2;
+      tip.style.left = Math.max(half, Math.min(chart.clientWidth - half, x)) + 'px';
+      var bar = days[i].querySelector('.chart-bar');
+      tip.style.top = (plot.offsetTop + bar.offsetTop - tip.offsetHeight - 6) + 'px';
+    };
+    var pick = function (event) {
+      var box = plot.getBoundingClientRect();
+      var i = Math.floor(((event.clientX - box.left) / box.width) * days.length);
+      show(Math.max(0, Math.min(days.length - 1, i)));
+    };
+    plot.addEventListener('pointermove', pick);
+    plot.addEventListener('pointerdown', pick);
+    plot.addEventListener('pointerleave', function (event) { if (event.pointerType === 'mouse') show(-1); });
+    plot.addEventListener('focus', function () { if (at < 0) show(days.length - 1); });
+    plot.addEventListener('blur', function () { show(-1); });
+    window.addEventListener('resize', function () { show(-1); });
+    document.addEventListener('pointerdown', function (event) { if (!plot.contains(event.target)) show(-1); });
+    plot.addEventListener('keydown', function (event) {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      var last = days.length - 1;
+      var on = Math.min(last, at + 1);
+      var back = at < 0 ? last : Math.max(0, at - 1);
+      var next = { ArrowRight: on, ArrowUp: on, ArrowLeft: back, ArrowDown: back, Home: 0, End: last, Escape: -1 }[event.key];
+      if (next === undefined || (next < 0 && at < 0)) return;
+      event.preventDefault();
+      show(next);
+    });
   });
 })();

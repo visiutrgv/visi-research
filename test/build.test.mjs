@@ -42,6 +42,7 @@ describe('full build from fixtures', () => {
       'baseline/index.html',
       'replay/index.html',
       'methodology/index.html',
+      'lapin/index.html',
       'license/index.html',
       'reports/index.html',
       'reports/fixture-highlight/index.html',
@@ -196,7 +197,7 @@ describe('full build from fixtures', () => {
 
     assert.ok(home.includes('Threat research and detections from the Rio Grande Valley'));
     assert.ok(!/utrgv/i.test(home.replaceAll('visiutrgv', '')), 'VISI is not part of any university');
-    assert.deepEqual([...home.matchAll(/<span class="strip-label">([^<]+)<\/span>/g)].map((m) => m[1]), ['Detections', 'Reports and feeds', 'Malware sandbox', 'How we test']);
+    assert.deepEqual([...home.matchAll(/<span class="strip-label">([^<]+)<\/span>/g)].map((m) => m[1]), ['Detections', 'Reports and feeds', 'Malware sandbox', 'Fuzzing lab', 'How we test']);
     // Browse detections is the primary action; the digest and Subscribe sit beside it.
     assert.ok(/<a class="btn btn-white" href="\/detections\/"><span class="btn-label">Browse detections<\/span>/.test(home));
     assert.ok(home.includes('href="/reports/digests/2026-12-15/"><span class="btn-label">Read the latest digest</span>'));
@@ -929,8 +930,8 @@ describe('intel pages from the fixture', () => {
 
   test('the Sections nav: order and labels', () => {
     const labels = (page) => [...page.matchAll(/<span class="strip-label">([^<]*)<\/span>/g)].map((m) => m[1]);
-    const menu = (page) => [...page.slice(page.indexOf('<div class="menu-panel">')).matchAll(/<a class="menu-link"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]).slice(0, 4);
-    const order = ['Detections', 'Reports and feeds', 'Threat library', 'How we test'];
+    const menu = (page) => [...page.slice(page.indexOf('<div class="menu-panel">')).matchAll(/<a class="menu-link"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]).slice(0, 5);
+    const order = ['Detections', 'Reports and feeds', 'Threat library', 'Fuzzing lab', 'How we test'];
 
     assert.deepEqual(labels(read(out, 'index.html')), order);
     assert.deepEqual(menu(read(out, 'library/kev/index.html')), order);

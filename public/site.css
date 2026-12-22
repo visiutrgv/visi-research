@@ -567,6 +567,55 @@ a.feed:hover .feed-icon { background: var(--accent); }
 .split-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start; }
 .split-3 .sub-head { margin-top: 0; }
 
+/* fuzzing lab: step drawings, the reporting timeline and the daily bar chart */
+.lapin-intro { margin-top: 16px; align-items: center; }
+.lapin-intro > p { line-height: 1.6; }
+.lapin-intro + .stats { margin: 32px 0 0; }
+.steps { list-style: none; margin: 24px 0 0; }
+.steps h3, .timeline h3 { font-size: 16px; font-weight: 600; line-height: 1.3; color: var(--text); }
+.steps p, .timeline p { margin-top: 8px; font-size: 14px; line-height: 1.55; }
+.step-n { color: var(--accent); }
+.step-art { width: 100%; max-width: 240px; height: auto; margin-bottom: 20px; }
+.dg-fill { fill: var(--line); }
+.dg-lit { fill: var(--accent); }
+.dg-box { fill: var(--field); stroke: var(--line); }
+.dg-pick { stroke: var(--accent); }
+.dg-line { fill: none; stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.dg-hot { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.timeline { list-style: none; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.timeline li { position: relative; padding: 28px 24px 0 0; }
+.timeline li::before { content: ""; position: absolute; top: 5px; left: 0; right: 0; height: 2px; background: var(--line); }
+.timeline li:last-child::before { right: auto; width: 12px; }
+.timeline li::after { content: ""; position: absolute; top: 0; left: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
+.chart { position: relative; margin: 0; }
+.chart figcaption .note { margin: 0; }
+.chart-plot { position: relative; height: 220px; margin: 28px 0 32px 36px; touch-action: pan-y; }
+.chart-plot:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
+.chart-grid { position: absolute; left: 0; right: 0; height: 1px; background: var(--line-soft); }
+.chart-grid > span { position: absolute; right: calc(100% + 8px); top: -8px; font-size: 12px; line-height: 16px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.chart-bars { position: absolute; inset: 0; display: flex; }
+.chart-day { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; justify-content: center; }
+.chart-bar { position: relative; width: calc(100% - 2px); max-width: 24px; min-height: 2px; background: var(--accent); border-radius: 4px 4px 0 0; }
+.chart-day.is-on .chart-bar { background: var(--text); }
+.chart-peak { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); font-size: 12px; line-height: 16px; color: var(--text); }
+.chart-tick { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); font-size: 12px; line-height: 16px; color: var(--text-3); white-space: nowrap; }
+.chart-day:last-child .chart-tick { left: auto; right: 0; transform: none; }
+.chart-tip { position: absolute; z-index: 2; transform: translateX(-50%); padding: 6px 10px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; line-height: 1.35; white-space: nowrap; pointer-events: none; }
+.chart-tip strong { display: block; color: var(--text); font-weight: 600; }
+.chart-data > summary { width: fit-content; cursor: pointer; font-size: 14px; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.chart-data .table-wrap { margin-top: 12px; }
+.lang-table .bar { display: block; margin-top: 6px; }
+@media (forced-colors: active) {
+  .chart-bar, .lang-table .bar { forced-color-adjust: none; background: CanvasText; }
+  .chart-day.is-on .chart-bar { background: Highlight; }
+}
+/* The contents column still sits beside the article here, so the cells need the width. */
+@media (max-width: 1279px) {
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .timeline { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 28px; }
+  .timeline li:nth-child(2)::before { right: 24px; }
+}
+
 /* ATT&CK matrix: one column per tactic, a cell per technique, shaded by --heat */
 .mx-controls { align-items: center; }
 .mx-controls .ti-filters { margin-top: 0; align-items: center; }
@@ -659,6 +708,13 @@ a.feed:hover .feed-icon { background: var(--accent); }
 }
 
 @media (max-width: 767px) {
+  .steps { grid-template-columns: minmax(0, 1fr); }
+  .timeline { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
+  .timeline li { padding: 0 0 24px 28px; }
+  .timeline li:last-child { padding-bottom: 0; }
+  .timeline li::before, .timeline li:nth-child(2)::before, .timeline li:last-child::before { top: 6px; bottom: -6px; left: 5px; right: auto; width: 2px; height: auto; }
+  .timeline li:last-child::before { display: none; }
+  .timeline li::after { top: 4px; }
   :root { --pad: 24px; }
   /* Tables: tighter cells so three columns fit a phone without scrolling sideways. */
   .machines th, .machines td { padding: 12px 10px; }
@@ -666,6 +722,10 @@ a.feed:hover .feed-icon { background: var(--accent); }
   .machines th:last-child, .machines td:last-child { padding-right: 12px; }
   table.machines { font-size: 13px; }
   .machines td.nowrap { white-space: normal; min-width: 4.5em; }
+  .chart-data tbody th, .lang-table tbody th { padding: 12px 4px 12px 12px; }
+  .lang-table th, .lang-table td { padding: 12px 4px; }
+  .lang-table thead th { font-size: 11px; letter-spacing: 0; }
+  .lang-table .bar-cell { width: 28%; }
   /* The rules table becomes one card per rule, each value under its column's name. */
   .table-wrap:has(> table.rules) { border: 0; border-radius: 0; overflow: visible; }
   table.rules, table.rules tbody, table.rules tr, table.rules td { display: block; width: 100%; }
