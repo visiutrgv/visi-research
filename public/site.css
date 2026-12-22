@@ -588,6 +588,16 @@ a.feed:hover .feed-icon { background: var(--accent); }
 .timeline li:last-child::before { right: auto; width: 12px; }
 .timeline li::after { content: ""; position: absolute; top: 0; left: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
 .chart { position: relative; margin: 0; }
+/* site.js adds .is-waiting only when the timeline starts below the screen, then .is-in to each step as it comes into view. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .is-waiting li::before { transform: scaleX(0); transform-origin: 0 0; transition: transform 0.45s ease-out 0.15s; }
+  .is-waiting li::after { transform: scale(0); transition: transform 0.25s ease-out; }
+  .is-waiting li > * { opacity: 0; transform: translateY(8px); transition: opacity 0.4s ease-out 0.1s, transform 0.4s ease-out 0.1s; }
+  .is-waiting li.is-in::before, .is-waiting li.is-in::after, .is-waiting li.is-in > * { opacity: 1; transform: none; }
+}
+@media screen and (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .is-waiting li:not(.is-in)::before { transform: scaleY(0); }
+}
 .chart figcaption .note { margin: 0; }
 .chart-plot { position: relative; height: 220px; margin: 28px 0 32px 36px; touch-action: pan-y; }
 .chart-plot:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
