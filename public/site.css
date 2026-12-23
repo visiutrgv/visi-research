@@ -378,9 +378,10 @@ table.machines { width: 100%; border-collapse: collapse; font-size: 14px; line-h
 mark { background: var(--accent); color: var(--accent-ink); border-radius: 3px; padding: 0 2px; }
 
 /* code */
-.code { position: relative; }
+/* The copy button sits above the block, right-aligned, so a long query never runs under it. */
+.code { display: flex; flex-direction: column; }
 .code pre { margin: 0; background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; overflow-x: auto; font: 13px/1.6 var(--mono); color: #e8e8f4; }
-.code .copy { position: absolute; top: 10px; right: 10px; }
+.code .copy { order: -1; align-self: flex-end; margin-bottom: 8px; white-space: nowrap; }
 .code-tall pre { max-height: 26rem; overflow-y: auto; }
 
 /* rule page */
@@ -768,7 +769,6 @@ a.feed:hover .feed-icon { background: var(--accent); }
   table.rules td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
   table.rules tbody tr:hover td { background: none; }
   .start-point { padding: 20px; }
-  .code pre { padding-top: 50px; }
   .wm-text { font-size: 24px; }
   .hero .btn-row { flex-wrap: wrap; align-items: flex-start; }
   .strip-wrap { margin-top: 32px; }
