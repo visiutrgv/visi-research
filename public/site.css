@@ -621,6 +621,13 @@ a.feed:hover .feed-icon { background: var(--accent); }
 .chart-bar { position: relative; width: calc(100% - 2px); max-width: 24px; min-height: 2px; background: var(--accent); border-radius: 4px 4px 0 0; }
 .chart-day.is-on .chart-bar { background: var(--text); }
 .chart-peak { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); font-size: 12px; line-height: 16px; color: var(--text); }
+/* site.js grows the bars once a chart is in view. Until then they wait at zero; without
+   script, or with reduced motion, they are drawn at full height. */
+.chart.is-waiting .chart-bar { height: 0 !important; min-height: 0; }
+.chart.is-waiting .chart-peak { opacity: 0; }
+.chart.is-growing .chart-bar { animation: chart-grow 700ms cubic-bezier(.2, .7, .2, 1) var(--grow-delay, 0ms) both; }
+.chart.is-growing .chart-peak { opacity: 1; transition: opacity 300ms ease 900ms; }
+@keyframes chart-grow { from { height: 0; min-height: 0; } }
 .chart-tick { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); font-size: 12px; line-height: 16px; color: var(--text-3); white-space: nowrap; }
 .chart-day:last-child .chart-tick { left: auto; right: 0; transform: none; }
 .findings-table { margin-top: 20px; }
