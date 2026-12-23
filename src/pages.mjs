@@ -413,9 +413,8 @@ export function upstreamWork(site) {
     .sort((a, b) => merged(b.prs) - merged(a.prs) || b.prs.length - a.prs.length || a.target.localeCompare(b.target));
 }
 
-function upstreamSection(site) {
-  const work = upstreamWork(site);
-
+/** The counts, the pull requests by project and when they were checked; '' when there are none. */
+export function upstreamBody(work, intro, after = '') {
   if (!work.length) return '';
 
   const all = work.flatMap((w) => w.prs);
@@ -424,13 +423,19 @@ function upstreamSection(site) {
   const checked = all.map((p) => p.checked).filter(Boolean).sort()[0];
   const item = (p) => html`<li>${pill(p.state, p.state === 'merged' ? 'Accepted' : 'Open')}<a class="text-link" href="${p.url}">${p.title}</a></li>`;
 
-  return html`<section class="latest upstream" id="upstream" aria-labelledby="upstream-title"><div class="container">
-<h2 class="latest-title" id="upstream-title">Upstream contributions</h2>
-<p class="upstream-lead">Detections and test data we've offered to other open projects. ${accepted ? html`<strong>${num(accepted)} accepted</strong>${all.length > accepted ? `, ${num(all.length - accepted)} waiting for a decision` : ''}` : `${num(all.length)} waiting for a decision`}. Each links to its pull request.</p>
+  return html`<p class="upstream-lead">${intro} ${accepted ? html`<strong>${num(accepted)} accepted</strong>${all.length > accepted ? `, ${num(all.length - accepted)} waiting for a decision` : ''}` : `${num(all.length)} waiting for a decision`}. Each links to its pull request.${after ? ` ${after}` : ''}</p>
 <ul class="latest-row">${work.map(
     ({ target, prs }) => html`<li class="latest-cell"><h3 class="latest-name">${target}</h3>${UPSTREAM_ABOUT[target] ? html`<p class="latest-desc">${UPSTREAM_ABOUT[target]}</p>` : ''}
 <ul class="plain">${prs.slice(0, UPSTREAM_SHOWN).map(item)}</ul>${prs.length > UPSTREAM_SHOWN ? html`<details><summary>${num(prs.length - UPSTREAM_SHOWN)} more</summary><ul class="plain">${prs.slice(UPSTREAM_SHOWN).map(item)}</ul></details>` : ''}</li>`,
-  )}</ul>${checked ? html`<p class="note">Status checked on GitHub ${when(checked)}.</p>` : ''}</div></section>`;
+  )}</ul>${checked ? html`<p class="note">Status checked on GitHub ${when(checked)}.</p>` : ''}`;
+}
+
+function upstreamSection(site) {
+  const body = upstreamBody(upstreamWork(site), "Detections and test data we've offered to other open projects.");
+
+  return body && html`<section class="latest upstream" id="upstream" aria-labelledby="upstream-title"><div class="container">
+<h2 class="latest-title" id="upstream-title">Upstream contributions</h2>
+${body}</div></section>`;
 }
 
 export function homePage(site, ti, list) {
