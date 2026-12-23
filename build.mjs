@@ -3,7 +3,7 @@
 //
 //   node build.mjs --detections ../visi-detections --evidence evidence \
 //     [--history history.json] [--upstream-state upstream-state.json] \
-//     [--ti ../visi] [--intel data] [--geo countries-110m.json] [--base /research/] --out dist
+//     [--fuzzing fuzzing-upstream.yml] [--ti ../visi] [--intel data] [--geo countries-110m.json] [--base /research/] --out dist
 //
 // Only --detections is required. Missing evidence, history or upstream state
 // shows on the pages as "not run yet" rather than failing the build; without
@@ -92,7 +92,7 @@ function loadGeo(path, warnings) {
   }
 }
 
-export function build({ detections, evidence = null, history = null, upstreamState = null, ti: tiDir = null, intel: intelDir = null, geo: geoFile = null, out, base: baseOpt = '/', origin = 'https://visiutrgv.org', now = new Date() }) {
+export function build({ detections, evidence = null, history = null, upstreamState = null, fuzzing = null, ti: tiDir = null, intel: intelDir = null, geo: geoFile = null, out, base: baseOpt = '/', origin = 'https://visiutrgv.org', now = new Date() }) {
   const resolveOpt = (p) => (p ? resolve(p) : null);
   const optional = (p, label, warnings) => {
     if (p && !existsSync(p)) {
@@ -109,6 +109,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     evidence: optional(resolveOpt(evidence), '--evidence', early),
     history: optional(resolveOpt(history), '--history', early),
     upstreamState: optional(resolveOpt(upstreamState), '--upstream-state', early),
+    fuzzing: optional(resolveOpt(fuzzing), '--fuzzing', early),
   });
 
   site.warnings.unshift(...early);
@@ -146,7 +147,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
   if (inside(HERE, dist) || inside(resolve(detections), dist) || existsSync(join(dist, '.git'))) {
     throw new Error(`--out ${out}: refusing to empty a folder that holds a repository`);
   }
-  for (const [flag, p] of [['--evidence', evidence], ['--history', history], ['--upstream-state', upstreamState], ['--ti', tiDir], ['--intel', intelDir], ['--geo', geoFile]]) {
+  for (const [flag, p] of [['--evidence', evidence], ['--history', history], ['--upstream-state', upstreamState], ['--fuzzing', fuzzing], ['--ti', tiDir], ['--intel', intelDir], ['--geo', geoFile]]) {
     if (p && inside(resolve(p), dist)) throw new Error(`--out ${out}: refusing to empty a folder that holds ${flag} ${p}`);
   }
   // Only empty a folder this build made: missing, empty, or carrying the marker it writes.
@@ -294,7 +295,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     write('library/query/index.html', { title: 'Query', current: LIBRARY, body: queryPage(intel, { files }), extraJs: scripts, description: 'A small query language over the threat library data: actors, techniques, countries, sectors and KEV.' });
   }
 
-  write('lapin/index.html', { title: LAPIN_LABEL, current: LAPIN, body: lapinPage(ti.lapin ?? undefined, upstreamWork(site)), description: 'VISI Lapin, the fuzzing lab where VISI members test open-source software for security bugs and report what they find privately.' });
+  write('lapin/index.html', { title: LAPIN_LABEL, current: LAPIN, body: lapinPage(ti.lapin ?? undefined, { fixes: upstreamWork(site, ['fuzzing']), work: upstreamWork(site, ['detections']) }), description: 'VISI Lapin, the fuzzing lab where VISI members test open-source software for security bugs and report what they find privately.' });
   write('baseline/index.html', { title: 'Benign baseline', current: '/methodology/', body: baselinePage(site) });
   write('replay/index.html', { title: 'Rerun it', current: '/methodology/', body: replayPage(site) });
   write('methodology/index.html', { title: 'How we test', current: '/methodology/', body: methodologyPage(site) });
@@ -381,6 +382,7 @@ function main() {
       evidence: { type: 'string' },
       history: { type: 'string' },
       'upstream-state': { type: 'string' },
+      fuzzing: { type: 'string' },
       ti: { type: 'string' },
       intel: { type: 'string' },
       geo: { type: 'string' },
@@ -391,7 +393,7 @@ function main() {
   });
 
   if (values.help || !values.detections) {
-    console.error('usage: node build.mjs --detections <visi-detections checkout> [--evidence DIR] [--history history.json] [--upstream-state upstream-state.json] [--ti <dsuyu1/visi checkout>] [--intel data] [--geo countries-110m.json] [--out dist] [--base /research/]');
+    console.error('usage: node build.mjs --detections <visi-detections checkout> [--evidence DIR] [--history history.json] [--upstream-state upstream-state.json] [--fuzzing fuzzing-upstream.yml] [--ti <dsuyu1/visi checkout>] [--intel data] [--geo countries-110m.json] [--out dist] [--base /research/]');
 
     return values.help ? 0 : 2;
   }
@@ -415,6 +417,7 @@ function main() {
     evidence: values.evidence,
     history: values.history,
     upstreamState: values['upstream-state'],
+    fuzzing: values.fuzzing,
     ti: values.ti,
     intel: values.intel,
     geo: values.geo,

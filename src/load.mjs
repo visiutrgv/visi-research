@@ -284,7 +284,7 @@ export function ownerNames(owners) {
   return out;
 }
 
-export function loadSite({ detections, evidence = null, history = null, upstreamState = null }) {
+export function loadSite({ detections, evidence = null, history = null, upstreamState = null, fuzzing = null }) {
   const warnings = [];
 
   if (!detections || !isDir(detections)) throw new Error(`--detections ${detections}: not a folder`);
@@ -306,6 +306,12 @@ export function loadSite({ detections, evidence = null, history = null, upstream
   const names = ownerNames(owners);
   const state = upstreamState ? readJson(upstreamState, warnings) : null;
   const prState = state && typeof state.prs === 'object' && state.prs ? state.prs : {};
+
+  // Fuzzing fixes sent to other projects (fuzzing-upstream.yml in this repo).
+  const fuzzingList = fuzzing ? readYaml(fuzzing, warnings) : null;
+  const fuzzingFixes = (Array.isArray(fuzzingList) ? fuzzingList : [])
+    .filter((e) => e && typeof e === 'object' && typeof e.url === 'string')
+    .map(({ url }) => ({ url, state: prState[url]?.state ?? null, title: String(prState[url]?.title ?? '').trim(), checked: prState[url]?.checked ?? null }));
 
   const sigmaDir = join(detections, 'sigma');
   const files = isDir(sigmaDir) ? readdirSync(sigmaDir).filter((f) => /\.ya?ml$/.test(f)).sort() : [];
@@ -380,6 +386,7 @@ export function loadSite({ detections, evidence = null, history = null, upstream
     summary: summary && typeof summary === 'object' ? summary : null,
     runs,
     upstream,
+    fuzzingFixes,
     upstreamChecked: state?.generated ?? null,
     warnings,
   };

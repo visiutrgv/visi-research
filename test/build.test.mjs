@@ -318,6 +318,14 @@ describe('build with nothing but the detections tree', () => {
   });
 });
 
+test('upstream contributions: a fuzzing fix shows only once merged', () => {
+  const fix = (n, state, title = 'fix(core): overflow in X') => ({ url: `https://github.com/x/y/pull/${n}`, state, title, checked: null });
+  const site = { rules: [], fuzzingFixes: [fix(1, 'open'), fix(2, 'draft'), fix(3, 'closed'), fix(4, null), fix(5, 'merged'), { ...fix(6, 'merged'), url: 'https://example.org/x/y/pull/6' }] };
+
+  assert.deepEqual(upstreamWork(site).map((w) => [w.target, w.prs.map((p) => [p.url, p.title])]), [['x/y', [['https://github.com/x/y/pull/5', 'Overflow in X']]]]);
+  assert.deepEqual(upstreamWork(site, ['detections']), []);
+});
+
 test('upstream contributions: merged first, drafts, closed and repeats left out', () => {
   const u = (n, state, title = `New rule: R${n}`, target = 'SigmaHQ/sigma') => ({ target, url: `https://github.com/${target}/pull/${n}`, state, title });
   const work = upstreamWork({

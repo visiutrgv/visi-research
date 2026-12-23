@@ -67,6 +67,7 @@ test('upstream: PR URLs, entries and states', async () => {
   assert.equal(parsePrUrl('https://example.org/pull/1'), null);
   assert.equal(parsePrUrl(null), null);
   assert.equal(entries([{ rule: 'a' }, { target: 'x' }, null]).length, 1);
+  assert.equal(entries([{ url: 'a' }, { rule: 'x' }], 'url').length, 1);
 
   const gh = {
     async get(path) {

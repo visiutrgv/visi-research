@@ -2,7 +2,8 @@
 // take part. The lab itself is private. What this page shows of it comes from one public file,
 // _data/lapin_public.json in dsuyu1/visi (written by the Control Center worker, read by loadTi):
 // totals, and the findings an officer marked published. Without the file it shows NUMBERS, a
-// dated snapshot copied by hand. No project is named until a finding in it is published, and
+// dated snapshot copied by hand. No project is named until a finding in it is published or an
+// ordinary bug fix from our fuzzing is merged there (fuzzing-upstream.yml), and
 // nothing here counts, names or hints at an open one.
 
 import { day, html, num, safeUrl } from './html.mjs';
@@ -123,14 +124,17 @@ const section = (id, title, body) => html`<section class="ti-section" id="${id}"
 ${body}
 </section>`;
 
-/** `work` is upstreamWork(site): VISI's pull requests to other projects, all from its detection work so far. */
-export function lapinPage(n = NUMBERS, work = []) {
+/** `fixes` and `work` are upstreamWork(site) from fuzzing (merged only) and from detections. */
+export function lapinPage(n = NUMBERS, { fixes = [], work = [] } = {}) {
   const found = n.findings.length > 0;
-  const upstream = upstreamBody(
+  const later = found ? '' : 'A security finding is listed on this page once its fix is out and its advisory is public.';
+  const fixed = upstreamBody(fixes, 'Fixes for ordinary bugs our fuzzing found, now part of other open projects.', { after: later, note: !work.length });
+  const other = upstreamBody(
     work,
-    "Pull requests VISI has sent to other open projects. These come from our detection work, not from fuzzing.",
-    found ? '' : 'A fuzzing finding is listed on this page once its fix is out and its advisory is public.',
+    `${fixed ? 'Other pull requests VISI has sent to open projects.' : 'Pull requests VISI has sent to other open projects.'} These come from our detection work, not from fuzzing.`,
+    { after: fixed ? '' : later },
   );
+  const upstream = fixed || other;
   const toc = TOC.filter(([id]) => (id !== 'findings' || found) && (id !== 'upstream' || upstream));
   const main = html`${section('overview', 'Overview', html`<div class="split-2 lapin-intro"><p>Fuzzing runs a program over and over on generated input and watches for crashes and broken rules. It is good at finding memory errors and parsing mistakes that ordinary tests miss. VISI Lapin is where our members do it: they choose open-source projects, write the test programs that feed them, and work through what breaks.</p><div class="hero-art">${art('fuzzing', 'lapin')}</div></div>
 ${statStrip([
@@ -141,7 +145,7 @@ ${statStrip([
 ])}
 <p class="note">Totals from ${day(n.since)} to ${day(n.asOf)}, ${n.live ? 'updated daily' : n.fed ? 'the last update' : 'updated by hand'}. Practice programs are left out. A test run is one input given to one target; a high count shows effort, not bugs found.</p>`)}
 ${found ? section('findings', 'Published findings', findingsTable(n.findings)) : ''}
-${upstream ? section('upstream', 'Upstream contributions', html`<div class="upstream">${upstream}</div>`) : ''}
+${upstream ? section('upstream', 'Upstream contributions', html`${fixed ? html`<div class="upstream">${fixed}</div>` : ''}${other ? html`<div class="upstream">${other}</div>` : ''}`) : ''}
 ${section('hours', 'Fuzzing so far', html`${dailyChart(dailyHours(n).slice(-CHART_DAYS), {
   title: 'Hours of fuzzing a day',
   caption: `Several runs go side by side, so a day can hold more than 24 hours.${n.daily.length > CHART_DAYS ? ' The last eight weeks are shown.' : ''}`,
