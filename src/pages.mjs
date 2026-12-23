@@ -234,7 +234,7 @@ function rulesTable(site) {
     return html`<tr data-rule-row data-search="${ruleSearchText(r, site)}">
 <td class="rule-cell"><a class="m-name text-link" href="/detections/${r.slug}/">${str(r.rule.title) || r.slug}</a>${aiLabel(r)}<span class="m-sub">${r.slug}</span><span class="m-sub owners">${ownersLabel(r)}: ${people(ownersOf(r))}</span></td>
 <td data-label="ATT&amp;CK">${techniques(r.rule).map((t, i) => html`${i ? raw('<br>') : ''}<a class="text-link" href="${t.url}">${t.id}</a>`)}<span class="m-sub">${tactics(r.rule).join(', ')}</span></td>
-<td data-label="Level">${str(r.rule.level)}</td>
+<td data-label="Severity">${str(r.rule.level)}</td>
 <td data-label="Lab emulation">${tp.length ? html`${pill(tp.every((f) => f.ok) ? 'pass' : 'fail')} <span class="num">${plural(tpTotal(r), 'match', 'matches')}</span>` : html`<span class="muted">not run yet</span>`}</td>
 <td data-label="Benign tests">${benignCell(r)}</td>
 <td data-label="Baseline">${base.status ? html`${pill(base.status)} <span class="num">${base.short}</span>` : html`<span class="muted">${base.short}</span>`}</td>
@@ -244,7 +244,7 @@ function rulesTable(site) {
   });
 
   return html`<div class="table-wrap"><table class="machines rules">
-<thead><tr><th scope="col">Rule</th><th scope="col">ATT&amp;CK</th><th scope="col">Level</th><th scope="col">Lab emulation</th><th scope="col">Benign tests</th><th scope="col">Baseline</th><th scope="col">Last CI</th><th scope="col">Upstream</th></tr></thead>
+<thead><tr><th scope="col">Rule</th><th scope="col">ATT&amp;CK</th><th scope="col">Severity</th><th scope="col">Lab emulation</th><th scope="col">Benign tests</th><th scope="col">Baseline</th><th scope="col">Last CI</th><th scope="col">Upstream</th></tr></thead>
 <tbody>${rows}</tbody></table></div>`;
 }
 
@@ -856,7 +856,7 @@ export function rulePage(site, r, intel = null) {
   const facts = html`<dl class="facts">
 <dt>ATT&amp;CK</dt><dd>${techniques(rule).length ? techLinks(rule, site.attackNames, intel) : html`<span class="muted">none tagged</span>`}</dd>
 <dt>Tactic</dt><dd>${tactics(rule).join(', ') || '-'}</dd>
-<dt>Level</dt><dd>${str(rule.level) || '-'}</dd>
+<dt>Severity</dt><dd>${str(rule.level) || '-'}</dd>
 <dt>Status</dt><dd>${str(rule.status) || '-'}</dd>
 <dt>${ruleOwners(r).length === 1 ? 'Owner' : 'Owners'}</dt><dd class="owners">${people(ruleOwners(r))}</dd>
 <dt>Author</dt><dd>${sigmaAuthors(rule.author).length ? people(sigmaAuthors(rule.author)) : '-'}</dd>
@@ -952,7 +952,7 @@ ${panel('Downloads', downloads(r), { id: 'downloads' })}
 
   return html`${articleHero({
     trail: [['/detections/', 'Detections'], [null, r.slug]],
-    meta: [{ label: 'Detection' }, { label, tone: status === 'pass' ? 'ok' : status === 'fail' ? 'bad' : 'off' }, r.ai ? { label: 'AI-drafted', tone: 'off' } : null, rule.level ? { icon: 'shield', text: `${str(rule.level)} level` } : null, { icon: 'person', text: html`<span class="owners">${people(ownersOf(r))}</span>` }, rule.date ? { icon: 'calendar', text: day(String(rule.date).replaceAll('/', '-')) || str(rule.date) } : null],
+    meta: [{ label: 'Detection' }, { label, tone: status === 'pass' ? 'ok' : status === 'fail' ? 'bad' : 'off' }, r.ai ? { label: 'AI-drafted', tone: 'off' } : null, rule.level ? { icon: 'shield', text: `${str(rule.level).replace(/^./, (c) => c.toUpperCase())} severity` } : null, { icon: 'person', text: html`<span class="owners">${people(ownersOf(r))}</span>` }, rule.date ? { icon: 'calendar', text: day(String(rule.date).replaceAll('/', '-')) || str(rule.date) } : null],
     title: str(rule.title) || r.slug,
     lede: summary || null,
     after: jump,
