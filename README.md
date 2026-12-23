@@ -30,7 +30,7 @@ visi-detections (main)
         |
         |  tools/history.mjs   -> history.json          (last 30 CI runs on main, from
         |                                                "visi-results sigma k/n" annotations)
-        |  tools/upstream.mjs  -> upstream-state.json   (open, merged or closed, per PR in upstream.yml)
+        |  tools/upstream.mjs  -> upstream-state.json   (open, merged or closed, per PR in upstream.yml and this repo's fuzzing-upstream.yml)
         v
   build.mjs --ti <dsuyu1/visi checkout> --base /research/ -> dist/ -> GitHub Pages
         -> proxy/worker.js serves it at visiutrgv.org/research/
@@ -94,8 +94,8 @@ node build.mjs --detections ../visi-detections --evidence test/fixtures/evidence
 # With real evidence, CI history and upstream state:
 (cd ../visi-detections && python tools/sigma_test.py --zircolite /path/to/zircolite.py --evidence "$PWD/../visi-research/evidence")
 node tools/history.mjs --out history.json          # GITHUB_TOKEN optional; 60 requests an hour without it
-node tools/upstream.mjs --detections ../visi-detections --out upstream-state.json
-node build.mjs --detections ../visi-detections --evidence evidence --history history.json --upstream-state upstream-state.json --out dist
+node tools/upstream.mjs --detections ../visi-detections --fuzzing fuzzing-upstream.yml --out upstream-state.json
+node build.mjs --detections ../visi-detections --evidence evidence --history history.json --upstream-state upstream-state.json --fuzzing fuzzing-upstream.yml --out dist
 
 # As it is served, with threat intelligence, under /research/:
 git clone --depth 1 https://github.com/dsuyu1/visi.git ../visi
@@ -119,7 +119,7 @@ a folder that holds a repository or any of the `--evidence`, `--history`,
 | `/reports/`, `/reports/<slug>/` | Reports and feeds: the daily digests, weekly reports, highlighted reports, feeds and the email sign-up (`#subscribe`, `#weekly-reports`, `#highlighted-reports`, `#feeds`, `#score`, `#archive`) | `--ti` |
 | `/library/` and `/library/actors/`, `countries/`, `sectors/`, `attack/`, `kev/`, `query/` | Threat library: actors, targeting, ATT&CK, KEV and the query console | `--intel` (left out, with its menu item, without it) |
 | `/library/data/*.json` | The slim JSON the library pages and their scripts read | `--intel` |
-| `/lapin/` | Fuzzing lab: what VISI Lapin is, how it reports bugs, how to take part, and VISI's upstream contributions | `--upstream-state`, `--ti` (`_data/lapin_public.json`: totals and published findings; without it, the dated snapshot in `src/lapin.mjs`) |
+| `/lapin/` | Fuzzing lab: what VISI Lapin is, how it reports bugs, how to take part, and VISI's upstream contributions | `--upstream-state`, `--fuzzing` (`fuzzing-upstream.yml`: public fixes for ordinary bugs, shown once merged), `--ti` (`_data/lapin_public.json`: totals and published findings; without it, the dated snapshot in `src/lapin.mjs`) |
 | `/baseline/`, `/replay/`, `/methodology/`, `/license/` | Benign baseline, Rerun it, Methodology, License | `--detections` |
 | `/sitemap.xml` | Every page above (not the 404 page or the redirect stubs). Nothing points crawlers at it: a `robots.txt` only counts at the host root, which is the main site, so submit `https://visiutrgv.org/research/sitemap.xml` in Search Console or add a `Sitemap:` line to the main site's `robots.txt` | |
 

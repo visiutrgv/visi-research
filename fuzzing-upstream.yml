@@ -1,0 +1,7 @@
+# Fixes for ordinary bugs found by VISI's fuzzing, sent to other open projects: one entry
+# per pull request. The site shows an entry only once GitHub reports it merged.
+#   url: the pull request
+#
+# This file is public. Never add a security bug, or anything not already public on GitHub.
+# Those go through the project's private channel and are listed as published findings.
+- url: https://github.com/Aiven-Open/tiered-storage-for-apache-kafka/pull/896

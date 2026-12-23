@@ -413,22 +413,33 @@ const UPSTREAM_SHOWN = 5;
 /**
  * Pull requests GitHub reports as merged or open, by project: [{ target, prs: [{ url, title, state, checked }] }].
  * Anything else (draft, closed, not opened, state unknown) stays off the home page; rule pages show it.
+ * `from` is 'detections', 'fuzzing' or both. A fuzzing fix counts only once it is merged: an open one
+ * would name a project that may still have findings we haven't published.
  */
-export function upstreamWork(site) {
+export function upstreamWork(site, from = ['detections', 'fuzzing']) {
   const byTarget = new Map();
   const seen = new Set();
+  const add = (u, target, title, states) => {
+    const url = safeUrl(u.url);
 
-  for (const r of site.rules) {
-    for (const u of r.upstream) {
-      const url = safeUrl(u.url);
+    if (!url || seen.has(url) || !states.includes(u.state)) return;
+    seen.add(url);
+    if (!byTarget.has(target)) byTarget.set(target, []);
+    byTarget.get(target).push({ url, state: u.state, checked: u.checked ?? null, title });
+  };
 
-      if (!url || seen.has(url) || !['merged', 'open'].includes(u.state)) continue;
-      seen.add(url);
-      const target = str(u.target) || 'Other projects';
-
-      if (!byTarget.has(target)) byTarget.set(target, []);
+  if (from.includes('detections')) {
+    for (const r of site.rules) {
       // "New rule: X" and "Add dataset: X" say what the project's description already says.
-      byTarget.get(target).push({ url, state: u.state, checked: u.checked ?? null, title: (u.title || str(r.rule.title) || r.slug).replace(/^(add community detection|new rule|add dataset):\s*/i, '') });
+      for (const u of r.upstream) add(u, str(u.target) || 'Other projects', (u.title || str(r.rule.title) || r.slug).replace(/^(add community detection|new rule|new detection|add dataset):\s*/i, ''), ['merged', 'open']);
+    }
+  }
+  if (from.includes('fuzzing')) {
+    for (const u of site.fuzzingFixes ?? []) {
+      const target = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/\d+/.exec(u.url)?.[1];
+      const title = u.title.replace(/^fix(\([^)]*\))?:\s*/i, '');
+
+      if (target && title) add(u, target, title[0].toUpperCase() + title.slice(1), ['merged']);
     }
   }
 
@@ -440,7 +451,7 @@ export function upstreamWork(site) {
 }
 
 /** The counts, the pull requests by project and when they were checked; '' when there are none. */
-export function upstreamBody(work, intro, after = '') {
+export function upstreamBody(work, intro, { after = '', note = true } = {}) {
   if (!work.length) return '';
 
   const all = work.flatMap((w) => w.prs);
@@ -453,11 +464,12 @@ export function upstreamBody(work, intro, after = '') {
 <ul class="latest-row">${work.map(
     ({ target, prs }) => html`<li class="latest-cell"><h3 class="latest-name">${target}</h3>${UPSTREAM_ABOUT[target] ? html`<p class="latest-desc">${UPSTREAM_ABOUT[target]}</p>` : ''}
 <ul class="plain">${prs.slice(0, UPSTREAM_SHOWN).map(item)}</ul>${prs.length > UPSTREAM_SHOWN ? html`<details><summary>${num(prs.length - UPSTREAM_SHOWN)} more</summary><ul class="plain">${prs.slice(UPSTREAM_SHOWN).map(item)}</ul></details>` : ''}</li>`,
-  )}</ul>${checked ? html`<p class="note">Status checked on GitHub ${when(checked)}.</p>` : ''}`;
+  )}</ul>${note && checked ? html`<p class="note">Status checked on GitHub ${when(checked)}.</p>` : ''}`;
 }
 
 function upstreamSection(site) {
-  const body = upstreamBody(upstreamWork(site), "Detections and test data we've offered to other open projects.");
+  const what = upstreamWork(site, ['fuzzing']).length ? 'Detections, test data and bug fixes' : 'Detections and test data';
+  const body = upstreamBody(upstreamWork(site), `${what} we've offered to other open projects.`);
 
   return body && html`<section class="latest upstream" id="upstream" aria-labelledby="upstream-title"><div class="container">
 <h2 class="latest-title" id="upstream-title">Upstream contributions</h2>

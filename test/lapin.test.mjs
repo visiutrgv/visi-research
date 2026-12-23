@@ -44,12 +44,18 @@ test('the chart keeps eight weeks', () => {
 
 test('upstream contributions are labelled as detection work, and left out when there are none', () => {
   const pr = (n, state) => ({ url: `https://github.com/SigmaHQ/sigma/pull/${n}`, title: `R${n}`, state, checked: null });
-  const page = String(lapinPage(NUMBERS, [{ target: 'SigmaHQ/sigma', prs: [pr(1, 'merged'), pr(2, 'open')] }]));
+  const page = String(lapinPage(NUMBERS, { work: [{ target: 'SigmaHQ/sigma', prs: [pr(1, 'merged'), pr(2, 'open')] }] }));
 
   assert.match(page, /href="#upstream">Upstream contributions</);
   assert.match(page, /from our detection work, not from fuzzing\. <strong>1 accepted<\/strong>, 1 waiting for a decision/);
   assert.match(page, /pull\/1">R1</);
   assert.doesNotMatch(String(lapinPage()), /upstream/i);
+  const both = String(lapinPage(NUMBERS, { fixes: [{ target: 'x/y', prs: [pr(3, 'merged')] }], work: [{ target: 'SigmaHQ/sigma', prs: [pr(1, 'merged')] }] }));
+
+  assert.ok(both.indexOf('our fuzzing found') < both.indexOf('not from fuzzing'), 'fuzzing fixes come first');
+  assert.equal(both.match(/id="upstream"/g).length, 1);
+  assert.equal(both.match(/A security finding is listed/g).length, 1);
+  assert.match(String(lapinPage(NUMBERS, { fixes: [{ target: 'x/y', prs: [pr(3, 'merged')] }] })), /href="#upstream">/);
 });
 
 test('the Fuzzing lab page dates its totals', () => {

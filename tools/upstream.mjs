@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Where each rule stands upstream: reads upstream.yml from the visi-detections
-// checkout and, for entries with a pull request URL, asks GitHub whether it is
-// open, merged or closed.
+// Where each rule and each fuzzing fix stands upstream: reads upstream.yml from the
+// visi-detections checkout and fuzzing-upstream.yml from this repo and, for entries
+// with a pull request URL, asks GitHub whether it is open, merged or closed.
 //
-//   node tools/upstream.mjs --detections detections [--out upstream-state.json]
+//   node tools/upstream.mjs --detections detections [--fuzzing fuzzing-upstream.yml] [--out upstream-state.json]
 //
 // Writes {generated, prs: {<url>: {state, title, checked}}}. Entries without a
 // URL are shown as "not opened" by the build and need no request. A PR that
@@ -24,11 +24,11 @@ export function parsePrUrl(url) {
   return m ? { owner: m[1], repo: m[2], number: Number(m[3]) } : null;
 }
 
-/** The entries of upstream.yml, whatever its top-level shape. */
-export function entries(data) {
+/** The entries of upstream.yml (or, by `key`, another list), whatever its top-level shape. */
+export function entries(data, key = 'rule') {
   const list = Array.isArray(data) ? data : Array.isArray(data?.entries) ? data.entries : [];
 
-  return list.filter((e) => e && typeof e === 'object' && e.rule);
+  return list.filter((e) => e && typeof e === 'object' && e[key]);
 }
 
 export async function fetchStates(gh, list, previous = {}, now = new Date()) {
@@ -53,15 +53,8 @@ export async function fetchStates(gh, list, previous = {}, now = new Date()) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { detections: { type: 'string', default: 'detections' }, out: { type: 'string', default: 'upstream-state.json' } } });
-  const file = join(resolve(values.detections), 'upstream.yml');
-
-  if (!existsSync(file)) {
-    console.warn(`warning: ${file} not found; nothing to check`);
-
-    return;
-  }
-
+  const { values } = parseArgs({ options: { detections: { type: 'string', default: 'detections' }, fuzzing: { type: 'string' }, out: { type: 'string', default: 'upstream-state.json' } } });
+  const files = [[join(resolve(values.detections), 'upstream.yml'), 'rule'], ...(values.fuzzing ? [[resolve(values.fuzzing), 'url']] : [])];
   let previous = {};
 
   try {
@@ -70,14 +63,21 @@ async function main() {
     previous = {};
   }
 
-  let list;
+  const list = [];
 
-  try {
-    list = entries(parse(readFileSync(file, 'utf8')));
-  } catch (e) {
-    console.warn(`warning: ${file}: ${e.message.split('\n')[0]}; upstream state not updated`);
+  for (const [file, key] of files) {
+    if (!existsSync(file)) {
+      console.warn(`warning: ${file} not found; its pull requests are not checked`);
+      continue;
+    }
 
-    return;
+    try {
+      list.push(...entries(parse(readFileSync(file, 'utf8')), key));
+    } catch (e) {
+      console.warn(`warning: ${file}: ${e.message.split('\n')[0]}; upstream state not updated`);
+
+      return;
+    }
   }
 
   const state = await fetchStates(createGitHub(), list, previous);
