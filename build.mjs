@@ -26,7 +26,7 @@ import { parseArgs } from 'node:util';
 import { configureSections, LAPIN, LAPIN_LABEL, layout, LIBRARY, LIBRARY_LABEL, MOVED, REPORTS, REPORTS_LABEL, resetIds, SANDBOX } from './src/layout.mjs';
 import { esc } from './src/html.mjs';
 import { loadSite } from './src/load.mjs';
-import { baselinePage, detectionsPage, evidenceSource, homePage, licensePage, methodologyPage, notFoundPage, posts, recentPosts, replayPage, reportPage, rulePage, tiPage, tiItemPage } from './src/pages.mjs';
+import { baselinePage, detectionsPage, evidenceSource, homePage, licensePage, methodologyPage, notFoundPage, posts, recentPosts, replayPage, reportPage, rulePage, tiPage, tiItemPage, upstreamWork } from './src/pages.mjs';
 import { loadTi } from './src/ti.mjs';
 import { sandboxPages } from './src/sandbox.mjs';
 import { lapinPage } from './src/lapin.mjs';
@@ -294,7 +294,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     write('library/query/index.html', { title: 'Query', current: LIBRARY, body: queryPage(intel, { files }), extraJs: scripts, description: 'A small query language over the threat library data: actors, techniques, countries, sectors and KEV.' });
   }
 
-  write('lapin/index.html', { title: LAPIN_LABEL, current: LAPIN, body: lapinPage(ti.lapin ?? undefined), description: 'VISI Lapin, the fuzzing lab where VISI members test open-source software for security bugs and report what they find privately.' });
+  write('lapin/index.html', { title: LAPIN_LABEL, current: LAPIN, body: lapinPage(ti.lapin ?? undefined, upstreamWork(site)), description: 'VISI Lapin, the fuzzing lab where VISI members test open-source software for security bugs and report what they find privately.' });
   write('baseline/index.html', { title: 'Benign baseline', current: '/methodology/', body: baselinePage(site) });
   write('replay/index.html', { title: 'Rerun it', current: '/methodology/', body: replayPage(site) });
   write('methodology/index.html', { title: 'How we test', current: '/methodology/', body: methodologyPage(site) });

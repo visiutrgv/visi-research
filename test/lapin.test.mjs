@@ -12,11 +12,12 @@ test('the feed replaces the dated copy, and lists published findings', () => {
 
   assert.match(empty, /updated daily/);
   assert.doesNotMatch(String(lapinPage(lapinData(feed(), new Date('2026-12-20T12:00:00Z')))), /updated daily|by hand/);
-  assert.match(empty, /None yet\. A finding is listed here once/);
+  assert.doesNotMatch(empty, /id="findings"|#findings|None yet/, 'no empty section');
   const page = String(lapinPage(lapinData(feed({ findings: [finding, { ...finding, title: 'Unlinked', advisory: 'javascript:alert(1)' }] }))));
 
   assert.match(page, /href="https:\/\/example\.org\/advisory">Overflow in the &lt;x&gt; parser</);
   assert.match(page, /CVE-2026-12345/);
+  assert.match(page, /href="#findings">Published findings/);
   assert.doesNotMatch(page, /Unlinked|javascript:|undefined|NaN/);
 });
 
@@ -41,10 +42,19 @@ test('the chart keeps eight weeks', () => {
   assert.match(page, /last eight weeks/);
 });
 
-test('the Fuzzing lab page dates its totals and says when nothing is published', () => {
+test('upstream contributions are labelled as detection work, and left out when there are none', () => {
+  const pr = (n, state) => ({ url: `https://github.com/SigmaHQ/sigma/pull/${n}`, title: `R${n}`, state, checked: null });
+  const page = String(lapinPage(NUMBERS, [{ target: 'SigmaHQ/sigma', prs: [pr(1, 'merged'), pr(2, 'open')] }]));
+
+  assert.match(page, /href="#upstream">Upstream contributions</);
+  assert.match(page, /from our detection work, not from fuzzing\. <strong>1 accepted<\/strong>, 1 waiting for a decision/);
+  assert.match(page, /pull\/1">R1</);
+  assert.doesNotMatch(String(lapinPage()), /upstream/i);
+});
+
+test('the Fuzzing lab page dates its totals', () => {
   const page = String(lapinPage());
 
-  assert.match(page, /None yet/);
   assert.match(page, /Nov\.? 25, 2026 to Dec\.? 21, 2026/);
 });
 

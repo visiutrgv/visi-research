@@ -179,6 +179,9 @@ main:focus { outline: none; }
 .upstream .plain .pill { justify-content: center; padding: 4px 6px; font-size: 11px; letter-spacing: 0.04em; }
 .upstream details .plain { margin-top: 12px; }
 .upstream summary { cursor: pointer; font-size: 14px; }
+/* Beside the page's table of contents there is less room than on the home page. */
+.ti-head + .upstream { margin-top: 16px; }
+.article-main .upstream .latest-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
 
 .arrow-lg { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); transition: background 0.15s, transform 0.15s; }
 .arrow-acc { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--accent); color: var(--accent-ink); }
