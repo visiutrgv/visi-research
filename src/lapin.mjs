@@ -102,7 +102,7 @@ const STEPS = [
 ];
 
 const REPORTING = [
-  ['Review', 'A member writes the report and a different VISI officer reviews it.'],
+  ['Review', "A member checks every report before it's sent."],
   ['Private report', 'We send it through the channel the project asks for: its security policy, GitHub private reporting, a bug bounty program or a maintainer.'],
   ['Fix', 'We aim for a fix within 90 days and work with the maintainers on timing.'],
   ['Publish', 'We publish after the fix is out, and request a CVE when the bug calls for one.'],
