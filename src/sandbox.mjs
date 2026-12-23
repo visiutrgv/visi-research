@@ -66,7 +66,7 @@ export function sandboxPage(sb, samples = null) {
 
   const main = html`<section class="ti-section" id="overview" aria-labelledby="overview-title">
 <div class="ti-head"><h2 id="overview-title">Overview</h2><span class="label">TLP:CLEAR</span></div>
-<p>Every week VISI detonates public samples from MalwareBazaar's most reported families in a sealed lab with no internet: a Windows 11 guest under CAPEv2, and a Debian guest that records Sysmon for Linux and auditd. Whatever a sample tries to reach is answered inside the lab, so nothing it does leaves it. An analyst approves every run.${sb ? html` Weeks run Tuesday to Monday, like the <a class="text-link" href="${REPORTS}#weekly-reports">weekly report</a>.` : ''}</p>
+<p>Every week VISI detonates public samples from MalwareBazaar's most reported families in a sealed lab with no internet: a Windows 11 guest under CAPEv2, and a Debian guest that records Sysmon for Linux and auditd. Whatever a sample tries to reach is answered inside the lab, so nothing it does leaves it. Each run is approved by an analyst, or started by the daily pick under the owner's standing policy (at most 10 a day).${sb ? html` Weeks run Tuesday to Monday, like the <a class="text-link" href="${REPORTS}#weekly-reports">weekly report</a>.` : ''}</p>
 ${sb ? statStrip([
   [num(sb.runs), `Samples detonated since ${apDay(sandboxSince(sb))}`],
   [num(sb.families), 'Malware families'],

@@ -340,7 +340,9 @@ export function loadSite({ detections, evidence = null, history = null, upstream
     const scenarios = recording
       ? { 'true positive': scenarioIds(recording, readText(join(dsDir, 'tp-sysmon_linux.log')), 'true_positive'), benign: scenarioIds(recording, readText(join(dsDir, 'benign-sysmon_linux.log')), 'benign') }
       : null;
-    const splunkPath = findFile(join(detections, 'content', 'detections'), `${slug}.yml`);
+    // Splunk names Windows detections windows_*, where our Sigma rules use win_*.
+    const splunkPath = findFile(join(detections, 'content', 'detections'), `${slug}.yml`)
+      ?? (slug.startsWith('win_') ? findFile(join(detections, 'content', 'detections'), `windows_${slug.slice(4)}.yml`) : null);
     const s1Dir = join(detections, 'sentinelone', `${slug}-latest`);
     const s1File = isDir(s1Dir) ? readdirSync(s1Dir).filter((f) => f.endsWith('.conf')).sort()[0] : null;
     const ev = evidence ? readJson(join(evidence, `${slug}.json`), warnings) : null;
