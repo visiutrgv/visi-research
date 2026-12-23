@@ -366,7 +366,7 @@ export function loadSite({ detections, evidence = null, history = null, upstream
       ai: aiDrafted(rule, names),
       upstream: upstream
         .filter((u) => u.rule === slug)
-        .map((u) => ({ ...u, state: u.url ? (prState[u.url]?.state ?? null) : 'not opened', checked: u.url ? (prState[u.url]?.checked ?? null) : null })),
+        .map((u) => ({ ...u, state: u.url ? (prState[u.url]?.state ?? null) : 'not opened', title: u.url ? String(prState[u.url]?.title ?? '').trim() : '', checked: u.url ? (prState[u.url]?.checked ?? null) : null })),
     });
   }
 
