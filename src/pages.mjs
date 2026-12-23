@@ -178,6 +178,32 @@ function benignCell(r) {
   return html`${pill(files.every((f) => f.ok) ? 'pass' : 'fail')} <span class="num">${plural(total, 'match', 'matches')}</span>`;
 }
 
+/**
+ * The newest CI result of one rule from another engine (e.g. 'splunk'): {status, date, url,
+ * newer} or null. newer is the date of a later CI run that published no result for it (the
+ * engine's job failed or was skipped there), so an old pass is never shown as current.
+ */
+function engineCi(r, engine) {
+  const runs = [...r.ci].reverse();
+
+  for (const [i, { run }] of runs.entries()) {
+    const mine = (run?.results ?? []).filter((x) => x && x.rule === r.slug && x.engine === engine);
+    if (!mine.length) continue;
+    const status = mine.some((x) => x.result === 'fail') ? 'fail' : mine.some((x) => x.result === 'pass') ? 'pass' : 'skip';
+
+    return { status, date: run.date ?? null, url: run.url ?? null, newer: i > 0 ? (runs[0].run?.date ?? null) : null };
+  }
+
+  return null;
+}
+
+/** The SentinelOne tenant test recorded in dataset.yml, whatever its result. */
+function s1Tenant(r) {
+  const t = r.dataset?.s1_tenant_test;
+
+  return t && typeof t === 'object' && t.result ? t : null;
+}
+
 function lastCi(r) {
   const latest = [...r.ci].reverse().find((c) => c.status);
 
@@ -684,12 +710,24 @@ function coveragePanel(r, { tpFiles, benignFiles, base }) {
   if (benignFiles.length) tested.push(`${bnSteps ? plural(bnSteps, 'benign test') : 'benign tests'}, ${plural(bnTotal, 'match', 'matches')}`);
   if (base.status) tested.push(`benign baseline: ${base.text.replace(/\.$/, '')}`);
   else untested.push('benign baseline (collection pending)');
-  if (r.splunk) untested.push('the Splunk version (built and planned in CI, not yet run in Splunk)');
-  if (r.s1) untested.push('the SentinelOne query (not yet run in a SentinelOne tenant)');
+  const also = [];
+  const failed = [];
+  const sp = r.splunk ? engineCi(r, 'splunk') : null;
+  const spWhen = sp?.date ? ` (${day(sp.date)}${sp.newer ? `; the CI run of ${day(sp.newer)} gave no Splunk result` : ''})` : '';
+  if (r.splunk && sp?.status === 'pass') also.push(`the Splunk version, in a test Splunk on the same recorded data${spWhen}`);
+  else if (r.splunk && sp?.status === 'fail') failed.push(`the Splunk version, in a test Splunk${spWhen}`);
+  else if (r.splunk) untested.push('the Splunk version (not yet run in Splunk)');
+  const s1t = r.s1 ? s1Tenant(r) : null;
+  const s1When = s1t?.date ? ` (${day(s1t.date)})` : '';
+  if (s1t?.result === 'pass') also.push(`the SentinelOne query, checked on a SentinelOne lab tenant${s1When}; what the check covered, and what changed since, is under Queries`);
+  else if (s1t) failed.push(`the SentinelOne query, on a SentinelOne lab tenant${s1When}: ${str(s1t.result)}`);
+  else if (r.s1) untested.push('the SentinelOne query (not yet run in a SentinelOne tenant)');
 
   return html`<section class="panel coverage" aria-labelledby="coverage-title"><h2 class="section-head" id="coverage-title">Coverage and limitations</h2><ul class="tight">
 ${source ? html`<li><strong>Data:</strong> ${source} events; tested on Sysmon for Linux recordings.</li>` : ''}
 <li><strong>Tested (Sigma rule, lab replay):</strong> ${tested.length ? tested.join('; ') : 'not run yet'}.</li>
+${also.length ? html`<li><strong>Also tested:</strong> ${also.join('; ')}.</li>` : ''}
+${failed.length ? html`<li><strong>Failed:</strong> ${failed.join('; ')}.</li>` : ''}
 ${untested.length ? html`<li><strong>Not yet tested:</strong> ${untested.join('; ')}.</li>` : ''}
 ${nc ? html`<li><strong>Not covered:</strong> ${nc}</li>` : ''}
 </ul></section>`;
@@ -834,6 +872,8 @@ ${testList(r, 'benign') ? html`<h3 class="sub-head">By benign test</h3>${testLis
   const sigmaStatus = status
     ? html`${pill(status)} Replayed in the lab by this site${site.summary ? html` on ${day(site.summary.generated)}` : ''}: ${plural(tpTotal(r), 'lab emulation match', 'lab emulation matches')}, ${plural(benignFiles.reduce((a, f) => a + (f.matches ?? 0), 0), 'benign match', 'benign matches')}.`
     : html`${pill(null)} Not replayed yet.`;
+  const splunkCi = r.splunk ? engineCi(r, 'splunk') : null;
+  const s1Test = r.s1 ? s1Tenant(r) : null;
   const queries = html`<section class="panel" id="queries" aria-labelledby="queries-title"><h2 class="section-head" id="queries-title">Queries</h2>
 ${querySection({ id: 'sigma', name: 'Sigma', path: r.file, text: r.source ?? '', lang: 'yaml', status: sigmaStatus, copy: 'Copy Sigma' })}
 ${querySection({
@@ -842,9 +882,13 @@ ${querySection({
   path: r.splunk?.path ?? null,
   text: r.splunk ? (r.splunk.text ?? '') : null,
   lang: 'yaml',
-  status: r.splunk
-    ? html`${pill('open', 'not yet run in Splunk')} Built and planned with Splunk's contentctl in the detections workflow; not yet run in Splunk.`
-    : html`<span class="muted">No Splunk version yet.</span>`,
+  status: !r.splunk
+    ? html`<span class="muted">No Splunk version yet.</span>`
+    : splunkCi?.status === 'pass'
+      ? html`${pill('pass')} Run in a test Splunk by CI with Splunk's contentctl, against the same recorded data${splunkCi.date ? html` on ${day(splunkCi.date)}` : ''}.${splunkCi.newer ? html` The CI run of ${day(splunkCi.newer)} gave no Splunk result.` : ''}`
+      : splunkCi?.status === 'fail'
+        ? html`${pill('fail')} The last CI run in a test Splunk failed${splunkCi.date ? html` (${day(splunkCi.date)})` : ''}.`
+        : html`${pill('open', 'not yet run in Splunk')} Built with Splunk's contentctl in the detections workflow; not yet run in Splunk.`,
   copy: 'Copy Splunk',
 })}
 ${querySection({
@@ -852,9 +896,15 @@ ${querySection({
   name: 'SentinelOne',
   path: r.s1?.path ?? null,
   text: r.s1 ? (r.s1.text ?? '') : null,
-  status: r.s1
-    ? html`${pill('open', 'not tested on a tenant')} Converted from the Sigma rule, so its logic is tested through the Sigma rule. CI checks the conversion is up to date.`
-    : html`<span class="muted">No SentinelOne version yet.</span>`,
+  status: !r.s1
+    ? html`<span class="muted">No SentinelOne version yet.</span>`
+    : s1Test && s1Test.result !== 'pass'
+      ? html`${pill('fail', `tenant check: ${str(s1Test.result)}`)} Converted from the Sigma rule. Checked on a SentinelOne lab tenant${s1Test.date ? html` on ${day(s1Test.date)}` : ''}, and it did not pass.${s1Test.notes ? html`<span class="note"> ${str(s1Test.notes).trim()}</span>` : ''}`
+      : s1Test
+      // grey, not green: a tenant check is not the recorded replay, and what it covered
+      // (fired live or not, the query since changed) is in its notes
+      ? html`${pill('skip', 'checked on a tenant')} Converted from the Sigma rule. Checked on a SentinelOne lab tenant${s1Test.date ? html` on ${day(s1Test.date)}` : ''}${s1Test.by ? html`, by ${str(s1Test.by)}` : ''}. CI checks the conversion is up to date.${s1Test.notes ? html`<span class="note"> ${str(s1Test.notes).trim()}</span>` : ''}`
+      : html`${pill('open', 'not tested on a tenant')} Converted from the Sigma rule, so its logic is tested through the Sigma rule. CI checks the conversion is up to date.`,
   copy: 'Copy SentinelOne',
 })}
 </section>`;
@@ -1028,7 +1078,7 @@ ${subNav(HOW_WE_TEST, '/methodology/', 'How we test')}
 </section>
 <section class="panel prose"><h2 class="section-head">How results are produced</h2>
 <p><a class="text-link" href="https://github.com/wagga40/Zircolite">Zircolite</a>, at a pinned commit, runs each Sigma rule over the recorded files. CI does this on every change to visi-detections, and this site does it again for each new visi-detections commit before it rebuilds (the site itself rebuilds every hour for fresh threat intelligence). The pages show that replay's output, not a hand-written summary.</p>
-<p>The Splunk versions are built and planned in CI with Splunk's contentctl; the Splunk test run is not yet enabled. The SentinelOne versions are converted from the Sigma rules and have not yet been tested on a SentinelOne tenant.</p>
+<p>CI also runs the Splunk versions in a throwaway Splunk with Splunk's contentctl, over the same recorded files, true positives and benign tests both. The SentinelOne versions are converted from the Sigma rules; a rule's page says when its query was checked on a SentinelOne tenant, by whom, and what the check covered.</p>
 <p>The marked text in "What it catches" is worked out by this site from the rule and the matched event, to show which part of the rule matched. Zircolite decides whether an event matches; the marking does not.</p>
 </section>
 </div>`)}`;

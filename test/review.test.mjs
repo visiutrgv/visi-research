@@ -184,7 +184,7 @@ describe('pages', () => {
     const m = read(out, 'methodology/index.html');
 
     assert.ok(m.includes('Recording lab emulations'));
-    assert.ok(m.includes('the Splunk test run is not yet enabled'));
+    assert.ok(m.includes('CI also runs the Splunk versions in a throwaway Splunk'));
   });
 
   test('highlighted reports live on the Reports and feeds page, not in the navigation', () => {
