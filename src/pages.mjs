@@ -140,6 +140,11 @@ export function baselineResult(r, manifest) {
     return { status: 'fail', text: `The baseline replay failed: ${str(b.error) || 'no reason recorded'}`, short: 'replay failed', optOut: opt };
   }
 
+  // sigma_test.py skips the (Linux-only) baseline for another platform's rule, and says why
+  if (b?.status === 'skip' && b.skip_reason) {
+    return { status: null, na: true, text: `Not applicable: ${str(b.skip_reason)}.`, short: 'not applicable', optOut: opt };
+  }
+
   if (!b || b.status === 'skip' || !Number(b.chunks) || b.matches === null || b.matches === undefined) {
     return { status: null, text: 'Collection pending.', short: 'collection pending', optOut: opt };
   }
@@ -721,7 +726,7 @@ function coveragePanel(r, { tpFiles, benignFiles, base }) {
   }
   if (benignFiles.length) tested.push(`${bnSteps ? plural(bnSteps, 'benign test') : 'benign tests'}, ${plural(bnTotal, 'match', 'matches')}`);
   if (base.status) tested.push(`benign baseline: ${base.text.replace(/\.$/, '')}`);
-  else untested.push('benign baseline (collection pending)');
+  else if (!base.na) untested.push('benign baseline (collection pending)');
   const also = [];
   const failed = [];
   const sp = r.splunk ? engineCi(r, 'splunk') : null;
@@ -738,6 +743,7 @@ function coveragePanel(r, { tpFiles, benignFiles, base }) {
   return html`<section class="panel coverage" aria-labelledby="coverage-title"><h2 class="section-head" id="coverage-title">Coverage and limitations</h2><ul class="tight">
 ${source ? html`<li><strong>Data:</strong> ${source} events; tested on Sysmon for Linux recordings.</li>` : ''}
 <li><strong>Tested (Sigma rule, lab replay):</strong> ${tested.length ? tested.join('; ') : 'not run yet'}.</li>
+${base.na ? html`<li><strong>Benign baseline:</strong> ${base.text}</li>` : ''}
 ${also.length ? html`<li><strong>Also tested:</strong> ${also.join('; ')}.</li>` : ''}
 ${failed.length ? html`<li><strong>Failed:</strong> ${failed.join('; ')}.</li>` : ''}
 ${untested.length ? html`<li><strong>Not yet tested:</strong> ${untested.join('; ')}.</li>` : ''}
