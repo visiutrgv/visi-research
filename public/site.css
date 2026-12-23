@@ -172,6 +172,13 @@ main:focus { outline: none; }
 .latest-cell:hover .latest-name a { text-decoration: underline; text-underline-offset: 4px; }
 .latest-desc { font-size: 14px; line-height: 1.45; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .latest-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: auto; }
+/* Upstream contributions: the same cells, but the links are inside, so the cell itself doesn't react. */
+.upstream-lead { margin: 0 0 20px; color: var(--text-2); }
+.upstream .latest-cell:hover { background: none; }
+.upstream .plain li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; align-items: start; font-size: 14px; line-height: 1.45; }
+.upstream .plain .pill { justify-content: center; padding: 4px 6px; font-size: 11px; letter-spacing: 0.04em; }
+.upstream details .plain { margin-top: 12px; }
+.upstream summary { cursor: pointer; font-size: 14px; }
 
 .arrow-lg { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); transition: background 0.15s, transform 0.15s; }
 .arrow-acc { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--accent); color: var(--accent-ink); }

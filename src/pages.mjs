@@ -376,6 +376,63 @@ ${p.desc ? html`<p class="latest-desc">${clip(p.desc, 150)}</p>` : ''}
   )}</ul></div></section>`;
 }
 
+const UPSTREAM_ABOUT = {
+  'SigmaHQ/sigma': 'The main open collection of Sigma detection rules.',
+  'Sentinel-One/ai-siem': 'Community detections for SentinelOne.',
+  'splunk/attack_data': 'Recorded attack data for testing Splunk detections.',
+  'splunk/security_content': "Splunk's open collection of detections.",
+};
+const UPSTREAM_SHOWN = 5;
+
+/**
+ * Pull requests GitHub reports as merged or open, by project: [{ target, prs: [{ url, title, state, checked }] }].
+ * Anything else (draft, closed, not opened, state unknown) stays off the home page; rule pages show it.
+ */
+export function upstreamWork(site) {
+  const byTarget = new Map();
+  const seen = new Set();
+
+  for (const r of site.rules) {
+    for (const u of r.upstream) {
+      const url = safeUrl(u.url);
+
+      if (!url || seen.has(url) || !['merged', 'open'].includes(u.state)) continue;
+      seen.add(url);
+      const target = str(u.target) || 'Other projects';
+
+      if (!byTarget.has(target)) byTarget.set(target, []);
+      // "New rule: X" and "Add dataset: X" say what the project's description already says.
+      byTarget.get(target).push({ url, state: u.state, checked: u.checked ?? null, title: (u.title || str(r.rule.title) || r.slug).replace(/^(add community detection|new rule|add dataset):\s*/i, '') });
+    }
+  }
+
+  const merged = (prs) => prs.filter((p) => p.state === 'merged').length;
+
+  return [...byTarget]
+    .map(([target, prs]) => ({ target, prs: prs.sort((a, b) => (b.state === 'merged') - (a.state === 'merged') || a.title.localeCompare(b.title)) }))
+    .sort((a, b) => merged(b.prs) - merged(a.prs) || b.prs.length - a.prs.length || a.target.localeCompare(b.target));
+}
+
+function upstreamSection(site) {
+  const work = upstreamWork(site);
+
+  if (!work.length) return '';
+
+  const all = work.flatMap((w) => w.prs);
+  const accepted = all.filter((p) => p.state === 'merged').length;
+  // A state kept from an earlier run is older than this build, so show the oldest check.
+  const checked = all.map((p) => p.checked).filter(Boolean).sort()[0];
+  const item = (p) => html`<li>${pill(p.state, p.state === 'merged' ? 'Accepted' : 'Open')}<a class="text-link" href="${p.url}">${p.title}</a></li>`;
+
+  return html`<section class="latest upstream" id="upstream" aria-labelledby="upstream-title"><div class="container">
+<h2 class="latest-title" id="upstream-title">Upstream contributions</h2>
+<p class="upstream-lead">Detections and test data we've offered to other open projects. ${accepted ? html`<strong>${num(accepted)} accepted</strong>${all.length > accepted ? `, ${num(all.length - accepted)} waiting for a decision` : ''}` : `${num(all.length)} waiting for a decision`}. Each links to its pull request.</p>
+<ul class="latest-row">${work.map(
+    ({ target, prs }) => html`<li class="latest-cell"><h3 class="latest-name">${target}</h3>${UPSTREAM_ABOUT[target] ? html`<p class="latest-desc">${UPSTREAM_ABOUT[target]}</p>` : ''}
+<ul class="plain">${prs.slice(0, UPSTREAM_SHOWN).map(item)}</ul>${prs.length > UPSTREAM_SHOWN ? html`<details><summary>${num(prs.length - UPSTREAM_SHOWN)} more</summary><ul class="plain">${prs.slice(UPSTREAM_SHOWN).map(item)}</ul></details>` : ''}</li>`,
+  )}</ul>${checked ? html`<p class="note">Status checked on GitHub ${when(checked)}.</p>` : ''}</div></section>`;
+}
+
 export function homePage(site, ti, list) {
   const latestDigest = list.find((p) => p.kind === 'digest');
   const kinds = [...new Set(list.map((p) => p.kind))];
@@ -402,6 +459,7 @@ export function homePage(site, ti, list) {
     stripCls: 'strip-wrap-home',
   })}
 ${latestRow(list)}
+${upstreamSection(site)}
 <section class="all-posts"><div class="container">
 <div class="all-head"><h2>All VISI Research posts</h2></div>
 <div class="filter-bar">${filters}<a class="btn btn-search" href="${REPORTS}#archive">${icon('search', 14)}<span class="btn-label">Search the reports archive</span></a></div>

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 import { build, normalizeBase, withBase } from '../build.mjs';
 import { isoDay, loadTi, mainUrl, renderMarkdown, sandboxData } from '../src/ti.mjs';
-import { baselineResult, tiPage } from '../src/pages.mjs';
+import { baselineResult, tiPage, upstreamWork } from '../src/pages.mjs';
 import { isSampleId, sampleHref, sandboxPage, sandboxPages } from '../src/sandbox.mjs';
 import { coveredHours } from '../src/load.mjs';
 import { highlight, markText, matchValue, parseDetection } from '../src/sigma.mjs';
@@ -210,6 +210,13 @@ describe('full build from fixtures', () => {
 
     assert.deepEqual([...latest.matchAll(/class="latest-cell" data-kind="(\w+)"/g)].map((m) => m[1]), ['detection', 'digest', 'weekly']);
     assert.ok(!home.includes('icard'));
+    // Upstream contributions: only what GitHub says is merged or open, titles escaped.
+    const upstream = home.slice(home.indexOf('id="upstream"'), home.indexOf('class="all-posts"'));
+
+    assert.ok(upstream.includes('<strong>1 accepted</strong>.'));
+    assert.ok(upstream.includes('Status checked on GitHub Dec 16, 2026'));
+    assert.ok(/data-tone="ok">Accepted<\/span><a class="text-link" href="https:\/\/github.com\/SigmaHQ\/sigma\/pull\/12345">Alpha &lt;miner&gt;<\/a>/.test(upstream));
+    assert.ok(!upstream.includes('Sentinel-One/ai-siem'), 'a submission that is not opened stays off');
     assert.ok(home.includes('<span class="btn-label">Search the reports archive</span>'));
     assert.ok(home.includes('href="/reports/weekly/2026-12-14/"'));
     assert.ok(home.includes('href="/reports/fixture-highlight/"'));
@@ -307,7 +314,20 @@ describe('build with nothing but the detections tree', () => {
 
     assert.ok(!rule.includes('>merged</span>'));
     assert.ok(rule.includes('>unknown</span>'));
+    assert.ok(!read(out, 'index.html').includes('id="upstream"'), 'nothing confirmed, no section');
   });
+});
+
+test('upstream contributions: merged first, drafts, closed and repeats left out', () => {
+  const u = (n, state, title = `New rule: R${n}`, target = 'SigmaHQ/sigma') => ({ target, url: `https://github.com/${target}/pull/${n}`, state, title });
+  const work = upstreamWork({
+    rules: [
+      { slug: 'a', rule: { title: 'A' }, upstream: [u(1, 'open'), u(2, 'draft'), u(3, 'closed'), u(4, 'merged', '', 'x/y'), { target: 'x/y', url: null, state: 'not opened' }] },
+      { slug: 'b', rule: { title: 'B' }, upstream: [u(1, 'open'), u(5, 'merged'), u(6, null), { ...u(7, 'open'), url: 'javascript:alert(1)' }] },
+    ],
+  });
+
+  assert.deepEqual(work.map((w) => [w.target, w.prs.map((p) => `${p.state} ${p.title}`)]), [['SigmaHQ/sigma', ['merged R5', 'open R1']], ['x/y', ['merged A']]]);
 });
 
 describe('threat intelligence missing', () => {

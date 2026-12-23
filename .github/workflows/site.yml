@@ -183,6 +183,15 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node tools/history.mjs --branch "${{ vars.DETECTIONS_REF || 'main' }}" --out history.json
 
+      # The last known states, so a pull request GitHub doesn't answer for keeps
+      # its state instead of dropping out of the counts on the home page.
+      - name: Keep the last upstream state
+        uses: actions/cache@v4
+        with:
+          path: upstream-state.json
+          key: upstream-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: upstream-state-
+
       - name: Upstream state
         env:
           GITHUB_TOKEN: ${{ github.token }}
