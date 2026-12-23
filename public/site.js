@@ -892,3 +892,27 @@
     Array.prototype.forEach.call(list.children, function (step) { observer.observe(step); });
   });
 })();
+
+// 15. Bar charts: the bars grow up from the axis, left to right, the first time a chart comes
+// into view, on load as well. Nothing moves for people who prefer less motion.
+(function () {
+  if (!('IntersectionObserver' in window)) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var charts = document.querySelectorAll('[data-chart]');
+  if (!charts.length) return;
+  var observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      observer.unobserve(entry.target);
+      entry.target.classList.replace('is-waiting', 'is-growing');
+    });
+  }, { rootMargin: '0px 0px -10% 0px' });
+  charts.forEach(function (chart) {
+    var bars = chart.querySelectorAll('.chart-bar');
+    // The whole sweep takes about half a second however many days there are.
+    var step = Math.min(30, 500 / Math.max(1, bars.length));
+    Array.prototype.forEach.call(bars, function (bar, i) { bar.style.setProperty('--grow-delay', Math.round(i * step) + 'ms'); });
+    chart.classList.add('is-waiting');
+    observer.observe(chart);
+  });
+})();
