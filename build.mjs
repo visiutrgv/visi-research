@@ -238,7 +238,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
   }
 
   // The Malware sandbox: the overview, a page per detonated sample and the indicator downloads (src/sandbox.mjs).
-  for (const p of sandboxPages(ti.sandbox, ti.samples)) {
+  for (const p of sandboxPages(ti.sandbox, ti.samples, { rules: site.rules, techName: (id) => site.attackNames?.[id] ?? intel.techById?.get(id)?.name ?? '' })) {
     if ('content' in p) {
       mkdirSync(dirname(join(dist, p.path)), { recursive: true });
       writeFileSync(join(dist, p.path), p.content);

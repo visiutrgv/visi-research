@@ -16,6 +16,7 @@
 // 11. The "⋯" menu: Escape or a click outside closes it; "Copy link" copies the page address.
 // 12. Long tables: the first rows, then "Show more".
 // 13. Bar charts: a readout on hover or touch, and with the arrow keys once the chart has focus.
+// 15b. Tabs (a sample's report): the section links become tabs, the address keeps the open one.
 // 14. Timelines below the screen draw in step by step as they are scrolled to.
 (function () {
   'use strict';
@@ -28,10 +29,12 @@
       if (!button) return;
       var source = document.getElementById(button.dataset.copy);
       if (!source) return;
-      var label = button.textContent;
+      if (button.dataset.copied) return;
+      var label = button.innerHTML;
       navigator.clipboard.writeText(source.textContent).then(function () {
+        button.dataset.copied = 'yes';
         button.textContent = 'Copied';
-        setTimeout(function () { button.textContent = label; }, 1500);
+        setTimeout(function () { button.innerHTML = label; delete button.dataset.copied; }, 1500);
       });
     });
   }
@@ -292,6 +295,68 @@
     rform.hidden = false;
     rdraw();
   }
+
+  /* 15b. tabs: <nav data-tabs> of links to sections. Any link to something inside a hidden section opens it. */
+  document.querySelectorAll('[data-tabs]').forEach(function (nav) {
+    var tabs = Array.prototype.slice.call(nav.querySelectorAll('a[href^="#"]'));
+    var panels = tabs.map(function (t) { return document.getElementById(t.hash.slice(1)); });
+    if (!tabs.length || panels.indexOf(null) !== -1) return;
+    function show(i) {
+      tabs.forEach(function (t, n) {
+        t.setAttribute('aria-selected', String(n === i));
+        t.tabIndex = n === i ? 0 : -1;
+        panels[n].hidden = n !== i;
+      });
+    }
+    // The tab that holds what a hash points to, or -1.
+    function holding(hash) {
+      var target = null;
+      try { target = hash.length > 1 ? document.getElementById(decodeURIComponent(hash.slice(1))) : null; } catch (e) { target = null; }
+      return target ? panels.findIndex(function (p) { return p.contains(target); }) : -1;
+    }
+    function open(i, focus) {
+      show(i);
+      history.replaceState(null, '', tabs[i].hash);
+      if (focus) tabs[i].focus();
+    }
+    nav.setAttribute('role', 'tablist');
+    tabs.forEach(function (t, i) {
+      t.id = t.id || 'tab-' + panels[i].id;
+      t.setAttribute('role', 'tab');
+      t.setAttribute('aria-controls', panels[i].id);
+      panels[i].setAttribute('role', 'tabpanel');
+      panels[i].setAttribute('aria-labelledby', t.id);
+      panels[i].removeAttribute('aria-label');
+      t.addEventListener('click', function (event) {
+        if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        open(i, true);
+      });
+    });
+    nav.addEventListener('keydown', function (event) {
+      var at = tabs.indexOf(document.activeElement);
+      var to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1, ' ': at }[event.key];
+      if (at === -1 || to === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
+      event.preventDefault();
+      open((to + tabs.length) % tabs.length, true);
+    });
+    document.addEventListener('click', function (event) {
+      var link = event.target.closest('a[href^="#"]');
+      if (!link || nav.contains(link)) return;
+      var i = holding(link.hash);
+      if (i !== -1) show(i);
+    });
+    window.addEventListener('hashchange', function () {
+      var i = holding(location.hash);
+      if (location.hash.length < 2) show(0);   // Back to the page as it was opened
+      if (i === -1) return;
+      show(i);
+      document.getElementById(decodeURIComponent(location.hash.slice(1))).scrollIntoView();
+    });
+    var first = holding(location.hash);
+    show(first === -1 ? 0 : first);
+    if (first !== -1 && location.hash !== tabs[first].hash) document.getElementById(decodeURIComponent(location.hash.slice(1))).scrollIntoView();
+  });
 
   /* 5. table of contents */
   var toc = document.querySelector('.toc');

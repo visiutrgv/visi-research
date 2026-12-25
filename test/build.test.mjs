@@ -580,7 +580,7 @@ describe('threat intelligence loading', () => {
 
     assert.deepEqual(sb.weeks.map((w) => w.week), ['2026-12-28', '2026-12-21']);
     assert.equal(sb.runs, 5);
-    assert.equal(sb.contained, 5);
+    assert.ok(!('contained' in sb) && !('contained' in sb.weeks[0]), 'containment is for VISI only');
     assert.deepEqual(sb.weeks[1].families.map((f) => f.name), ['VShell', 'scriptVidar']);
     assert.deepEqual(sb.weeks[1].techniques.map((t) => t.id), ['T1055']);
     assert.equal(sandboxData({ weeks: [] }), null);
@@ -610,7 +610,7 @@ describe('threat intelligence loading', () => {
       assert.match(page, new RegExp(`<section class="ti-section" id="${id}"`), id);
       assert.match(page, new RegExp(`<li><a href="#${id}">`), `${id} in the table of contents`);
     }
-    assert.match(page, /5 of 5/);
+    assert.doesNotMatch(page, /contained/i);
     assert.match(page, /The week to Dec\. 28/);
     assert.match(page, /AgentTesla \(2\)/);
     assert.match(page, /<tr><td>AgentTesla<\/td><td>2<\/td><td>1<\/td><\/tr>/);
@@ -628,7 +628,7 @@ describe('threat intelligence loading', () => {
     const files = pages.map((p) => String(p.body ?? p.content)).join('\n');
 
     assert.equal(ti.sandbox.samples, undefined, 'the weekly file carries no samples into the build');
-    for (const want of [`<code>${sha}</code>`, 'VShell', 'malicious', 'T1547/001', 'c2[.]example[.]net', 'MalwareBazaar by abuse.ch', 'VISI does not host the sample', 'Processes', 'x.sh']) {
+    for (const want of [`<code id="v-sha256">${sha}</code>`, 'VShell', 'malicious', 'T1547/001', 'c2[.]example[.]net', 'MalwareBazaar by abuse.ch', 'VISI does not host the sample', 'Processes', 'x.sh']) {
       assert.ok(page.includes(want), want);
     }
     const other = String(pages.find((p) => p.path === `sandbox/${'e'.repeat(64)}/index.html`).body);

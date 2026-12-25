@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { before, describe, test } from 'node:test';
@@ -15,6 +15,8 @@ const tmp = mkdtempSync(join(tmpdir(), 'visi-research-sbx-'));
 const read = (dir, path) => readFileSync(join(dir, path), 'utf8');
 const A = 'a'.repeat(64);
 const E = 'e'.repeat(64);
+// A page without the column names a phone shows over each cell.
+const cells = (page) => String(page).replace(/ data-label="[^"]*"/g, '').replaceAll('<td class="wrap">', '<td>');
 
 describe('sandbox sample reports', () => {
   const ti = loadTi(join(FIX, 'ti'));
@@ -94,7 +96,7 @@ describe('sandbox sample reports', () => {
     assert.ok(!page.includes('http://c2.example.net'));
     assert.ok(page.includes('Beacons to &lt;b&gt;a&lt;/b&gt; C2 &quot;server&quot;'));
     assert.ok(page.includes('href="https://attack.mitre.org/techniques/T1547/001/"'));
-    assert.ok(page.includes(`<code>${A}</code>`));
+    assert.ok(page.includes(`<code id="sample-sha256">${A}</code>`));
     assert.ok(page.includes('MalwareBazaar by abuse.ch'));
     assert.ok(page.includes('TLP:CLEAR'));
     assert.ok(page.includes('VISI does not host the sample'));
@@ -157,7 +159,8 @@ describe('sandbox sample reports', () => {
       assert.ok(!read(out, 'sitemap.xml').includes('indicators.csv'), 'downloads are not pages');
       const ePage = read(out, `sandbox/${E}/index.html`);
       assert.match(ePage, /<span class="muted">per MalwareBazaar<\/span>/);
-      assert.match(ePage, /because MalwareBazaar lists it as malware\. The sandbox alone: clean\./);
+      assert.match(ePage, /<dt>Sandbox alone<\/dt><dd>clean<\/dd>/);
+      assert.match(ePage, /<td>MalwareBazaar<\/td><td><span class="pill" data-tone="bad">malicious<\/span><\/td><td class="wrap">Lists it/);
       assert.doesNotMatch(read(out, `sandbox/${A}/index.html`), /per MalwareBazaar/, 'the sandbox\'s own verdict has no note');
     });
 
@@ -233,7 +236,7 @@ describe('indicator sources, confidence and related samples', () => {
   const page = (doc, sha = A) => {
     const got = sandboxSamples(doc);
 
-    return String(samplePage(got, got.samples.find((x) => x.sha256 === sha)));
+    return cells(samplePage(got, got.samples.find((x) => x.sha256 === sha)));
   };
   const network = {
     ips: ['8.8.4.4'], domains: ['c2.example.net', 'steamcommunity.com', 'config-only.example.net', 'pool.example.net'], urls: ['https://t.me/abc'], contacted: ['8.8.4.4:8084'],
@@ -253,18 +256,17 @@ describe('indicator sources, confidence and related samples', () => {
     const p = page({ samples: [rec(A, network)] });
 
     assert.ok(p.includes('<th scope="col">Source</th><th scope="col">Confidence</th>'));
-    assert.ok(p.includes('<code>8[.]8[.]4[.]4</code></td><td class="nowrap">Seen on the network</td><td>Medium</td>'));
-    assert.ok(p.includes('<code>8[.]8[.]4[.]4:8084</code></td><td class="nowrap">Seen on the network</td><td>Medium</td>'), 'an address and port is as sure as its address');
-    assert.ok(p.includes('<code>c2[.]example[.]net</code></td><td>Seen on the network and read from its configuration</td><td>High</td>'));
-    assert.ok(p.includes('<code>hxxps://t[.]me/abc</code></td><td class="nowrap">Seen on the network</td><td>Medium</td>'));
-    assert.ok(p.includes('<code>only[.]example[.]net</code></td><td class="nowrap">Seen on the network</td><td>Low</td>'));
+    assert.ok(p.includes('<code>8[.]8[.]4[.]4</code></td><td>8084</td><td><span class="muted">Not known</span></td><td></td><td>Seen on the network</td><td>Medium</td>'), 'an address is listed once, with the ports it was tried on');
+    assert.ok(p.includes('<code>c2[.]example[.]net</code></td><td><span class="muted">Not available</span></td><td>Seen on the network and read from its configuration</td><td>High</td>'));
+    assert.ok(p.includes('<code>hxxps://t[.]me/abc</code></td><td>Seen on the network</td><td>Medium</td>'));
+    assert.ok(p.includes('<code>only[.]example[.]net</code></td><td><span class="muted">Not available</span></td><td>Seen on the network</td><td>Low</td>'));
     assert.doesNotMatch(p, /10\[\.\]88|visi\[\.\]internal|only\.example\.net|·/);
   });
 
   test('a service everyone uses is marked, and left out of the downloads and the count', () => {
     const [x] = sandboxSamples({ samples: [rec(A, network)] }).samples;
 
-    assert.match(page({ samples: [rec(A, network)] }), /steamcommunity\[\.\]com<\/code><\/td><td class="nowrap">Seen on the network<\/td><td><span class="pill" data-tone="off">Not an indicator<\/span> <span class="muted">a service everyone uses<\/span>/);
+    assert.match(page({ samples: [rec(A, network)] }), /steamcommunity\[\.\]com<\/code><\/td><td><span class="muted">Not available<\/span><\/td><td>Seen on the network<\/td><td><span class="pill" data-tone="off">Not an indicator<\/span> <span class="muted">a service everyone uses<\/span>/);
     assert.ok(!indicatorCsv(sampleIndicators(x)).includes('steamcommunity'));
     const alone = page({ samples: [rec(A, { indicators: [ind('domain', 'www.ipdeny.com', ['network'], 'low', true)] })] });
 
@@ -276,7 +278,7 @@ describe('indicator sources, confidence and related samples', () => {
     const got = sandboxSamples({ samples: [rec(A, network)] });
     const p = page({ samples: [rec(A, network)] });
 
-    assert.ok(p.includes('<code>config-only[.]example[.]net</code></td><td>Read from its configuration, not seen on the network</td><td>High</td>'));
+    assert.ok(p.includes('<code>config-only[.]example[.]net</code></td><td><span class="muted">Not available</span></td><td>Read from its configuration, not seen on the network</td><td>High</td>'));
     assert.ok(p.includes('servers its configuration names that it did not try during the run'));
     assert.ok(!page({ samples: [rec(A, { ips: ['8.8.4.4'], indicators: [ind('ip', '8.8.4.4')] })] }).includes('its configuration names that'));
     assert.ok(indicatorCsv(sampleIndicators(got.samples[0])).includes(`domain,config-only.example.net,${A},Vidar,2026-12-20,configuration,high`));
@@ -298,14 +300,14 @@ describe('indicator sources, confidence and related samples', () => {
   test('pages build when a field is missing', () => {
     const old = page({ samples: [rec(A, { ips: ['8.8.4.4'] })] });
 
-    assert.ok(old.includes('<td class="nowrap">Not recorded</td><td>Not rated</td>'));
+    assert.ok(old.includes('<td>Not recorded</td><td>Not rated</td>'));
     assert.doesNotMatch(old, /id="related"|High: its configuration/);
     const part = page({ samples: [rec(A, { ips: ['8.8.4.4'], indicators: [{ type: 'ip', value: '8.8.4.4', sources: ['network'] }, { type: 'domain', value: 'c2.example.net' }, {}] })], groups: [null, {}, { basis: 'operator' }, { basis: 'code', samples: [A] }] });
 
-    assert.ok(part.includes('<td class="nowrap">Seen on the network</td><td>Not rated</td>'));
+    assert.ok(part.includes('<td>Seen on the network</td><td>Not rated</td>'));
     assert.ok(!part.includes('c2[.]example'), 'without a source there is no telling it was seen');
     assert.match(part, /No other sample here shares a control server/);
-    assert.match(page({ samples: [{ sha256: A, date: '2026-12-20' }], groups: 'x' }), /The sample/);
+    assert.match(page({ samples: [{ sha256: A, date: '2026-12-20' }], groups: 'x' }), /<h2 class="section-head" id="hashes-title">Hashes[\s\S]*The run recorded nothing here\./);
   });
 
   test('related samples: likely the same operator, kept apart from same code only', () => {
@@ -327,5 +329,137 @@ describe('indicator sources, confidence and related samples', () => {
     assert.ok(codeTable.includes(`href="/sandbox/${C}/"`) && !codeTable.includes(`href="/sandbox/${B}/"`), 'each sample is listed once');
     assert.doesNotMatch(p, /ffffffffffff|c2\.example\.net|8\.8\.4\.4|99999999|·/, 'no unpublished sample, no shared value');
     assert.doesNotMatch(page(doc, C), /Likely the same operator/);
+  });
+});
+
+describe('a report with file details, background activity and network owners', () => {
+  const run = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\Evil';
+  const full = {
+    sha256: A, date: '2026-12-24', family: 'AsyncRAT', file_type: 'exe', os: 'windows', guest: 'Windows 11', engine: 'CAPEv2', size: 48640, md5: 'b'.repeat(32), malscore: 10, verdict: 'malicious',
+    attack: ['T1053.005'],
+    signatures: [{ name: 'low_one', description: 'Low one', severity: 1 }, { name: 'high_one', description: 'High one', severity: 3 }],
+    network: { ips: ['8.8.4.4'], domains: ['c2.evil.today', 'x.duckdns.org'], contacted: ['8.8.4.4:80', '8.8.4.4:443'], indicators: [] },
+    registry_written: [run], processes: ['a.exe'], mutexes: [], files: { written: [], deleted: [], dropped: [] },
+    totals: { registry_written: 146, processes: 1, written: 0, deleted: 0, mutexes: 0 }, cut: ['registry_written', 'nope'],
+    background: { registry_written: { count: 43, list: ['HKLM\\Perflib<b>'] }, dropped: { count: 1, list: ['WmiApRpl.ini'] }, evil: { count: 1, list: [] }, mutexes: { count: -1 } },
+    rules: [{ name: 'win_known_rule', title: 'Known <i>rule</i>', matches: 2 }, { name: 'win_gone', title: 'Gone', matches: 1 }, { name: '../x', title: 'x', matches: 1 }, { name: 'win_none', title: 'n', matches: 0 }],
+    details: {
+      ssdeep: '3:abc+/:def', tlsh: 'bad', type: 'PE32 <script>', arch: 'x86', compiler: ['.NET v4.0.30319'], signed: true, compiled: '2026-01-02T03:04:05Z', sections_total: 41, imports_total: 2, evil: 'must-never-show',
+      sections: [{ name: '.text', size: 10, virtual_size: 20, entropy: 7.9, flags: 'rx' }], imports: [{ library: 'mscoree.dll', count: 2, names: ['_CorExeMain'] }],
+      version_info: { ProductName: 'Acme', Evil: 'must-never-show' },
+    },
+  };
+  const doc = {
+    samples: [full],
+    hosts: {
+      '8.8.4.4': { asn: 15169, owner: 'Google <LLC>', country: 'US' }, 'c2.evil.today': { domain: 'evil.today', registered: '2026-03-04', registrar: 'PDR Ltd.', registrant: 'must-never-show' },
+      '10.0.0.1': { owner: 'lab' }, 'x.visi.internal': { domain: 'visi.internal' },
+    },
+  };
+  const got = sandboxSamples(doc);
+  const rule = (slug, tag) => ({ slug, rule: { title: `Title of ${slug}`, tags: [tag] } });
+  const ctx = { rules: [rule('win_known_rule', 'attack.t1059'), rule('win_same_technique', 'attack.t1053.005'), rule('win_other', 'attack.t1003')], techName: (id) => (id === 'T1053.005' ? 'Scheduled Task' : '') };
+  const page = cells(samplePage(got, got.samples[0], ctx));
+  const tab = (id) => page.split(`<section class="tab-panel" id="${id}"`)[1].split('<section class="tab-panel"')[0];
+
+  test('four tabs that are plain links to sections, and a count for each kind', () => {
+    for (const id of ['detection', 'details', 'relations', 'behavior']) assert.ok(page.includes(`<a class="subnav-link" href="#${id}">`) && tab(id), id);
+    assert.ok(page.includes('<a href="#registry"><strong>146+</strong> Registry keys</a>'));
+    assert.ok(page.includes('<span><strong>0</strong> Mutexes</span>'), 'nothing to link to');
+    const ids = [...page.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+
+    assert.equal(new Set(ids).size, ids.length, 'every id once');
+    for (const [, id] of page.matchAll(/(?:href="#|data-copy="|aria-labelledby=")([^"]+)"/g)) assert.ok(ids.includes(id), `#${id} exists`);
+    assert.doesNotMatch(page, /must-never-show|·|<script>|Google <LLC>|<b>|<i>rule/);
+  });
+
+  test('our rules: only those we publish, matches apart from rules for the same technique', () => {
+    const d = tab('detection');
+
+    assert.ok(d.includes('href="/detections/win_known_rule/">Known &lt;i&gt;rule&lt;/i&gt;</a></td><td>2 events</td>'));
+    assert.ok(!d.includes('win_gone') && !d.includes('win_other'));
+    assert.ok(d.split('Rules for the same techniques')[1].includes('win_same_technique'));
+    assert.ok(d.includes('They have not been shown to fire on it.'));
+    assert.ok(d.indexOf('High one') < d.indexOf('Low one'), 'the worst signature first');
+  });
+
+  test('file details, with a copy button for each hash', () => {
+    const d = tab('details');
+
+    for (const want of ['<code id="v-md5">', 'data-copy="v-ssdeep"', 'PE32 &lt;script&gt;', '.NET v4.0.30319', '47.5 KB (48,640 bytes)', 'Carries one, which this report does not check', 'Jan 2, 2026', 'may be packed, encrypted or compressed', '_CorExeMain', 'Acme']) assert.ok(d.includes(want), want);
+    assert.ok(!d.includes('TLSH'), 'a value of the wrong shape is left out');
+  });
+
+  test('relations: owner, country and registration, or a plain word that there is none', () => {
+    const d = tab('relations');
+
+    assert.ok(d.includes('<code>8[.]8[.]4[.]4</code></td><td>80, 443</td><td>Google &lt;LLC&gt; <span class="muted">AS15169</span></td><td>United States</td>'));
+    assert.ok(d.includes('<a class="text-link" href="https://db-ip.com">IP Geolocation by DB-IP</a>'), 'DB-IP asks for the link');
+    assert.ok(d.includes('Mar 4, 2026 <span class="muted">PDR Ltd.</span><span class="m-sub">for evil[.]today</span>'));
+    assert.ok(d.includes('<code>x[.]duckdns[.]org</code></td><td><span class="muted">Not available</span>'));
+    assert.equal(got.hosts.size, 2, 'no lab address or name');
+    assert.match(d.split('id="dropped"')[1], /None by the sample[\s\S]*1 more by Windows itself[\s\S]*WmiApRpl\.ini/);
+  });
+
+  test('behavior: what Windows did by itself is counted and folded away', () => {
+    const d = tab('behavior');
+
+    assert.ok(d.includes('<span class="muted">Scheduled Task</span>'));
+    assert.match(d, /<summary>43 more by Windows itself <span class="muted">background activity, not the sample’s<\/span><\/summary>/);
+    assert.ok(d.indexOf('Run\\Evil') < d.indexOf('Perflib&lt;b&gt;'));
+    assert.ok(d.includes('There were more') && d.includes('The first 1 are shown.'));
+    assert.ok(!d.includes('id="mutexes"'), 'nothing to show, no heading');
+  });
+});
+
+describe('a report says no more than the run showed', () => {
+  const bare = (over) => {
+    const got = sandboxSamples({ samples: [{ sha256: A, date: '2026-12-24', contained: true, family: 'X', os: 'windows', engine: 'CAPEv2', ...over }] });
+
+    return cells(samplePage(got, got.samples[0], { rules: [] }));
+  };
+
+  test('no containment result, the family and a missing score', () => {
+    const p = bare({ network: { ips: ['8.8.4.4'], domains: [], contacted: ['8.8.4.4:80', '1.1.1.1:53'], indicators: [] } });
+
+    assert.doesNotMatch(p, /contained|containment|left the lab|answered inside/i, 'whether a run stayed contained is for VISI only');
+    assert.ok(p.includes('Lists it as malware.') && !p.includes('Lists it as X'), 'the family may be our own reading');
+    assert.ok(p.includes('The run recorded no score'));
+    assert.ok(!p.includes('1[.]1[.]1[.]1'), 'asking a resolver is not contacting a host');
+  });
+
+  test('a rule this site does not publish is not counted, and a count without a list still has its section', () => {
+    const p = bare({ rules: [{ name: 'win_gone', title: 'Gone', matches: 1 }], totals: { processes: 5 }, processes: [] });
+
+    assert.ok(p.includes('<strong>0</strong> Our rules'));
+    assert.ok(p.includes('href="#processes"') === p.includes('id="processes"'));
+    assert.ok(!p.includes('The first 0'));
+  });
+
+  test('without a script every section names itself', () => {
+    for (const t of ['Detection', 'Details', 'Relations', 'Behavior']) assert.ok(bare({}).includes(`<p class="label tab-title">${t}</p>`), t);
+  });
+});
+
+describe('feedback on a rule', () => {
+  test('both links open a filled-in public issue that warns about private data', async () => {
+    const { falsePositiveUrl, workedUrl } = await import('../src/feedback.mjs');
+
+    for (const [url, title] of [[falsePositiveUrl('win_x'), 'False positive: win_x'], [workedUrl('win_x'), 'Worked for me: win_x']]) {
+      const u = new URL(url);
+
+      assert.equal(`${u.origin}${u.pathname}`, 'https://github.com/visiutrgv/visi-detections/issues/new');
+      assert.equal(u.searchParams.get('title'), title);
+      assert.ok(u.searchParams.get('body').includes('https://visiutrgv.org/research/detections/win_x/'));
+      assert.match(u.searchParams.get('body'), /^This issue is public\. Leave out hostnames/);
+      assert.deepEqual([...u.searchParams.keys()], ['title', 'body'], 'a label would be a 404 for visitors');
+    }
+  });
+
+  test('every rule page has them', () => {
+    const p = read(join(tmp, 'full'), 'index.html') && readdirSync(join(tmp, 'full', 'detections'), { withFileTypes: true }).filter((e) => e.isDirectory());
+
+    assert.ok(p.length);
+    for (const e of p) assert.match(read(join(tmp, 'full'), `detections/${e.name}/index.html`), new RegExp(`issues/new\\?title=False\\+positive%3A\\+${e.name}&amp;body=`), e.name);
   });
 });
