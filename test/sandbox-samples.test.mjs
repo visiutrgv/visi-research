@@ -236,7 +236,7 @@ describe('indicator sources, confidence and related samples', () => {
     return String(samplePage(got, got.samples.find((x) => x.sha256 === sha)));
   };
   const network = {
-    ips: ['8.8.4.4'], domains: ['c2.example.net', 'steamcommunity.com', 'config-only.example.net'], urls: ['https://t.me/abc'], contacted: ['8.8.4.4:8084'],
+    ips: ['8.8.4.4'], domains: ['c2.example.net', 'steamcommunity.com', 'config-only.example.net', 'pool.example.net'], urls: ['https://t.me/abc'], contacted: ['8.8.4.4:8084'],
     indicators: [
       ind('ip', '8.8.4.4'),
       ind('domain', 'c2.example.net', ['configuration', 'network'], 'high'),
@@ -244,6 +244,7 @@ describe('indicator sources, confidence and related samples', () => {
       ind('domain', 'only.example.net', ['network'], 'low'),
       ind('domain', 'steamcommunity.com', ['network'], 'low', true),
       ind('domain', 'config-only.example.net', ['configuration'], 'high'),
+      ind('domain', 'pool.example.net', ['configuration'], 'low', true),
       ind('ip', '10.88.0.2'), ind('domain', 'sandbox.visi.internal'), ind('mutex', 'x'), null, 'text',
     ],
   };
@@ -254,7 +255,7 @@ describe('indicator sources, confidence and related samples', () => {
     assert.ok(p.includes('<th scope="col">Source</th><th scope="col">Confidence</th>'));
     assert.ok(p.includes('<code>8[.]8[.]4[.]4</code></td><td class="nowrap">Seen on the network</td><td>Medium</td>'));
     assert.ok(p.includes('<code>8[.]8[.]4[.]4:8084</code></td><td class="nowrap">Seen on the network</td><td>Medium</td>'), 'an address and port is as sure as its address');
-    assert.ok(p.includes('<code>c2[.]example[.]net</code></td><td>Seen on the network and in the sample’s configuration</td><td>High</td>'));
+    assert.ok(p.includes('<code>c2[.]example[.]net</code></td><td>Seen on the network and read from its configuration</td><td>High</td>'));
     assert.ok(p.includes('<code>hxxps://t[.]me/abc</code></td><td class="nowrap">Seen on the network</td><td>Medium</td>'));
     assert.ok(p.includes('<code>only[.]example[.]net</code></td><td class="nowrap">Seen on the network</td><td>Low</td>'));
     assert.doesNotMatch(p, /10\[\.\]88|visi\[\.\]internal|only\.example\.net|·/);
@@ -271,10 +272,15 @@ describe('indicator sources, confidence and related samples', () => {
     assert.match(page({ samples: [rec(A, { indicators: [ind('domain', 'gangsite.onion', ['network'], 'low', true)] })] }), /a Tor site, listed for reference/);
   });
 
-  test('a value only read from a configuration is never shown', () => {
+  test('a control server only read from a configuration says so; a mining pool or ransom site there is never shown', () => {
     const got = sandboxSamples({ samples: [rec(A, network)] });
+    const p = page({ samples: [rec(A, network)] });
 
-    for (const p of sandboxPages(null, got)) assert.doesNotMatch(String(p.body ?? p.content), /config-only/, p.path);
+    assert.ok(p.includes('<code>config-only[.]example[.]net</code></td><td>Read from its configuration, not seen on the network</td><td>High</td>'));
+    assert.ok(p.includes('servers its configuration names that it did not try during the run'));
+    assert.ok(!page({ samples: [rec(A, { ips: ['8.8.4.4'], indicators: [ind('ip', '8.8.4.4')] })] }).includes('its configuration names that'));
+    assert.ok(indicatorCsv(sampleIndicators(got.samples[0])).includes(`domain,config-only.example.net,${A},Vidar,2026-12-20,configuration,high`));
+    for (const f of sandboxPages(null, got)) assert.doesNotMatch(String(f.body ?? f.content), /pool(\[\.\]|\.)example/, f.path);
   });
 
   test('downloads carry sources and confidence', () => {
@@ -293,7 +299,7 @@ describe('indicator sources, confidence and related samples', () => {
     const old = page({ samples: [rec(A, { ips: ['8.8.4.4'] })] });
 
     assert.ok(old.includes('<td class="nowrap">Not recorded</td><td>Not rated</td>'));
-    assert.doesNotMatch(old, /id="related"|High: two sources agree/);
+    assert.doesNotMatch(old, /id="related"|High: its configuration/);
     const part = page({ samples: [rec(A, { ips: ['8.8.4.4'], indicators: [{ type: 'ip', value: '8.8.4.4', sources: ['network'] }, { type: 'domain', value: 'c2.example.net' }, {}] })], groups: [null, {}, { basis: 'operator' }, { basis: 'code', samples: [A] }] });
 
     assert.ok(part.includes('<td class="nowrap">Seen on the network</td><td>Not rated</td>'));

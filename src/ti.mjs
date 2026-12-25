@@ -401,8 +401,9 @@ const CONFIDENCE = new Set(['high', 'medium', 'low']);
 
 /**
  * network.indicators: each value with where it came from and how sure that makes it, or empty for an
- * export from before they had sources. `hidden` holds the values only read from a malware
- * configuration: the exporter leaves them out, and this drops any that still get here.
+ * export from before they had sources. Control servers only read from a malware configuration are
+ * public (VISI's decision of 2026-12-24). `hidden` holds what that does not cover, a ransom site or a
+ * mining pool only read from one: the exporter leaves them out, and this drops any that still get here.
  */
 function indicatorList(list) {
   const rows = new Map();
@@ -416,9 +417,9 @@ function indicatorList(list) {
     const value = type === 'url' ? noUserinfo(raw) : raw;
     const sources = ['network', 'configuration'].filter((s) => Array.isArray(i.sources) && i.sources.includes(s));
 
-    if (!value) continue;
-    if (!sources.includes('network')) {
-      if (sources.length) hidden.add(`${type} ${value}`);
+    if (!value || !sources.length) continue;
+    if (i.shared_service === true && !sources.includes('network')) {
+      hidden.add(`${type} ${value}`);
       continue;
     }
     rows.set(`${type} ${value}`, { type, value, sources, confidence: CONFIDENCE.has(i.confidence) ? i.confidence : null, shared: i.shared_service === true });

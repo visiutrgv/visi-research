@@ -12,8 +12,9 @@
 //
 // What is public (VISI's decision of 2026-12-19): hashes, verdicts, ATT&CK techniques, signatures,
 // network indicators (defanged on pages, raw only in the downloads), files, registry keys, mutexes
-// and processes. Each network indicator says where it was seen and how sure that is, and samples that
-// share a server, a key or code link to each other. Never the sample itself, screenshots, malware configs or credentials. Samples
+// and processes. Each network indicator says where it came from and how sure that is, and samples that
+// share a server, a key or code link to each other. Control servers only read from a sample's
+// configuration are public too (2026-12-24), and say so. Never the sample itself, screenshots, the rest of a malware config or credentials. Samples
 // come from MalwareBazaar by abuse.ch, which is credited; VISI does not host them.
 
 import { apDay } from './score.mjs';
@@ -152,9 +153,12 @@ export function samplesSection(samples) {
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const listed = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs.join(''));
 
+const configOnly = (r) => r.sources.includes('configuration') && !r.sources.includes('network');
+
 /** Where an indicator came from, in words. */
 const sourceText = (r) => (r.type === 'dropped-sha256' ? 'A file the sample dropped'
-  : r.sources.includes('configuration') ? 'Seen on the network and in the sample’s configuration'
+  : r.sources.length > 1 ? 'Seen on the network and read from its configuration'
+  : r.sources.includes('configuration') ? 'Read from its configuration, not seen on the network'
   : r.sources.includes('network') ? 'Seen on the network' : 'Not recorded');
 
 // An onion site is flagged with the shared services, but it is somebody's own: only the reason differs.
@@ -163,10 +167,10 @@ const notIndicator = (r) => html`<span class="pill" data-tone="off">Not an indic
 /** The Network section's table: every indicator with its source and confidence, then the shared services. */
 function indicatorTable(rows, services) {
   if (!rows.length && !services.length) return '';
-  const row = (r, confidence) => html`<tr><td>${r.type}</td><td class="wrap"><code>${r.type === 'dropped-sha256' ? r.value : defang(r.value)}</code></td><td${r.sources.length > 1 ? '' : raw(' class="nowrap"')}>${sourceText(r)}</td><td>${confidence}</td></tr>`;
+  const row = (r, confidence) => html`<tr><td>${r.type}</td><td class="wrap"><code>${r.type === 'dropped-sha256' ? r.value : defang(r.value)}</code></td><td${r.sources.includes('configuration') ? '' : raw(' class="nowrap"')}>${sourceText(r)}</td><td>${confidence}</td></tr>`;
 
   return html`<div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Type</th><th scope="col">Indicator</th><th scope="col">Source</th><th scope="col">Confidence</th></tr></thead><tbody>${rows.map((r) => row(r, r.confidence ? cap(r.confidence) : 'Not rated'))}${services.map((r) => row(r, notIndicator(r)))}</tbody></table></div>
-${rows.some((r) => r.confidence) ? html`<p class="note">High: two sources agree. Medium: the sample tried to reach it during the run. Low: little more than a name it looked up.</p>` : ''}`;
+${rows.some((r) => r.confidence) ? html`<p class="note">High: its configuration names it as a server, or two sources agree. Medium: the sample tried to reach it during the run, or its configuration mentions it. Low: little more than a name it looked up.</p>` : ''}`;
 }
 
 /** Samples related to this one: likely the same operator, kept apart from those that only share code. */
@@ -236,7 +240,7 @@ ${x.size !== null ? html`<dt>Size</dt><dd>${plural(x.size, 'byte')}</dd>` : ''}
 <p class="note">Sample from <a class="text-link" href="${x.bazaarUrl}">MalwareBazaar by abuse.ch</a>. VISI does not host the sample or anything it stole. TLP:CLEAR, free to share.</p></section>
 ${section('attack', 'ATT&CK techniques', x.attack.length ? html`<p>${x.attack.map((t, n) => html`${n ? ', ' : ''}${ttpLink(t)}`)}</p>` : '')}
 ${section('signatures', 'Signatures', x.signatures.length ? html`<div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Signature</th><th scope="col">Description</th><th scope="col">Severity</th></tr></thead><tbody>${x.signatures.map((g) => html`<tr><td>${g.name}</td><td class="wrap">${g.description}</td><td>${g.severity ?? ''}</td></tr>`)}</tbody></table></div>` : '')}
-${section('network', 'Network', rows.length || services.length || net.http.length || net.dns.length ? html`<p>Where the sample tried to connect. Every connection was answered inside the lab. Shown defanged; the downloads above have the raw values${services.length ? ', without the services marked as not an indicator' : ''}.</p>
+${section('network', 'Network', rows.length || services.length || net.http.length || net.dns.length ? html`<p>Where the sample tried to connect${rows.some(configOnly) ? ', and servers its configuration names that it did not try during the run' : ''}. Every connection was answered inside the lab. Shown defanged; the downloads above have the raw values${services.length ? ', without the services marked as not an indicator' : ''}.</p>
 ${indicatorTable(rows, services)}
 ${net.http.length ? html`<h3 class="sub-head">HTTP requests</h3>${codeList(net.http.map((h) => `${h.method || 'GET'} ${defang(`http://${h.host}${h.uri}`).slice(7)}`))}` : ''}
 ${net.dns.length ? html`<h3 class="sub-head">DNS lookups</h3>${codeList(net.dns.map((d) => `${d.type || 'A'} ${defang(d.request)}`))}` : ''}
