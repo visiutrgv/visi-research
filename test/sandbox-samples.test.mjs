@@ -77,11 +77,11 @@ describe('sandbox sample reports', () => {
     const csv = indicatorCsv(sampleIndicators(a));
     const lines = csv.trim().split('\r\n');
 
-    assert.equal(lines[0], 'type,value,sha256,family,date');
-    assert.ok(lines.includes(`sha256,${A},${A},VShell,2026-12-18`));
-    assert.ok(lines.includes(`ip,8.8.4.4,${A},VShell,2026-12-18`));
-    assert.ok(lines.includes(`url,"http://c2.example.net:8084/?a=l64&b=""><script>alert(1)</script>",${A},VShell,2026-12-18`));
-    assert.ok(lines.includes(`dropped-sha256,${'d'.repeat(64)},${A},VShell,2026-12-18`));
+    assert.equal(lines[0], 'type,value,sha256,family,date,sources,confidence');
+    assert.ok(lines.includes(`sha256,${A},${A},VShell,2026-12-18,,`));
+    assert.ok(lines.includes(`ip,8.8.4.4,${A},VShell,2026-12-18,,`));
+    assert.ok(lines.includes(`url,"http://c2.example.net:8084/?a=l64&b=""><script>alert(1)</script>",${A},VShell,2026-12-18,,`));
+    assert.ok(lines.includes(`dropped-sha256,${'d'.repeat(64)},${A},VShell,2026-12-18,,`));
     assert.ok(!csv.includes('hxxp'));
   });
 
@@ -223,4 +223,103 @@ test('an address in a URL query string is defanged too', async () => {
   const { defang } = await import('../src/ti.mjs');
   assert.equal(defang('http://202.79.169.158:8084/?a=l64&h=202.79.169.158&p=8084'), 'hxxp://202[.]79[.]169[.]158:8084/?a=l64&h=202[.]79[.]169[.]158&p=8084');
   assert.equal(defang('http://evil.com/x.php?v=1.2'), 'hxxp://evil[.]com/x.php?v=1.2');
+});
+
+describe('indicator sources, confidence and related samples', () => {
+  const B = 'b'.repeat(64);
+  const C = 'c'.repeat(64);
+  const ind = (type, value, sources = ['network'], confidence = 'medium', shared_service = false) => ({ type, value, sources, confidence, shared_service });
+  const rec = (sha256, network = {}, more = {}) => ({ sha256, date: '2026-12-20', family: 'Vidar', file_type: 'exe', guest: 'Windows 11', network, ...more });
+  const page = (doc, sha = A) => {
+    const got = sandboxSamples(doc);
+
+    return String(samplePage(got, got.samples.find((x) => x.sha256 === sha)));
+  };
+  const network = {
+    ips: ['8.8.4.4'], domains: ['c2.example.net', 'steamcommunity.com', 'config-only.example.net'], urls: ['https://t.me/abc'], contacted: ['8.8.4.4:8084'],
+    indicators: [
+      ind('ip', '8.8.4.4'),
+      ind('domain', 'c2.example.net', ['configuration', 'network'], 'high'),
+      ind('url', 'https://t.me/abc'),
+      ind('domain', 'only.example.net', ['network'], 'low'),
+      ind('domain', 'steamcommunity.com', ['network'], 'low', true),
+      ind('domain', 'config-only.example.net', ['configuration'], 'high'),
+      ind('ip', '10.88.0.2'), ind('domain', 'sandbox.visi.internal'), ind('mutex', 'x'), null, 'text',
+    ],
+  };
+
+  test('each indicator shows its source and confidence, defanged', () => {
+    const p = page({ samples: [rec(A, network)] });
+
+    assert.ok(p.includes('<th scope="col">Source</th><th scope="col">Confidence</th>'));
+    assert.ok(p.includes('<code>8[.]8[.]4[.]4</code></td><td class="nowrap">Seen on the network</td><td>Medium</td>'));
+    assert.ok(p.includes('<code>8[.]8[.]4[.]4:8084</code></td><td class="nowrap">Seen on the network</td><td>Medium</td>'), 'an address and port is as sure as its address');
+    assert.ok(p.includes('<code>c2[.]example[.]net</code></td><td>Seen on the network and in the sample’s configuration</td><td>High</td>'));
+    assert.ok(p.includes('<code>hxxps://t[.]me/abc</code></td><td class="nowrap">Seen on the network</td><td>Medium</td>'));
+    assert.ok(p.includes('<code>only[.]example[.]net</code></td><td class="nowrap">Seen on the network</td><td>Low</td>'));
+    assert.doesNotMatch(p, /10\[\.\]88|visi\[\.\]internal|only\.example\.net|·/);
+  });
+
+  test('a service everyone uses is marked, and left out of the downloads and the count', () => {
+    const [x] = sandboxSamples({ samples: [rec(A, network)] }).samples;
+
+    assert.match(page({ samples: [rec(A, network)] }), /steamcommunity\[\.\]com<\/code><\/td><td class="nowrap">Seen on the network<\/td><td><span class="pill" data-tone="off">Not an indicator<\/span> <span class="muted">a service everyone uses<\/span>/);
+    assert.ok(!indicatorCsv(sampleIndicators(x)).includes('steamcommunity'));
+    const alone = page({ samples: [rec(A, { indicators: [ind('domain', 'www.ipdeny.com', ['network'], 'low', true)] })] });
+
+    assert.ok(alone.includes('www[.]ipdeny[.]com') && alone.includes('Not an indicator'), 'shown when it is all there is');
+    assert.match(page({ samples: [rec(A, { indicators: [ind('domain', 'gangsite.onion', ['network'], 'low', true)] })] }), /a Tor site, listed for reference/);
+  });
+
+  test('a value only read from a configuration is never shown', () => {
+    const got = sandboxSamples({ samples: [rec(A, network)] });
+
+    for (const p of sandboxPages(null, got)) assert.doesNotMatch(String(p.body ?? p.content), /config-only/, p.path);
+  });
+
+  test('downloads carry sources and confidence', () => {
+    const [x] = sandboxSamples({ samples: [rec(A, network)] }).samples;
+    const lines = indicatorCsv(sampleIndicators(x)).trim().split('\r\n');
+
+    assert.ok(lines.includes(`domain,c2.example.net,${A},Vidar,2026-12-20,network;configuration,high`));
+    assert.ok(lines.includes(`ip:port,8.8.4.4:8084,${A},Vidar,2026-12-20,network,medium`));
+    assert.ok(lines.includes(`sha256,${A},${A},Vidar,2026-12-20,,`));
+    const json = JSON.parse(sandboxPages(null, sandboxSamples({ samples: [rec(A, network)] })).find((p) => p.path === 'sandbox/indicators.json').content);
+
+    assert.deepEqual(json.indicators.find((r) => r.value === 'only.example.net'), { type: 'domain', value: 'only.example.net', sha256: A, family: 'Vidar', date: '2026-12-20', sources: ['network'], confidence: 'low' });
+  });
+
+  test('pages build when a field is missing', () => {
+    const old = page({ samples: [rec(A, { ips: ['8.8.4.4'] })] });
+
+    assert.ok(old.includes('<td class="nowrap">Not recorded</td><td>Not rated</td>'));
+    assert.doesNotMatch(old, /id="related"|High: two sources agree/);
+    const part = page({ samples: [rec(A, { ips: ['8.8.4.4'], indicators: [{ type: 'ip', value: '8.8.4.4', sources: ['network'] }, { type: 'domain', value: 'c2.example.net' }, {}] })], groups: [null, {}, { basis: 'operator' }, { basis: 'code', samples: [A] }] });
+
+    assert.ok(part.includes('<td class="nowrap">Seen on the network</td><td>Not rated</td>'));
+    assert.ok(!part.includes('c2[.]example'), 'without a source there is no telling it was seen');
+    assert.match(part, /No other sample here shares a control server/);
+    assert.match(page({ samples: [{ sha256: A, date: '2026-12-20' }], groups: 'x' }), /The sample/);
+  });
+
+  test('related samples: likely the same operator, kept apart from same code only', () => {
+    const doc = {
+      samples: [rec(A), rec(B), rec(C)],
+      groups: [
+        { basis: 'operator', samples: [A, B, 'f'.repeat(64)], families: ['Vidar'], shared: ['the same control server', 'the same encryption key', 'c2.example.net', '8.8.4.4', '9'.repeat(32)] },
+        { basis: 'code', samples: [A, B, C], families: ['Vidar'], shared: ['identical program code'] },
+      ],
+    };
+    const p = page(doc);
+    const [op, code] = p.split('Same code only</h3>');
+
+    assert.ok(op.includes('Likely the same operator</h3>') && op.includes(`href="/sandbox/${B}/"`));
+    assert.ok(op.includes('Links across the group: the same control server and the same encryption key. The code matches too: identical program code.'));
+    assert.ok(!op.split('id="related"')[1].includes(C), 'code alone never reads as the same operator');
+    const codeTable = code.split('</table>')[0];
+
+    assert.ok(codeTable.includes(`href="/sandbox/${C}/"`) && !codeTable.includes(`href="/sandbox/${B}/"`), 'each sample is listed once');
+    assert.doesNotMatch(p, /ffffffffffff|c2\.example\.net|8\.8\.4\.4|99999999|·/, 'no unpublished sample, no shared value');
+    assert.doesNotMatch(page(doc, C), /Likely the same operator/);
+  });
 });

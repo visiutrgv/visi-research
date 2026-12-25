@@ -12,14 +12,15 @@
 //
 // What is public (VISI's decision of 2026-12-19): hashes, verdicts, ATT&CK techniques, signatures,
 // network indicators (defanged on pages, raw only in the downloads), files, registry keys, mutexes
-// and processes. Never the sample itself, screenshots, malware configs or credentials. Samples
+// and processes. Each network indicator says where it was seen and how sure that is, and samples that
+// share a server, a key or code link to each other. Never the sample itself, screenshots, malware configs or credentials. Samples
 // come from MalwareBazaar by abuse.ch, which is credited; VISI does not host them.
 
 import { apDay } from './score.mjs';
 import { day, html, num, plural, raw } from './html.mjs';
 import { articleHero, codeBlock, icon, pageHero, REPORTS, SANDBOX, SANDBOX_LABEL, sheet } from './layout.mjs';
 import { fileGroup, statStrip } from './pages.mjs';
-import { defang, indicatorCount, indicatorCsv, sampleIndicators } from './ti.mjs';
+import { defang, indicatorCount, indicatorCsv, sampleIndicators, sharedServices } from './ti.mjs';
 
 /** A sample's id in its URL: the SHA-256 of the file, lowercase hex. */
 export const isSampleId = (id) => typeof id === 'string' && /^[0-9a-f]{64}$/.test(id);
@@ -133,7 +134,7 @@ export function samplesSection(samples) {
 
   return html`<section class="ti-section" id="samples" aria-labelledby="samples-title">
 <div class="ti-head"><h2 id="samples-title">Samples</h2><span class="label">TLP:CLEAR</span></div>
-<p>Each report shows what one sample did in the lab: the ATT&amp;CK techniques and signatures it matched, where it tried to connect, the files and registry keys it wrote and the processes it started. Indicators on these pages are defanged (hxxp://, [.]); the downloads have the raw values. No samples can be downloaded here.</p>
+<p>Each report shows what one sample did in the lab: the ATT&amp;CK techniques and signatures it matched, where it tried to connect, the files and registry keys it wrote and the processes it started. Indicators on these pages are defanged (hxxp://, [.]); the downloads have the raw values, with each one’s source and confidence. No samples can be downloaded here.</p>
 <p class="downloads-row">${dlLink(`${SANDBOX}indicators.csv`, 'All indicators (CSV)')}${dlLink(`${SANDBOX}indicators.json`, 'All indicators (JSON)')}</p>
 <form class="ti-filters" role="search" data-sb-filters hidden>
 <label class="ti-search"><span class="visually-hidden">Search samples</span>${icon('search', 16)}<input type="search" name="q" placeholder="Search, e.g. a family, a hash or a date" autocomplete="off"></label>
@@ -148,6 +149,50 @@ export function samplesSection(samples) {
 </section>`;
 }
 
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const listed = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs.join(''));
+
+/** Where an indicator came from, in words. */
+const sourceText = (r) => (r.type === 'dropped-sha256' ? 'A file the sample dropped'
+  : r.sources.includes('configuration') ? 'Seen on the network and in the sample’s configuration'
+  : r.sources.includes('network') ? 'Seen on the network' : 'Not recorded');
+
+// An onion site is flagged with the shared services, but it is somebody's own: only the reason differs.
+const notIndicator = (r) => html`<span class="pill" data-tone="off">Not an indicator</span> <span class="muted">${/\.onion$/i.test(r.value) ? 'a Tor site, listed for reference' : 'a service everyone uses'}</span>`;
+
+/** The Network section's table: every indicator with its source and confidence, then the shared services. */
+function indicatorTable(rows, services) {
+  if (!rows.length && !services.length) return '';
+  const row = (r, confidence) => html`<tr><td>${r.type}</td><td class="wrap"><code>${r.type === 'dropped-sha256' ? r.value : defang(r.value)}</code></td><td${r.sources.length > 1 ? '' : raw(' class="nowrap"')}>${sourceText(r)}</td><td>${confidence}</td></tr>`;
+
+  return html`<div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Type</th><th scope="col">Indicator</th><th scope="col">Source</th><th scope="col">Confidence</th></tr></thead><tbody>${rows.map((r) => row(r, r.confidence ? cap(r.confidence) : 'Not rated'))}${services.map((r) => row(r, notIndicator(r)))}</tbody></table></div>
+${rows.some((r) => r.confidence) ? html`<p class="note">High: two sources agree. Medium: the sample tried to reach it during the run. Low: little more than a name it looked up.</p>` : ''}`;
+}
+
+/** Samples related to this one: likely the same operator, kept apart from those that only share code. */
+function relatedSamples(samples, x) {
+  if (!samples.groups) return '';
+  const group = (basis) => {
+    const mine = samples.groups.filter((g) => g.basis === basis && g.samples.includes(x.sha256));
+    const ids = new Set(mine.flatMap((g) => g.samples));
+
+    return { others: samples.samples.filter((s) => s !== x && ids.has(s.sha256)), shared: [...new Set(mine.flatMap((g) => g.shared))] };
+  };
+  const operator = group('operator');
+  const code = group('code');
+  const both = code.others.filter((s) => operator.others.includes(s));
+  const codeOnly = code.others.filter((s) => !both.includes(s));
+  const links = (shared) => (shared.length ? ` Links across the group: ${listed(shared)}.` : '');
+  const table = (list) => html`<div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Date</th><th scope="col">Sample</th><th scope="col">File type</th><th scope="col">Guest</th></tr></thead><tbody>${list.map(
+    (s) => html`<tr><td class="nowrap">${day(s.date)}</td><td class="wrap"><a class="text-link" href="${sampleHref(s.sha256)}">${s.family || 'Unnamed family'}</a> <code>${s.sha256.slice(0, 12)}</code></td><td>${s.fileType}</td><td>${s.guest}</td></tr>`,
+  )}</tbody></table></div>`;
+
+  if (!operator.others.length && !codeOnly.length) return html`<p>No other sample here shares a control server, a key, a campaign or code with this one.</p>`;
+
+  return html`${operator.others.length ? html`<h3 class="sub-head">Likely the same operator</h3><p>These share something one operator usually keeps to itself.${links(operator.shared)}${both.length ? ` ${both.length === operator.others.length ? 'The code matches too' : 'For some, the code matches too'}${code.shared.length ? `: ${listed(code.shared)}` : ''}.` : ''}</p>${table(operator.others)}` : ''}
+${codeOnly.length ? html`<h3 class="sub-head">Same code only</h3><p>The same program or builder, which different people may use, so this does not point to one operator.${links(code.shared)}</p>${table(codeOnly)}` : ''}`;
+}
+
 /** /sandbox/<sha256>/: one sample's report. */
 export function samplePage(samples, x) {
   const all = samples.samples;
@@ -157,6 +202,7 @@ export function samplePage(samples, x) {
   const net = x.network;
   const href = sampleHref(x.sha256);
   const rows = sampleIndicators(x).filter((r) => !['sha256', 'sha1', 'md5'].includes(r.type));
+  const services = sharedServices(x);
   const ttpLink = (id) => html`<a class="text-link" href="${attackUrl(id)}">${id}</a>`;
   const section = (id, title, body) => (body ? html`<section class="panel" id="${id}"><h2 class="section-head">${title}</h2>${body}</section>` : '');
 
@@ -190,11 +236,12 @@ ${x.size !== null ? html`<dt>Size</dt><dd>${plural(x.size, 'byte')}</dd>` : ''}
 <p class="note">Sample from <a class="text-link" href="${x.bazaarUrl}">MalwareBazaar by abuse.ch</a>. VISI does not host the sample or anything it stole. TLP:CLEAR, free to share.</p></section>
 ${section('attack', 'ATT&CK techniques', x.attack.length ? html`<p>${x.attack.map((t, n) => html`${n ? ', ' : ''}${ttpLink(t)}`)}</p>` : '')}
 ${section('signatures', 'Signatures', x.signatures.length ? html`<div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Signature</th><th scope="col">Description</th><th scope="col">Severity</th></tr></thead><tbody>${x.signatures.map((g) => html`<tr><td>${g.name}</td><td class="wrap">${g.description}</td><td>${g.severity ?? ''}</td></tr>`)}</tbody></table></div>` : '')}
-${section('network', 'Network', rows.length || net.http.length || net.dns.length ? html`<p>Where the sample tried to connect. Every connection was answered inside the lab. Shown defanged; the downloads above have the raw values.</p>
-${rows.length ? html`<div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Type</th><th scope="col">Indicator</th></tr></thead><tbody>${rows.map((r) => html`<tr><td>${r.type}</td><td class="wrap"><code>${r.type === 'dropped-sha256' ? r.value : defang(r.value)}</code></td></tr>`)}</tbody></table></div>` : ''}
+${section('network', 'Network', rows.length || services.length || net.http.length || net.dns.length ? html`<p>Where the sample tried to connect. Every connection was answered inside the lab. Shown defanged; the downloads above have the raw values${services.length ? ', without the services marked as not an indicator' : ''}.</p>
+${indicatorTable(rows, services)}
 ${net.http.length ? html`<h3 class="sub-head">HTTP requests</h3>${codeList(net.http.map((h) => `${h.method || 'GET'} ${defang(`http://${h.host}${h.uri}`).slice(7)}`))}` : ''}
 ${net.dns.length ? html`<h3 class="sub-head">DNS lookups</h3>${codeList(net.dns.map((d) => `${d.type || 'A'} ${defang(d.request)}`))}` : ''}
 ${net.contacted.length ? html`<h3 class="sub-head">Contacted</h3>${codeList(net.contacted.map(defang))}` : ''}` : '')}
+${section('related', 'Related samples', relatedSamples(samples, x))}
 ${section('files', 'Files', x.files.dropped.length || x.files.written.length || x.files.deleted.length ? html`${x.files.dropped.length ? html`<h3 class="sub-head">Dropped</h3><div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Size</th><th scope="col">SHA-256</th></tr></thead><tbody>${x.files.dropped.map((f) => html`<tr><td class="wrap">${f.name}</td><td class="wrap">${f.type}</td><td>${f.size !== null ? num(f.size) : ''}</td><td><code>${f.sha256}</code></td></tr>`)}</tbody></table></div>` : ''}
 ${x.files.written.length ? html`<h3 class="sub-head">Written</h3>${codeList(x.files.written)}` : ''}
 ${x.files.deleted.length ? html`<h3 class="sub-head">Deleted</h3>${codeList(x.files.deleted)}` : ''}` : '')}
