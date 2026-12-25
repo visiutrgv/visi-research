@@ -227,21 +227,24 @@
     var sclear = document.querySelector('[data-sb-clear]');
     var sempty = document.querySelector('[data-sb-empty]');
     var sparams = new URLSearchParams(location.search);
-    ['q', 'guest', 'verdict'].forEach(function (name) {
-      if (sparams.has(name) && sform.elements[name]) sform.elements[name].value = sparams.get(name);
+    ['q', 'family', 'guest', 'verdict'].forEach(function (name) {
+      var field = sform.elements[name];
+      if (sparams.has(name) && field) field.value = sparams.get(name);
+      if (field && field.selectedIndex === -1) field.selectedIndex = 0; // a value the list does not have
     });
     var sdraw = function () {
       var words = sform.elements.q.value.toLowerCase().split(/\s+/).filter(Boolean);
+      var family = sform.elements.family.value;
       var guest = sform.elements.guest.value;
       var verdict = sform.elements.verdict.value;
       var n = 0;
       srows.forEach(function (row) {
-        var ok = (!guest || row.dataset.guest === guest) && (!verdict || row.dataset.verdict === verdict) &&
+        var ok = (!family || row.dataset.family === family) && (!guest || row.dataset.guest === guest) && (!verdict || row.dataset.verdict === verdict) &&
           words.every(function (w) { return row.dataset.search.indexOf(w) !== -1; });
         row.hidden = !ok;
         if (ok) n++;
       });
-      var filtered = words.length || guest || verdict;
+      var filtered = words.length || family || guest || verdict;
       scount.textContent = filtered
         ? n + ' of ' + srows.length + (srows.length === 1 ? ' sample matches' : ' samples match')
         : srows.length + (srows.length === 1 ? ' sample' : ' samples') + ', newest first';
@@ -249,6 +252,7 @@
       sempty.hidden = n > 0;
       var next = new URLSearchParams();
       if (words.length) next.set('q', sform.elements.q.value.trim());
+      if (family) next.set('family', family);
       if (guest) next.set('guest', guest);
       if (verdict) next.set('verdict', verdict);
       var query = next.toString();

@@ -20,6 +20,9 @@ export const isSampleId = (id) => typeof id === 'string' && /^[0-9a-f]{64}$/.tes
 /** Where one detonated sample's page lives, or null for an id that is not a SHA-256. */
 export const sampleHref = (id) => (isSampleId(id) ? `${SANDBOX}${id}/` : null);
 
+/** The list of samples, showing one family. */
+export const familyHref = (family) => `${SANDBOX}?family=${encodeURIComponent(family)}#samples`;
+
 export const attackUrl = (id) => {
   const [base, sub] = id.split('.');
 
@@ -312,7 +315,7 @@ export function samplePage(samples, x, ctx = {}) {
     meta: [{ label: 'Sandbox report' }, { label: 'TLP:CLEAR', tone: 'off' }, { icon: 'shield', text: x.guest || x.os }, { icon: 'calendar', text: day(x.date) }],
     title: x.family || 'Unnamed family',
     after: html`<p class="sample-hash">${copyable('sample-sha256', x.sha256, 'SHA-256')}</p>
-${tags.length ? html`<ul class="tags" aria-label="About the file">${tags.map((t) => html`<li class="label" data-tone="off">${t}</li>`)}</ul>` : ''}
+${tags.length || x.family ? html`<ul class="tags" aria-label="About the sample">${x.family ? html`<li><a class="label" href="${familyHref(x.family)}"><span class="visually-hidden">All samples of </span>${x.family}</a></li>` : ''}${tags.map((t) => html`<li class="label" data-tone="off">${t}</li>`)}</ul>` : ''}
 <p class="lede">Detonated ${x.runs === 1 ? 'once' : `${num(x.runs)} times`} in VISI’s sealed lab${x.engine ? ` (${x.engine})` : ''}.</p>
 <div class="btn-row"><a class="btn btn-white" href="${x.bazaarUrl}"><span class="btn-label">The sample on MalwareBazaar</span>${icon('arrow', 14)}</a><a class="btn btn-ghost" href="${SANDBOX}#samples"><span class="btn-label">All samples</span>${icon('search', 14)}</a></div>`,
     media: html`<div class="verdict files-box"><dl class="verdict-list">
