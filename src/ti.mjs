@@ -274,7 +274,6 @@ export function sandboxData(d) {
       detonations: count(w.detonations),
       windows: count(w.windows),
       linux: count(w.linux),
-      contained: count(w.contained),
       families: named(w.families, 'name'),
       techniques: named(w.techniques, 'id', /^T\d{4}(\.\d{3})?$/),
       fileTypes: named(w.file_types, 'type', /^[a-z0-9]{1,10}$/),
@@ -287,7 +286,6 @@ export function sandboxData(d) {
   return {
     weeks,
     runs: weeks.reduce((a, w) => a + w.detonations, 0),
-    contained: weeks.reduce((a, w) => a + w.contained, 0),
     // From the weeks shown, so every number on the strip covers the same weeks.
     families: familyTotals.length,
     familyTotals,
@@ -428,6 +426,80 @@ function indicatorList(list) {
   return { rows: [...rows.values()].slice(0, 200), hidden };
 }
 
+const whole = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : null);
+const shaped = (v, re) => (typeof v === 'string' && re.test(v) ? v : '');
+const rowsOf = (v, cap) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === 'object').slice(0, cap);
+const VERSION_KEYS = ['CompanyName', 'ProductName', 'FileDescription', 'FileVersion', 'OriginalFilename', 'InternalName', 'LegalCopyright'];
+
+/** What the file is, as the sandbox's static reader saw it; every field empty for an export without it. */
+function fileDetails(v) {
+  const d = v && typeof v === 'object' ? v : {};
+  const info = d.version_info && typeof d.version_info === 'object' ? d.version_info : {};
+
+  return {
+    ssdeep: shaped(d.ssdeep, /^\d{1,12}:[A-Za-z0-9+/]{0,64}:[A-Za-z0-9+/]{0,64}$/),
+    tlsh: shaped(d.tlsh, /^T1[0-9A-F]{70}$/),
+    telfhash: shaped(d.telfhash, /^t1[0-9a-f]{70}$/),
+    imphash: hex(d.imphash, 32),
+    type: text(d.type, 300),
+    arch: text(d.arch, 60),
+    entry: shaped(d.entry, /^0x[0-9a-f]{1,16}$/),
+    compiled: shaped(d.compiled, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/),
+    subsystem: text(d.subsystem, 40),
+    linker: shaped(d.linker, /^\d{1,3}\.\d{1,3}$/),
+    linking: shaped(d.linking, /^(?:static|dynamic)$/),
+    interpreter: text(d.interpreter, 200),
+    compiler: texts(d.compiler, 8).map((t) => t.slice(0, 120)),
+    packer: texts(d.packer, 8).map((t) => t.slice(0, 40)),
+    libraries: texts(d.libraries, 60),
+    stripped: typeof d.stripped === 'boolean' ? d.stripped : null,
+    signed: d.signed === true,
+    exports: whole(d.exports),
+    overlay: whole(d.overlay),
+    expectedSize: whole(d.expected_size),
+    sections: rowsOf(d.sections, 40).map((s) => ({ name: text(s.name, 40), size: whole(s.size), virtualSize: whole(s.virtual_size), entropy: typeof s.entropy === 'number' && s.entropy >= 0 && s.entropy <= 8 ? s.entropy : null, flags: shaped(s.flags, /^[rwxa]{0,4}$/) })),
+    sectionsTotal: whole(d.sections_total),
+    imports: rowsOf(d.imports, 60).map((i) => ({ library: text(i.library, 120), count: whole(i.count), names: texts(i.names, 300) })),
+    importsTotal: whole(d.imports_total),
+    version: Object.fromEntries(VERSION_KEYS.map((k) => [k, text(info[k], 200)]).filter(([, t]) => t)),
+  };
+}
+
+const ACTIVITY = [['processes', 'processes'], ['written', 'written'], ['deleted', 'deleted'], ['registry', 'registry_written'], ['mutexes', 'mutexes']];
+
+/**
+ * How many of each the sample made (`totals`), what the guest did by itself (`background`: { count, list })
+ * and which lists the run's record cut short (`cut`). An older export has none of it: its lists are counted.
+ */
+function activity(x) {
+  const own = { processes: x.processes, written: x.files?.written, deleted: x.files?.deleted, registry: x.registry_written, mutexes: x.mutexes };
+  const of = (v, key) => (v && typeof v === 'object' && Object.hasOwn(v, key) ? v[key] : null);
+
+  return {
+    totals: Object.fromEntries(ACTIVITY.map(([k, key]) => [k, whole(of(x.totals, key)) ?? texts(own[k], 1000).length])),
+    background: Object.fromEntries(
+      [...ACTIVITY, ['dropped', 'dropped']].map(([k, key]) => [k, of(x.background, key)])
+        .filter(([, b]) => whole(b?.count))
+        .map(([k, b]) => [k, { count: b.count, list: texts(b.list, 100) }]),
+    ),
+    cut: ACTIVITY.filter(([, key]) => Array.isArray(x.cut) && x.cut.includes(key)).map(([k]) => k),
+  };
+}
+
+/** Who runs an address or registered a domain: Map(value → { asn, owner, country } or { domain, registered, registrar }). */
+function hostFacts(v) {
+  const out = new Map();
+
+  for (const [h, f] of Object.entries(v && typeof v === 'object' && !Array.isArray(v) ? v : {}).slice(0, 5000)) {
+    if (!f || typeof f !== 'object' || !(isIpValue(h) || isDomainValue(h))) continue;
+    out.set(h, isIP(h)
+      ? { asn: whole(f.asn) || null, owner: text(f.owner, 120), country: shaped(f.country, /^[A-Z]{2}$/) }
+      : { domain: isDomainValue(text(f.domain, 253)) ? text(f.domain, 253) : '', registered: DAY.test(String(f.registered)) ? f.registered : '', registrar: text(f.registrar, 120) });
+  }
+
+  return out;
+}
+
 /** One sample from sandbox_samples.json, checked and trimmed to what the pages show; null when it has no sha256 or day. */
 function sample(x) {
   const sha256 = hex(x?.sha256, 64);
@@ -457,7 +529,6 @@ function sample(x) {
     verdictBy: x.verdict_by === 'MalwareBazaar' ? 'MalwareBazaar' : 'sandbox',
     sandboxVerdict: VERDICTS.has(x.sandbox_verdict) ? x.sandbox_verdict : null,
     malscore: typeof x.malscore === 'number' && Number.isFinite(malscore) && malscore >= 0 && malscore <= 10 ? malscore : null,
-    contained: x.contained === true,
     attack: texts(x.attack, 60, (t) => TECH.test(t)),
     signatures: (Array.isArray(x.signatures) ? x.signatures : [])
       .map((g) => ({ name: text(g?.name, 120), description: text(g?.description), severity: Number.isInteger(g?.severity) && g.severity >= 0 && g.severity <= 5 ? g.severity : null }))
@@ -490,9 +561,19 @@ function sample(x) {
     registry: texts(x.registry_written, 100),
     mutexes: texts(x.mutexes, 100),
     processes: texts(x.processes, 40),
+    details: fileDetails(x.details),
+    ...activity(x),
+    // Our rules a test on this sample's own telemetry showed firing.
+    rules: (Array.isArray(x.rules) ? x.rules : [])
+      .filter((r) => /^[a-z0-9_]{3,120}$/.test(String(r?.name)) && Number.isInteger(r.matches) && r.matches > 0)
+      .map((r) => ({ name: r.name, title: text(r.title, 200), matches: r.matches }))
+      .slice(0, 20),
     bazaarUrl: `https://bazaar.abuse.ch/sample/${sha256}/`,
   };
 }
+
+/** The bare address of an ip:port pair. */
+export const addressOf = (s) => s.slice(0, s.lastIndexOf(':')).replace(/^\[|\]$/g, '');
 
 /** The URL without its user:password@ part, or '' when it does not parse. */
 export function noUserinfo(s) {
@@ -549,7 +630,7 @@ export function sandboxSamples(d) {
 
   const shown = samples.slice(0, 500);
 
-  return { generated: text(d.generated, 40), samples: shown, groups: sampleGroups(d.groups, new Set(shown.map((s) => s.sha256))) };
+  return { generated: text(d.generated, 40), samples: shown, groups: sampleGroups(d.groups, new Set(shown.map((s) => s.sha256))), hosts: hostFacts(d.hosts) };
 }
 
 /**
@@ -574,7 +655,8 @@ export function sampleIndicators(s) {
     ...s.network.domains.map((v) => ['domain', v]),
     ...s.network.urls.map((v) => ['url', v]),
     ...listed.map((i) => [i.type, i.value]),
-    ...s.network.contacted.map((v) => ['ip:port', v]),
+    // Not a resolver it only asked for names (kept out of the addresses), nor a service everyone uses.
+    ...s.network.contacted.filter((v) => !(v.endsWith(':53') && !s.network.ips.includes(hostOf(v))) && !s.network.indicators.some((i) => i.shared && i.value === hostOf(v))).map((v) => ['ip:port', v]),
     ...s.files.dropped.filter((f) => f.sha256).map((f) => ['dropped-sha256', f.sha256]),
   ];
   const seen = new Set();

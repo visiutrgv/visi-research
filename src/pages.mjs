@@ -3,6 +3,7 @@
 
 import { day, esc, html, num, plural, raw, safeUrl, when } from './html.mjs';
 import { art } from './art.mjs';
+import { FEEDBACK_NOTE, feedbackLinks } from './feedback.mjs';
 import { arrowBox, articleHero, HOW_WE_TEST, subNav, codeBlock, FEED, HUB, icon, IMAGE, ISSUES, LIBRARY, LOOKALIKES, MAIN, metaLine, pageHero, panel, people, person, pill, REPO, REPORTS, REPORTS_LABEL, sheet, subscribeForm, subscribeHref, tile } from './layout.mjs';
 import { renderMarkdown } from './ti.mjs';
 import { sandboxPointer } from './sandbox.mjs';
@@ -945,10 +946,11 @@ ${panel('Facts', facts)}
 ${panel('CI history', ciStrip(r))}
 ${panel('Upstream', upstreamList(r, site.upstreamChecked))}
 ${panel('Downloads', downloads(r), { id: 'downloads' })}
+${panel('Your feedback', html`${feedbackLinks(r.slug)}<p class="note">${FEEDBACK_NOTE}</p>`, { id: 'feedback' })}
 </aside>`;
 
   const label = status ? (status === 'pass' ? 'passes lab replay' : 'fails lab replay') : 'not run yet';
-  const jump = html`<nav class="jump" aria-label="On this page"><a class="btn btn-ghost btn-jump" href="#evidence">Evidence</a><a class="btn btn-ghost btn-jump" href="#queries">Queries</a><a class="btn btn-ghost btn-jump" href="#downloads">Downloads</a></nav>`;
+  const jump = html`<nav class="jump" aria-label="On this page"><a class="btn btn-ghost btn-jump" href="#evidence">Evidence</a><a class="btn btn-ghost btn-jump" href="#queries">Queries</a><a class="btn btn-ghost btn-jump" href="#downloads">Downloads</a><a class="btn btn-ghost btn-jump" href="#feedback">Feedback</a></nav>`;
 
   return html`${articleHero({
     trail: [['/detections/', 'Detections'], [null, r.slug]],
