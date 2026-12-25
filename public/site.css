@@ -137,7 +137,8 @@ main:focus { outline: none; }
 .strip-item { position: relative; margin: -1px 0 0 -1px; border: 1px solid var(--line); }
 .strip-link { display: flex; align-items: center; gap: 8px; padding: 20px 24px; white-space: nowrap; color: #fff; text-decoration: none; transition: background 0.15s; }
 .strip-link::after { content: ""; position: absolute; inset: 0; }
-@media (min-width: 1280px) { .strip { flex-wrap: nowrap; } .strip-item { flex: 1 1 auto; } .strip-link { justify-content: center; padding: 20px 16px; } }
+@media (min-width: 1280px) { .strip { flex-wrap: nowrap; } .strip-item { flex: 1 1 auto; } .strip-link { justify-content: center; padding: 20px 9px; } }
+@media (min-width: 1400px) { .strip-link { padding: 20px 16px; } }
 .strip-label { border-bottom: 1px solid #fff; line-height: 18px; }
 .strip-item:hover, .strip-link[aria-current] { background: var(--hover); }
 .strip-link[aria-current] .strip-label { color: var(--accent); border-color: var(--accent); }
@@ -449,6 +450,7 @@ mark { background: var(--accent); color: var(--accent-ink); border-radius: 3px; 
 a.feed:hover { background: rgba(255, 255, 255, 0.04); }
 .feed-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; background: #fff; color: var(--accent-ink); }
 a.feed:hover .feed-icon { background: var(--accent); }
+.feed:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .feed strong { display: block; color: #fff; font-weight: 400; font-size: 18px; margin-bottom: 8px; }
 .feed small { display: block; font-size: 14px; line-height: 1.55; color: var(--text-2); }
 .credit { display: flex; gap: 28px; align-items: flex-start; }

@@ -71,7 +71,8 @@ test('the Fuzzing lab page names no target and links to nothing inside the lab',
   assert.doesNotMatch(page.replaceAll('hub.visiutrgv.org', ''), /[a-z0-9-]+\.visiutrgv\.org|\b10\.\d+\.\d+\.\d+/);
   assert.doesNotMatch(page, /aren't public|undisclosed/);
   assert.doesNotMatch(page, /crash #?\d+|CVE-\d/i);
-  for (const m of page.matchAll(/href="([^"]+)"/g)) assert.match(m[1], /^(#|\/|https:\/\/visiutrgv\.org\/)/);
+  // The one hub page allowed is the sign-up in the site's own section links.
+  for (const m of page.replaceAll('href="https://hub.visiutrgv.org/lookalikes"', '').matchAll(/href="([^"]+)"/g)) assert.match(m[1], /^(#|\/|https:\/\/visiutrgv\.org\/)/);
 });
 
 test('the charts cover the stated dates and agree with each other', () => {
