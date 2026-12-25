@@ -9,6 +9,7 @@
 //   /sandbox/indicators.csv|json   every sample's indicators, raw
 //   /sandbox/<sha256>/             one detonated sample's report (samplePage in sample-page.mjs)
 //   /sandbox/<sha256>/indicators.csv|json
+//   /sandbox/<sha256>/screen-N.png  pictures of the guest's screen
 //
 // What is public (VISI's decision of 2026-12-19): hashes, verdicts, ATT&CK techniques, signatures,
 // network indicators (defanged on pages, raw only in the downloads), files, registry keys, mutexes
@@ -21,7 +22,7 @@ import { apDay } from './score.mjs';
 import { day, html, num, plural, raw } from './html.mjs';
 import { icon, pageHero, REPORTS, SANDBOX, SANDBOX_LABEL, sheet } from './layout.mjs';
 import { statStrip } from './pages.mjs';
-import { attackUrl, sampleHref, samplePage, verdictPill, verdictSource } from './sample-page.mjs';
+import { attackUrl, sampleHref, samplePage, screenFile, verdictPill, verdictSource } from './sample-page.mjs';
 import { indicatorCount, indicatorCsv, sampleIndicators } from './ti.mjs';
 
 export { isSampleId, sampleHref, samplePage } from './sample-page.mjs';
@@ -168,6 +169,7 @@ export function sandboxPages(sb, samples = null, ctx = {}) {
         },
         { path: `${dir}indicators.csv`, content: indicatorCsv(rows) },
         { path: `${dir}indicators.json`, content: indicatorJson(samples, rows) },
+        ...x.screens.list.map((p, i) => ({ path: `${dir}${screenFile(i)}`, content: p.data })),
       );
     }
   }
