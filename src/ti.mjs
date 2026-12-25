@@ -392,6 +392,42 @@ export const publicHost = (s) => {
   return !LAB_NAME.test(h);
 };
 
+const isIpValue = (s) => /^[0-9a-f.:]+$/i.test(s) && publicHost(s);
+const isDomainValue = (s) => /^[a-z0-9_.-]+$/i.test(s) && s.includes('.') && publicHost(s);
+// Web and FTP URLs only.
+const isUrlValue = (s) => /^(?:https?|ftp):\/\/\S+$/i.test(s) && publicHost(s);
+const INDICATOR = { ip: isIpValue, domain: isDomainValue, url: isUrlValue };
+const CONFIDENCE = new Set(['high', 'medium', 'low']);
+
+/**
+ * network.indicators: each value with where it came from and how sure that makes it, or empty for an
+ * export from before they had sources. Control servers only read from a malware configuration are
+ * public (VISI's decision of 2026-12-24). `hidden` holds what that does not cover, a ransom site or a
+ * mining pool only read from one: the exporter leaves them out, and this drops any that still get here.
+ */
+function indicatorList(list) {
+  const rows = new Map();
+  const hidden = new Set();
+
+  for (const i of Array.isArray(list) ? list : []) {
+    const type = Object.hasOwn(INDICATOR, i?.type ?? '') ? i.type : '';
+    const raw = text(i?.value);
+
+    if (!type || !INDICATOR[type](raw)) continue;
+    const value = type === 'url' ? noUserinfo(raw) : raw;
+    const sources = ['network', 'configuration'].filter((s) => Array.isArray(i.sources) && i.sources.includes(s));
+
+    if (!value || !sources.length) continue;
+    if (i.shared_service === true && !sources.includes('network')) {
+      hidden.add(`${type} ${value}`);
+      continue;
+    }
+    rows.set(`${type} ${value}`, { type, value, sources, confidence: CONFIDENCE.has(i.confidence) ? i.confidence : null, shared: i.shared_service === true });
+  }
+
+  return { rows: [...rows.values()].slice(0, 200), hidden };
+}
+
 /** One sample from sandbox_samples.json, checked and trimmed to what the pages show; null when it has no sha256 or day. */
 function sample(x) {
   const sha256 = hex(x?.sha256, 64);
@@ -400,6 +436,9 @@ function sample(x) {
   const net = x.network ?? {};
   const files = x.files ?? {};
   const malscore = Number(x.malscore);
+  const { rows: indicators, hidden } = indicatorList(net.indicators);
+  const shared = new Set(indicators.filter((i) => i.shared).map((i) => `${i.type} ${i.value}`));
+  const plain = (type) => (v) => v && !hidden.has(`${type} ${v}`) && !shared.has(`${type} ${v}`);
 
   return {
     sha256,
@@ -425,10 +464,11 @@ function sample(x) {
       .filter((g) => g.name)
       .slice(0, 40),
     network: {
-      ips: texts(net.ips, 200, (s) => /^[0-9a-f.:]+$/i.test(s) && publicHost(s)),
-      domains: texts(net.domains, 200, (s) => /^[a-z0-9_.-]+$/i.test(s) && s.includes('.') && publicHost(s)),
-      // Web and FTP URLs only, with any user:password@ removed: never publish credentials.
-      urls: texts(net.urls, 200, (s) => /^(?:https?|ftp):\/\/\S+$/i.test(s) && publicHost(s)).map(noUserinfo).filter(Boolean),
+      indicators,
+      ips: texts(net.ips, 200, isIpValue).filter(plain('ip')),
+      domains: texts(net.domains, 200, isDomainValue).filter(plain('domain')),
+      // With any user:password@ removed: never publish credentials.
+      urls: texts(net.urls, 200, isUrlValue).map(noUserinfo).filter(plain('url')),
       contacted: texts(net.contacted, 200, (s) => CONTACTED.test(s) && publicHost(s)),
       http: (Array.isArray(net.http) ? net.http : [])
         .map((h) => ({ method: text(h?.method, 10).toUpperCase().replace(/[^A-Z]/g, ''), host: text(h?.host, 255), uri: text(h?.uri) }))
@@ -454,7 +494,6 @@ function sample(x) {
   };
 }
 
-/** The sandbox's per-sample reports, newest first, one per sha256, at most 500; null when there are none. */
 /** The URL without its user:password@ part, or '' when it does not parse. */
 export function noUserinfo(s) {
   try {
@@ -470,6 +509,24 @@ export function noUserinfo(s) {
   }
 }
 
+// What a group shares, said in words. The exporter never sends the value itself; anything shaped like one is dropped.
+const VALUE_LIKE = /[0-9a-f]{16,}|[a-z0-9]\.[a-z0-9]|:\/\//i;
+
+/** The export's groups of related samples, among the samples shown; null when the export has none to give (an older one). */
+function sampleGroups(list, known) {
+  if (!Array.isArray(list)) return null;
+
+  return list
+    .filter((g) => g?.basis === 'operator' || g?.basis === 'code')
+    .map((g) => ({
+      basis: g.basis,
+      samples: [...new Set((Array.isArray(g.samples) ? g.samples : []).map((s) => hex(s, 64)))].filter((s) => known.has(s)),
+      shared: texts(g.shared, 20, (s) => !VALUE_LIKE.test(s)),
+    }))
+    .filter((g) => g.samples.length > 1);
+}
+
+/** The sandbox's per-sample reports, newest first, one per sha256, at most 500, and their groups; null when there are none. */
 export function sandboxSamples(d) {
   if (!d || !Array.isArray(d.samples)) return null;
   const seen = new Set();
@@ -490,11 +547,25 @@ export function sandboxSamples(d) {
   samples.sort((a, b) => b.date.localeCompare(a.date));
   if (!samples.length) return null;
 
-  return { generated: text(d.generated, 40), samples: samples.slice(0, 500) };
+  const shown = samples.slice(0, 500);
+
+  return { generated: text(d.generated, 40), samples: shown, groups: sampleGroups(d.groups, new Set(shown.map((s) => s.sha256))) };
 }
 
-/** A sample's indicators with their raw values, for the downloads: [{ type, value, sha256, family, date }]. */
+/**
+ * A sample's indicators with their raw values, for the downloads: [{ type, value, sha256, family, date,
+ * sources, confidence }]. Services everyone uses are not indicators and are left out (sharedServices).
+ * sources is empty and confidence null for hashes and for an export that did not record them.
+ */
 export function sampleIndicators(s) {
+  const listed = s.network.indicators.filter((i) => !i.shared);
+  const rated = new Map(listed.map((i) => [`${i.type} ${i.value}`, i]));
+  // An address and port the sample connected to was seen on the network, and is as sure as its address.
+  const facts = (type, value) => {
+    const i = rated.get(type === 'ip:port' ? `ip ${hostOf(value)}` : `${type} ${value}`);
+
+    return { sources: type === 'ip:port' ? ['network'] : i?.sources ?? [], confidence: i?.confidence ?? null };
+  };
   const rows = [
     ['sha256', s.sha256],
     ['sha1', s.sha1],
@@ -502,6 +573,7 @@ export function sampleIndicators(s) {
     ...s.network.ips.map((v) => ['ip', v]),
     ...s.network.domains.map((v) => ['domain', v]),
     ...s.network.urls.map((v) => ['url', v]),
+    ...listed.map((i) => [i.type, i.value]),
     ...s.network.contacted.map((v) => ['ip:port', v]),
     ...s.files.dropped.filter((f) => f.sha256).map((f) => ['dropped-sha256', f.sha256]),
   ];
@@ -509,8 +581,11 @@ export function sampleIndicators(s) {
 
   return rows
     .filter(([type, value]) => value && !seen.has(`${type} ${value}`) && seen.add(`${type} ${value}`))
-    .map(([type, value]) => ({ type, value, sha256: s.sha256, family: s.family, date: s.date }));
+    .map(([type, value]) => ({ type, value, sha256: s.sha256, family: s.family, date: s.date, ...facts(type, value) }));
 }
+
+/** What a sample looked up or used that everyone uses (Telegram, Steam): shown on its page, never an indicator. */
+export const sharedServices = (s) => s.network.indicators.filter((i) => i.shared);
 
 /** What a sample did on the network, counted for the index table (its own hashes are not counted). */
 export const indicatorCount = (s) => sampleIndicators(s).filter((r) => !['sha256', 'sha1', 'md5'].includes(r.type)).length;
@@ -524,8 +599,8 @@ export function csvCell(v) {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-/** Indicator rows as CSV with a header line. */
-export const indicatorCsv = (rows) => `type,value,sha256,family,date\r\n${rows.map((r) => [r.type, r.value, r.sha256, r.family, r.date].map(csvCell).join(',')).join('\r\n')}${rows.length ? '\r\n' : ''}`;
+/** Indicator rows as CSV with a header line; two sources are written "network;configuration". */
+export const indicatorCsv = (rows) => `type,value,sha256,family,date,sources,confidence\r\n${rows.map((r) => [r.type, r.value, r.sha256, r.family, r.date, r.sources.join(';'), r.confidence].map(csvCell).join(',')).join('\r\n')}${rows.length ? '\r\n' : ''}`;
 
 /** An indicator made safe to show: hxxp:// for URLs, [.] for the dots in a host, so nobody clicks it by accident. */
 export function defang(value) {
