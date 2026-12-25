@@ -3,7 +3,7 @@
 
 import { day, esc, html, num, plural, raw, safeUrl, when } from './html.mjs';
 import { art } from './art.mjs';
-import { arrowBox, articleHero, HOW_WE_TEST, subNav, codeBlock, FEED, HUB, icon, IMAGE, ISSUES, LIBRARY, MAIN, metaLine, pageHero, panel, people, person, pill, REPO, REPORTS, REPORTS_LABEL, sheet, subscribeForm, subscribeHref, tile } from './layout.mjs';
+import { arrowBox, articleHero, HOW_WE_TEST, subNav, codeBlock, FEED, HUB, icon, IMAGE, ISSUES, LIBRARY, LOOKALIKES, MAIN, metaLine, pageHero, panel, people, person, pill, REPO, REPORTS, REPORTS_LABEL, sheet, subscribeForm, subscribeHref, tile } from './layout.mjs';
 import { renderMarkdown } from './ti.mjs';
 import { sandboxPointer } from './sandbox.mjs';
 import { evidenceFiles, sigmaAuthors } from './load.mjs';
@@ -1276,6 +1276,7 @@ export function tiPage(ti) {
 <div class="feed"><span class="feed-icon">${icon('file', 18)}</span><span><strong>CSV, STIX 2.1 and SentinelOne</strong><small>Every indicator a digest counts, for spreadsheets, SIEM lookups and threat intelligence platforms, plus files ready for SentinelOne's IOC import. SentinelOne takes up to 1 MB per upload, so a busy day comes in numbered parts: upload each one. Linked on each digest, kept for the last 30.</small></span></div>
 <a class="feed" href="#score"><span class="feed-icon">${icon('grid', 18)}</span><span><strong>VISI score</strong><small>Our 0 to 100 rating, in the PDF and every download: how it is worked out, and which version each digest used.</small></span></a>
 <a class="feed" href="${HUB}/feed"><span class="feed-icon">${icon('shield', 18)}</span><span><strong>TAXII 2.1 and firewall blocklists</strong><small>Pull the indicators into your SIEM, threat intelligence platform or firewall automatically. Free with an API key.</small></span></a>
+<a class="feed" href="${LOOKALIKES}"><span class="feed-icon">${icon('mail', 18)}</span><span><strong>Lookalike domain alerts</strong><small>An email when somebody registers a domain that imitates your organization's. Free, for any organization.</small></span></a>
 </div>
 </section>
 ${scoreSection(score, latest?.date)}`;

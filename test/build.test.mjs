@@ -197,7 +197,9 @@ describe('full build from fixtures', () => {
 
     assert.ok(home.includes('Threat research and detections from the Rio Grande Valley'));
     assert.ok(!/utrgv/i.test(home.replaceAll('visiutrgv', '')), 'VISI is not part of any university');
-    assert.deepEqual([...home.matchAll(/<span class="strip-label">([^<]+)<\/span>/g)].map((m) => m[1]), ['Detections', 'Reports and feeds', 'Malware sandbox', 'Fuzzing lab', 'How we test']);
+    assert.deepEqual([...home.matchAll(/<span class="strip-label">([^<]+)<\/span>/g)].map((m) => m[1]), ['Detections', 'Reports and feeds', 'Malware sandbox', 'Fuzzing lab', 'Lookalike alerts', 'How we test']);
+    assert.ok(home.includes('<a class="strip-link" href="https://hub.visiutrgv.org/lookalikes">'));
+    assert.ok(read(out, 'reports/index.html').includes('<a class="feed" href="https://hub.visiutrgv.org/lookalikes">'));
     // Browse detections is the primary action; the digest and Subscribe sit beside it.
     assert.ok(/<a class="btn btn-white" href="\/detections\/"><span class="btn-label">Browse detections<\/span>/.test(home));
     assert.ok(home.includes('href="/reports/digests/2026-12-15/"><span class="btn-label">Read the latest digest</span>'));
@@ -958,8 +960,8 @@ describe('intel pages from the fixture', () => {
 
   test('the Sections nav: order and labels', () => {
     const labels = (page) => [...page.matchAll(/<span class="strip-label">([^<]*)<\/span>/g)].map((m) => m[1]);
-    const menu = (page) => [...page.slice(page.indexOf('<div class="menu-panel">')).matchAll(/<a class="menu-link"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]).slice(0, 5);
-    const order = ['Detections', 'Reports and feeds', 'Threat library', 'Fuzzing lab', 'How we test'];
+    const menu = (page) => [...page.slice(page.indexOf('<div class="menu-panel">')).matchAll(/<a class="menu-link"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]).slice(0, 6);
+    const order = ['Detections', 'Reports and feeds', 'Threat library', 'Fuzzing lab', 'Lookalike alerts', 'How we test'];
 
     assert.deepEqual(labels(read(out, 'index.html')), order);
     assert.deepEqual(menu(read(out, 'library/kev/index.html')), order);
@@ -1164,6 +1166,7 @@ describe('intel options', () => {
     assert.ok(!existsSync(join(out, 'intel')));
     assert.ok(!home.includes('href="/library/"'));
     for (const [, href] of home.matchAll(/<a class="strip-link"[^>]* href="([^"#]*)/g)) {
+      if (href === 'https://hub.visiutrgv.org/lookalikes') continue; // the hub's page
       assert.ok(existsSync(join(out, href, 'index.html')), `strip link ${href} has no page`);
     }
   });
