@@ -533,7 +533,6 @@ a.feed:hover .feed-icon { background: var(--accent); }
 .sample .subnav { margin: 28px 0 20px; }
 .sample .tab-panel[role] { scroll-margin-top: 60px; }
 .sample .tab-panel + .tab-panel:not([role]) { border-top: 1px solid var(--line); }
-.sample .item-nav { margin-top: 28px; }
 .tab-intro { margin: 8px 0 0; max-width: 1000px; }
 .tab-note { margin: 8px 0 20px; }
 .subnav-link[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }

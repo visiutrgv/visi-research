@@ -26,7 +26,6 @@ export const attackUrl = (id) => {
   return `https://attack.mitre.org/techniques/${base}/${sub ? `${sub}/` : ''}`;
 };
 
-export const sampleName = (x) => `${x.family || 'Unnamed family'} ${x.fileType ? `${x.fileType} ` : ''}${x.sha256.slice(0, 12)}`;
 const VERDICT_TONE = { malicious: 'bad', suspicious: 'wait', clean: 'ok', unknown: 'off' };
 const byBazaar = (x) => x.verdictBy === 'MalwareBazaar';
 // A verdict from MalwareBazaar's listing carries no score of ours: the score is the sandbox's, shown beside it.
@@ -298,10 +297,6 @@ function counts(x, ctx) {
 
 /** /sandbox/<sha256>/: one sample's report. `ctx`: the site's rules and techName(id), when it has them. */
 export function samplePage(samples, x, ctx = {}) {
-  const list = samples.samples;
-  const i = list.indexOf(x);
-  const newer = i > 0 ? list[i - 1] : null;
-  const older = i >= 0 && i < list.length - 1 ? list[i + 1] : null;
   const href = sampleHref(x.sha256);
   const d = x.details;
   const tags = [x.fileType, d.arch.split(',')[0], ...d.compiler.slice(0, 2), ...d.packer.slice(0, 2), d.stripped ? 'stripped' : '', d.signed ? 'signed' : ''].filter(Boolean);
@@ -334,6 +329,5 @@ ${sheet(html`<div class="sample">${counts(x, ctx)}
 <nav class="subnav" aria-label="Report sections" data-tabs>${tabs.map(([id, label]) => html`<a class="subnav-link" href="#${id}">${label}</a>`)}</nav>
 ${tabs.map(([id, label, body]) => html`<section class="tab-panel" id="${id}" aria-label="${label}"><p class="label tab-title">${label}</p>${body}</section>`)}
 <p class="note">Sample from <a class="text-link" href="${x.bazaarUrl}">MalwareBazaar by abuse.ch</a>. VISI does not host the sample or anything it stole. TLP:CLEAR, free to share.</p>
-<nav class="item-nav" aria-label="Other samples">${newer ? html`<a class="btn btn-ghost" href="${sampleHref(newer.sha256)}"><span class="btn-label">Newer: ${sampleName(newer)}</span></a>` : ''}${older ? html`<a class="btn btn-ghost" href="${sampleHref(older.sha256)}"><span class="btn-label">Older: ${sampleName(older)}</span></a>` : ''}<a class="btn btn-ghost" href="${SANDBOX}#samples">${icon('search', 14)}<span class="btn-label">All samples</span></a></nav>
 </div>`)}`;
 }
