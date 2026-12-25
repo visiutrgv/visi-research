@@ -3,7 +3,7 @@
 //   Detection   our rules that fired on this sample's telemetry, verdicts, the sandbox's signatures
 //   Details     what the file is: hashes, type, compiler, sections, imports
 //   Relations   addresses (network owner, country), domains (registration), URLs, dropped files, related samples
-//   Behavior    ATT&CK techniques, requests, processes, files, registry keys and mutexes
+//   Behavior    pictures of the screen, ATT&CK techniques, requests, processes, files, registry keys and mutexes
 //
 // The tabs are plain links to sections until site.js turns them into tabs, so the page reads whole without it.
 // What Windows does by itself while a sample runs is counted and folded away under what the sample did.
@@ -247,11 +247,24 @@ ${x.cut.includes(kind) ? html`<p class="note">There were more: the run’s recor
 ${folded(x, kind)}`, total(x, kind));
 }
 
+/** The path of picture `i` in a sample's folder. */
+export const screenFile = (i) => `screen-${i + 1}.png`;
+
+/** Pictures of the guest's screen while it ran. Linux samples run without a desktop, so they have none. */
+function screenshots(x) {
+  const { list, changed } = x.screens;
+  const alt = (i) => (changed ? `The ${x.guest || 'guest'} screen while the sample ran, picture ${i + 1} of ${list.length}` : `The ${x.guest || 'guest'} desktop while the sample ran, with no new window`);
+
+  return list.length ? html`${changed ? '' : html`<p class="muted">Nothing new showed on the screen while it ran.</p>`}
+<ul class="screens">${list.map((p, i) => html`<li><a href="${sampleHref(x.sha256)}${screenFile(i)}"><img src="${sampleHref(x.sha256)}${screenFile(i)}" width="${p.width}" height="${p.height}" alt="${alt(i)}" loading="lazy" decoding="async"></a></li>`)}</ul>` : '';
+}
+
 function behaviorTab(x, ctx) {
   const net = x.network;
   const name = ctx.techName ?? (() => '');
 
-  const body = html`${block('attack', 'ATT&CK techniques', x.attack.length ? html`<ul class="chip-list">${x.attack.map((id) => html`<li><a class="text-link" href="${attackUrl(id)}">${id}</a>${name(id) ? html` <span class="muted">${name(id)}</span>` : ''}</li>`)}</ul>` : '', x.attack.length)}
+  const body = html`${block('screens', 'Screenshots', screenshots(x), x.screens.changed ? x.screens.list.length : null)}
+${block('attack', 'ATT&CK techniques', x.attack.length ? html`<ul class="chip-list">${x.attack.map((id) => html`<li><a class="text-link" href="${attackUrl(id)}">${id}</a>${name(id) ? html` <span class="muted">${name(id)}</span>` : ''}</li>`)}</ul>` : '', x.attack.length)}
 ${block('http', 'HTTP requests', codeList(net.http.map((h) => `${h.method || 'GET'} ${defang(`http://${h.host}${h.uri}`).slice(7)}`), 'Copy defanged'), net.http.length)}
 ${block('dns', 'DNS lookups', codeList(net.dns.map((d) => `${d.type || 'A'} ${defang(d.request)}`), 'Copy defanged'), net.dns.length)}
 ${activity(x, 'processes', 'processes', 'Processes', x.processes)}
@@ -271,6 +284,7 @@ function counts(x, ctx) {
     ['Signatures', num(x.signatures.length), 'signatures'],
     ['Techniques', num(x.attack.length), 'attack'],
     ['Hosts and URLs', num(net), 'relations'],
+    ...(x.screens.list.length ? [['Screenshots', num(x.screens.changed ? x.screens.list.length : 1), 'screens']] : []),
     ['Dropped files', num(x.files.dropped.length), 'dropped'],
     ['Processes', total(x, 'processes'), 'processes'],
     ['Files written', total(x, 'written'), 'files'],
