@@ -27,7 +27,7 @@ describe('sandbox sample reports', () => {
     assert.equal(a.family, 'VShell');
     assert.equal(e.family, 'scriptVidar');
     assert.equal(e.verdict, 'unknown');
-    assert.deepEqual([a.verdictBy, a.sandboxVerdict, e.verdictBy, e.sandboxVerdict], ['sandbox', null, 'MalwareBazaar', 'clean']);
+    assert.deepEqual([a.verdictBy, a.sandboxVerdict, e.verdictBy, e.sandboxVerdict], ['sandbox', null, 'MalwareBazaar', null], 'a run never shows that a file is clean');
     assert.equal(a.malscore, 7.5);
     assert.equal(e.malscore, null);
     assert.deepEqual(a.attack, ['T1055', 'T1547.001']);
@@ -158,10 +158,9 @@ describe('sandbox sample reports', () => {
       assert.ok(read(out, `sandbox/${A}/index.html`).includes('aria-current="page" href="/research/sandbox/"'), 'in the sandbox section');
       assert.ok(!read(out, 'sitemap.xml').includes('indicators.csv'), 'downloads are not pages');
       const ePage = read(out, `sandbox/${E}/index.html`);
-      assert.match(ePage, /<span class="muted">per MalwareBazaar<\/span>/);
-      assert.match(ePage, /<dt>Sandbox alone<\/dt><dd>clean<\/dd>/);
+      assert.match(ePage, /<dt>Our verdict<\/dt><dd><span class="pill" data-tone="off">unknown<\/span><\/dd>\s*<dt>MalwareBazaar<\/dt><dd>lists it as malware<\/dd>/);
       assert.match(ePage, /<td>MalwareBazaar<\/td><td><span class="pill" data-tone="bad">malicious<\/span><\/td><td class="wrap">Lists it/);
-      assert.doesNotMatch(read(out, `sandbox/${A}/index.html`), /per MalwareBazaar/, 'the sandbox\'s own verdict has no note');
+      assert.match(read(out, 'sandbox/index.html'), /data-verdict="malicious"[\s\S]*data-verdict="unknown"/, 'the list shows and filters our own verdict');
     });
 
     test('without the samples file: the weekly overview only', () => {
@@ -426,6 +425,20 @@ describe('a report says no more than the run showed', () => {
     assert.ok(p.includes('Lists it as malware.') && !p.includes('Lists it as X'), 'the family may be our own reading');
     assert.ok(p.includes('The run recorded no score'));
     assert.ok(!p.includes('1[.]1[.]1[.]1'), 'asking a resolver is not contacting a host');
+  });
+
+  test('our own verdict and its reasons stand apart from MalwareBazaar\'s listing', () => {
+    const p = bare({ verdict: 'malicious', verdict_by: 'MalwareBazaar', sandbox_verdict: 'unknown', malscore: 2.5, assessment: { result: 'did_not_run', ran: false, why: 'Linux could not <start> the file.', reasons: ['The file is packed', 3, ''] } });
+
+    assert.match(p, /<dt>Our verdict<\/dt><dd><span class="pill" data-tone="off">did not run<\/span> <a [^>]*href="#verdicts">Why<\/a><\/dd>\s*<dt>MalwareBazaar<\/dt><dd>lists it as malware<\/dd>/);
+    assert.ok(p.includes('Linux could not &lt;start&gt; the file.<ul><li>The file is packed</li><li>3</li></ul>'));
+    assert.ok(p.includes('MalwareBazaar’s listing is not part of it. CAPE’s own score was 2.5 of 10.'));
+    assert.match(bare({ sandbox_verdict: 'malicious', assessment: { result: 'malicious', why: 'x' } }), /data-tone="bad">malicious<\/span> <a/);
+    for (const assessment of [null, 'x', { result: 'clean' }, { result: 'constructor' }, { result: ['malicious'] }]) {
+      const old = bare({ verdict: 'malicious', verdict_by: 'MalwareBazaar', sandbox_verdict: 'suspicious', assessment });
+
+      assert.match(old, /<dt>Our verdict<\/dt><dd><span class="pill" data-tone="wait">suspicious<\/span><\/dd>/, 'a run from before it gave reasons');
+    }
   });
 
   test('a rule this site does not publish is not counted, and a count without a list still has its section', () => {

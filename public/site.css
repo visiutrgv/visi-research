@@ -399,6 +399,7 @@ mark { background: var(--accent); color: var(--accent-ink); border-radius: 3px; 
 .verdict-list dd { margin: 0; color: #fff; }
 .verdict-list a.m-sub { display: inline; margin-left: 6px; }
 .verdict-list a.verdict-link { display: block; margin: 4px 0 0; }
+#verdicts td ul { margin: 8px 0 0; padding-left: 18px; }
 .jump { display: flex; flex-wrap: wrap; gap: 8px; }
 .btn-jump { min-height: 34px; padding: 6px 14px; font-size: 14px; }
 .query + .query { margin-top: 36px; padding-top: 28px; border-top: 1px solid var(--line-soft); }
