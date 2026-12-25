@@ -234,6 +234,7 @@ export function loadTi(dir) {
   if (existsSync(samplesPath)) {
     try {
       samples = sandboxSamples(JSON.parse(readFileSync(samplesPath, 'utf8')));
+      for (const x of samples?.samples ?? []) loadScreens(x, join(root, '_data', 'sandbox_screens'));
       if (!samples) warnings.push(`--ti: ${samplesPath} has no usable samples; leaving the sandbox reports out`);
     } catch (e) {
       warnings.push(`--ti: ${samplesPath} is not valid JSON (${e.message}); leaving the sandbox reports out`);
@@ -512,6 +513,17 @@ function hostFacts(v) {
   return out;
 }
 
+/** The pictures of the guest's screen that a report lists and that are there as PNG files, with their real size. */
+function loadScreens(x, dir) {
+  x.screens.list = x.screens.list.flatMap((p) => {
+    const path = join(dir, p.file);
+    const data = existsSync(path) ? readFileSync(path) : Buffer.alloc(0);
+
+    if (data.length < 33 || data.length > 1024 * 1024 || data.subarray(0, 8).toString('latin1') !== '\x89PNG\r\n\x1a\n') return [];
+    return [{ ...p, width: data.readUInt32BE(16), height: data.readUInt32BE(20), data }];
+  });
+}
+
 /** One sample from sandbox_samples.json, checked and trimmed to what the pages show; null when it has no sha256 or day. */
 function sample(x) {
   const sha256 = hex(x?.sha256, 64);
@@ -574,6 +586,13 @@ function sample(x) {
     registry: texts(x.registry_written, 100),
     mutexes: texts(x.mutexes, 100),
     processes: texts(x.processes, 40),
+    screens: {
+      changed: x.screens?.changed === true,
+      list: (Array.isArray(x.screens?.list) ? x.screens.list : [])
+        .filter((p) => /^[0-9a-f]{64}-\d{1,2}\.png$/.test(String(p?.file)) && p.file.startsWith(sha256))
+        .map((p) => ({ file: p.file }))
+        .slice(0, 12),
+    },
     details: fileDetails(x.details),
     ...activity(x),
     // Our rules a test on this sample's own telemetry showed firing.

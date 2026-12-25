@@ -411,6 +411,33 @@ describe('a report with file details, background activity and network owners', (
   });
 });
 
+test('pictures of the screen: only a sample’s own PNG files, copied beside its report', () => {
+  const dir = mkdtempSync(join(tmp, 'screens-'));
+  const data = join(dir, 'jekyll', '_data');
+  const png = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.from([0, 0, 0, 13]), Buffer.from('IHDR'), Buffer.from([0, 0, 5, 0, 0, 0, 3, 32]), Buffer.alloc(20)]);
+  const list = [`${A}-1.png`, `${A}-2.png`, `${E}-1.png`, `../${A}-1.png`, `${A}-3.png`].map((file) => ({ file }));
+
+  mkdirSync(join(data, 'sandbox_screens'), { recursive: true });
+  writeFileSync(join(data, 'sandbox_screens', `${A}-1.png`), png);
+  writeFileSync(join(data, 'sandbox_screens', `${A}-2.png`), '<svg onload=alert(1)>');
+  writeFileSync(join(data, 'sandbox_screens', `${E}-1.png`), png);
+  writeFileSync(join(data, 'sandbox_samples.json'), JSON.stringify({ samples: [
+    { sha256: A, date: '2026-12-26', os: 'windows', guest: 'Windows 11', screens: { changed: true, list } },
+    { sha256: E, date: '2026-12-25', os: 'windows', guest: 'Windows 11', screens: { changed: false, list: [{ file: `${E}-1.png` }] } },
+    { sha256: 'c'.repeat(64), date: '2026-12-24', os: 'linux' }] }));
+  const { samples } = loadTi(dir);
+  const [a, e, c] = samples.samples.map((x) => String(samplePage(samples, x)));
+
+  assert.equal(a.match(/<img src="\/sandbox\/a{64}\/screen-\d\.png" width="1280" height="800"/g).length, 1);
+  assert.match(a, /<a href="#screens"><strong>1<\/strong> Screenshots<\/a>/);
+  assert.match(e, /Nothing new showed on the screen/);
+  assert.doesNotMatch(c, /Screenshots/);
+  const files = sandboxPages(null, samples).filter((p) => p.path.endsWith('.png'));
+
+  assert.deepEqual(files.map((p) => p.path), [`sandbox/${A}/screen-1.png`, `sandbox/${E}/screen-1.png`]);
+  assert.ok(files[0].content.equals(png));
+});
+
 describe('a report says no more than the run showed', () => {
   const bare = (over) => {
     const got = sandboxSamples({ samples: [{ sha256: A, date: '2026-12-24', contained: true, family: 'X', os: 'windows', engine: 'CAPEv2', ...over }] });
