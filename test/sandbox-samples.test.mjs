@@ -439,7 +439,7 @@ test('pictures of the screen: only a sample’s own PNG files, copied beside its
 
   assert.equal(a.match(/<img src="\/sandbox\/a{64}\/screen-\d\.png" width="1280" height="800"/g).length, 1);
   assert.match(a, /<a href="#screens"><strong>1<\/strong> Screenshots<\/a>/);
-  assert.match(e, /Nothing new showed on the screen/);
+  assert.match(e, /Nothing new showed in the pictures taken while it ran/);
   assert.doesNotMatch(c, /Screenshots/);
   const files = sandboxPages(null, samples).filter((p) => p.path.endsWith('.png'));
 

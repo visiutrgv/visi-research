@@ -261,7 +261,7 @@ function screenshots(x) {
   const { list, changed } = x.screens;
   const alt = (i) => (changed ? `The ${x.guest || 'guest'} screen while the sample ran, picture ${i + 1} of ${list.length}` : `The ${x.guest || 'guest'} desktop while the sample ran, with no new window`);
 
-  return list.length ? html`${changed ? '' : html`<p class="muted">Nothing new showed on the screen while it ran.</p>`}
+  return list.length ? html`${changed ? '' : html`<p class="muted">Nothing new showed in the pictures taken while it ran.</p>`}
 <ul class="screens">${list.map((p, i) => html`<li><a href="${sampleHref(x.sha256)}${screenFile(i)}"><img src="${sampleHref(x.sha256)}${screenFile(i)}" width="${p.width}" height="${p.height}" alt="${alt(i)}" loading="lazy" decoding="async"></a></li>`)}</ul>` : '';
 }
 
