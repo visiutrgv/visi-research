@@ -80,6 +80,54 @@ function readJsonList(path, warnings) {
   }
 }
 
+const unesc = (s) => s.replace(/&(amp|lt|gt|quot|#39);/g, (_, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[e]);
+
+/**
+ * What the day's email has and the list entry doesn't: { trend, actions: [{ what, text }],
+ * indicators: [{ value, tag, score }], prioritized }. mail is ioc-digest-<date>.email.json, written
+ * by the same worker (ctimail.mjs in visi-dashboard). The words come from its text version; the
+ * tags and scores are only in its HTML table, and are used only when every row matches the text.
+ * Null when there is nothing to show.
+ */
+export function digestDetails(mail) {
+  if (typeof mail?.text !== 'string') return null;
+
+  const text = mail.text.replace(/\r/g, '');
+  const items = (heading) => {
+    const m = new RegExp(`^${heading}[^\\n]*\\n((?:- [^\\n]*(?:\\n|$))+)`, 'm').exec(text);
+
+    return m ? { heading: m[0].split('\n')[0], list: m[1].trimEnd().split('\n').map((l) => l.slice(2).trim()).filter(Boolean) } : { heading: '', list: [] };
+  };
+  const actions = items('RECOMMENDED ACTIONS').list.map((l) => {
+    const m = /^([^.]{1,60})\. (.+)$/.exec(l);
+
+    return m ? { what: m[1], text: m[2] } : { what: null, text: l };
+  });
+  const top = items('HIGHLIGHTED (?:INDICATORS|URLS)');
+  const rows = [...String(mail.html ?? '').matchAll(/word-break:break-all">([^<]+)<\/span><\/td><td[^>]*>([^<]*)<\/td><td[^>]*>([^<]*)<\/td>/g)].map((m) => m.slice(1).map(unesc));
+  const matched = rows.length === top.list.length && top.list.every((v, i) => v === rows[i][0]);
+  const indicators = top.list.map((value, i) => ({ value, tag: (matched && rows[i][1]) || null, score: matched ? num(rows[i][2]) : null }));
+  const trend = /That[\u2019']s ([^\n]*?(?:previous digest|seven-day average))\./.exec(text)?.[1] ?? null;
+
+  if (!actions.length && !indicators.length && !trend) return null;
+
+  return { trend, actions, indicators, prioritized: num(/ OF THE (\d+) PRIORITIZED/.exec(top.heading)?.[1]) };
+}
+
+/** The day's email file, or null: digests from before Dec. 2, 2026 have none. */
+function readDetails(root, date, warnings) {
+  const path = join(root, 'assets', 'threat-intel', `ioc-digest-${date}.email.json`);
+
+  if (!existsSync(path)) return null;
+  try {
+    return digestDetails(JSON.parse(readFileSync(path, 'utf8')));
+  } catch (e) {
+    warnings.push(`--ti: ${path} is not JSON (${e.message})`);
+
+    return null;
+  }
+}
+
 function digest(d) {
   const date = isoDay(d.date);
 
@@ -159,6 +207,9 @@ export function loadTi(dir) {
 
   const byDate = (a, b) => b.date.localeCompare(a.date);
   const digests = readJsonList(join(root, '_data', 'ioc_digests.json'), warnings).map(digest).filter(Boolean).sort(byDate);
+
+  for (const d of digests) d.details = readDetails(root, d.date, warnings);
+
   const weeks = readJsonList(join(root, '_data', 'weekly_reports.json'), warnings).map(weekly).filter(Boolean).sort(byDate);
   const reports = [];
   const postsDir = join(root, '_posts');

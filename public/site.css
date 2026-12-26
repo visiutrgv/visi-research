@@ -523,6 +523,11 @@ a.feed:hover .feed-icon { background: var(--accent); }
 .file-group .plain { flex-direction: row; flex-wrap: wrap; gap: 8px; }
 .ti-item { max-width: 860px; }
 .ti-item .prose p + p { margin-top: 12px; }
+.ti-item td.mono { overflow-wrap: anywhere; min-width: 140px; }
+.files-box h2.kicker { font-weight: 400; }
+.actions { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.actions strong { color: #fff; }
+.rule-grid + .item-nav { margin-top: 40px; }
 .sample .panel { padding: 28px 0; }
 .sample .section-head { margin-bottom: 16px; }
 .sample .tab-title + .panel, .sample .tab-title + .split-2 > .panel { border-top: 0; padding-top: 8px; }
