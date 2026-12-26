@@ -22,7 +22,7 @@ import { apDay } from './score.mjs';
 import { day, html, num, plural, raw } from './html.mjs';
 import { icon, pageHero, REPORTS, SANDBOX, SANDBOX_LABEL, sheet } from './layout.mjs';
 import { statStrip } from './pages.mjs';
-import { attackUrl, ownPill, ownVerdict, sampleHref, samplePage, screenFile } from './sample-page.mjs';
+import { attackUrl, familyHref, ownPill, ownVerdict, sampleHref, samplePage, screenFile } from './sample-page.mjs';
 import { indicatorCount, indicatorCsv, sampleIndicators } from './ti.mjs';
 
 export { isSampleId, sampleHref, samplePage } from './sample-page.mjs';
@@ -84,7 +84,7 @@ ${sb?.familyTotals.length ? html`<section class="ti-section" id="families" aria-
 <div class="ti-head"><h2 id="families-title">Families</h2></div>
 <p>The malware families detonated since ${apDay(sandboxSince(sb))}, by number of samples, as MalwareBazaar tags them.</p>
 <div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Family</th><th scope="col">Samples</th><th scope="col">Weeks seen</th></tr></thead><tbody>${sb.familyTotals.map(
-  (f) => html`<tr><td>${f.name}</td><td>${num(f.count)}</td><td>${num(f.weeks)}</td></tr>`,
+  (f) => html`<tr><td>${samples?.samples.some((x) => x.family === f.name) ? html`<a class="text-link" href="${familyHref(f.name)}">${f.name}</a>` : f.name}</td><td>${num(f.count)}</td><td>${num(f.weeks)}</td></tr>`,
 )}</tbody></table></div>
 </section>` : ''}
 ${sb?.techniqueTotals.length ? html`<section class="ti-section" id="techniques" aria-labelledby="techniques-title">
@@ -115,6 +115,11 @@ const dlLink = (href, text) => html`<a class="dl" href="${href}" download>${icon
 export function samplesSection(samples) {
   const list = samples.samples;
   const guests = [...new Set(list.map((x) => x.guest).filter(Boolean))].sort();
+  // Every hash is its own sample. Families are counted as named: two names that may be one family stay two.
+  const families = new Map();
+
+  for (const { family } of list) if (family) families.set(family, (families.get(family) ?? 0) + 1);
+  const byCount = [...families].sort(([a, m], [b, n]) => n - m || a.localeCompare(b));
 
   return html`<section class="ti-section" id="samples" aria-labelledby="samples-title">
 <div class="ti-head"><h2 id="samples-title">Samples</h2><span class="label">TLP:CLEAR</span></div>
@@ -122,12 +127,13 @@ export function samplesSection(samples) {
 <p class="downloads-row">${dlLink(`${SANDBOX}indicators.csv`, 'All indicators (CSV)')}${dlLink(`${SANDBOX}indicators.json`, 'All indicators (JSON)')}</p>
 <form class="ti-filters" role="search" data-sb-filters hidden>
 <label class="ti-search"><span class="visually-hidden">Search samples</span>${icon('search', 16)}<input type="search" name="q" placeholder="Search, e.g. a family, a hash or a date" autocomplete="off"></label>
+<label><span class="visually-hidden">Family</span><select name="family"><option value="">All families</option>${byCount.map(([f, n]) => html`<option value="${f}">${f} (${num(n)})</option>`)}</select></label>
 <label><span class="visually-hidden">Guest</span><select name="guest"><option value="">All guests</option>${guests.map((g) => html`<option value="${g}">${g}</option>`)}</select></label>
 <label><span class="visually-hidden">Our verdict</span><select name="verdict"><option value="">All verdicts</option>${['malicious', 'suspicious', 'did not run', 'too little to judge', 'nothing found', 'unknown'].filter((v) => list.some((x) => ownVerdict(x).words === v)).map((v) => html`<option value="${v}">${v}</option>`)}</select></label>
 </form>
 <div class="count-row"><p class="meta-count" data-sb-count aria-live="polite">${plural(list.length, 'sample')}, newest first</p><button type="button" class="btn btn-small" data-sb-clear hidden>Clear filters</button></div>
 <div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Date</th><th scope="col">Sample</th><th scope="col">File type</th><th scope="col">Guest</th><th scope="col">Our verdict</th><th scope="col">Indicators</th></tr></thead><tbody>${list.map(
-  (x) => html`<tr data-sb-row data-guest="${x.guest}" data-verdict="${ownVerdict(x).words}" data-search="${`${x.family} ${x.sha256} ${x.sha1} ${x.md5} ${x.fileType} ${x.guest} ${ownVerdict(x).words} ${x.date} ${day(x.date)} ${x.attack.join(' ')}`.toLowerCase()}"><td class="nowrap">${day(x.date)}</td><td class="wrap"><a class="text-link" href="${sampleHref(x.sha256)}">${x.family || 'Unnamed family'}</a> <code>${x.sha256.slice(0, 12)}</code></td><td>${x.fileType}</td><td>${x.guest}</td><td>${ownPill(x)}</td><td>${num(indicatorCount(x))}</td></tr>`,
+  (x) => html`<tr data-sb-row data-family="${x.family}" data-guest="${x.guest}" data-verdict="${ownVerdict(x).words}" data-search="${`${x.family} ${x.sha256} ${x.sha1} ${x.md5} ${x.fileType} ${x.guest} ${ownVerdict(x).words} ${x.date} ${day(x.date)} ${x.attack.join(' ')}`.toLowerCase()}"><td class="nowrap">${day(x.date)}</td><td class="wrap"><a class="text-link" href="${sampleHref(x.sha256)}">${x.family || 'Unnamed family'}</a> <code>${x.sha256.slice(0, 12)}</code></td><td>${x.fileType}</td><td>${x.guest}</td><td>${ownPill(x)}</td><td>${num(indicatorCount(x))}</td></tr>`,
 )}</tbody></table></div>
 <p class="empty" data-sb-empty hidden>Nothing matches that search. Try a malware family, a hash or a date.</p>
 </section>`;

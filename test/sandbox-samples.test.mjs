@@ -411,6 +411,15 @@ describe('a report with file details, background activity and network owners', (
   });
 });
 
+test('samples of one family can be listed; each hash stays its own sample', () => {
+  const samples = sandboxSamples({ samples: ['Mirai', 'CobaltStrike', 'Mirai', 'CobaltStrikeBeacon'].map((family, i) => ({ sha256: String(i).repeat(64), date: '2026-12-24', os: 'linux', family })) });
+  const list = String(sandboxPage(null, samples));
+
+  assert.deepEqual([...list.matchAll(/<option value="([^"]+)">\1 \((\d)\)/g)].map((m) => [m[1], m[2]]), [['Mirai', '2'], ['CobaltStrike', '1'], ['CobaltStrikeBeacon', '1']]);
+  assert.equal(list.match(/data-sb-row data-family="Mirai"/g).length, 2);
+  assert.match(String(samplePage(samples, samples.samples[0])), /href="\/sandbox\/\?family=[A-Za-z]+#samples"/);
+});
+
 test('pictures of the screen: only a sample’s own PNG files, copied beside its report', () => {
   const dir = mkdtempSync(join(tmp, 'screens-'));
   const data = join(dir, 'jekyll', '_data');
