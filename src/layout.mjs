@@ -27,9 +27,10 @@ export const SANDBOX_LABEL = 'Malware sandbox';
 // VISI Lapin, the fuzzing lab: a page about it, not the lab itself (see src/lapin.mjs).
 export const LAPIN = '/lapin/';
 export const LAPIN_LABEL = 'Fuzzing lab';
-// Lookalike domain alerts: the hub serves these pages in this site's look
-// (visi-dashboard news/src/lookalikeframe.mjs, which repeats the list of sections below).
-export const LOOKALIKES = `${HUB}/lookalikes`;
+// Lookalike domain alerts: sign-up and settings need a server, so the hub answers these pages in
+// this site's look, and proxy/worker.js passes the path on to it. The build has no page here.
+// (visi-dashboard news/src/lookalikeframe.mjs, which repeats the list of sections below.)
+export const LOOKALIKES = '/lookalikes/';
 
 /** Old site-relative folder -> the folder it moved to, for the build's redirect stubs. */
 export const MOVED = [
