@@ -42,7 +42,7 @@ function toHub(request, url) {
   if (ip) headers.set('x-real-ip', ip);
   else headers.delete('x-real-ip');
 
-  return fetch(new Request(new Request(HUB + url.pathname + url.search, request), { headers, redirect: 'manual' }), { cf: { cacheTtl: 0 } });
+  return fetch(new Request(new Request(HUB + url.pathname + url.search, request), { headers, redirect: 'manual' }), { cache: 'no-store' });
 }
 
 export default {

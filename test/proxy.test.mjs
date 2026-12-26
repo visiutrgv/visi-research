@@ -11,7 +11,7 @@ describe('proxy/worker.js', () => {
     globalThis.fetch = async (input, init) => {
       const req = input instanceof Request ? input : new Request(input, { method: init?.method });
 
-      calls.push({ url: req.url, method: req.method, headers: req.headers, redirect: req.redirect, body: await req.text(), cf: init?.cf });
+      calls.push({ url: req.url, method: req.method, headers: req.headers, redirect: req.redirect, body: await req.text(), cf: init?.cf, cache: init?.cache });
 
       return new Response('ok', { status: 200, headers: { 'content-type': 'text/html', 'cache-control': 'no-store' } });
     };
@@ -26,7 +26,8 @@ describe('proxy/worker.js', () => {
     assert.equal(calls[0].headers.get('x-forwarded-for'), null);
     assert.equal(calls[0].headers.get('cookie'), null);
     assert.equal(calls[0].redirect, 'manual');
-    assert.equal(calls[0].cf.cacheEverything, undefined);
+    assert.equal(calls[0].cache, 'no-store');
+    assert.equal(calls[0].cf, undefined, 'any cacheTtl, even 0, would store the page');
     assert.equal(res.headers.get('cache-control'), 'no-store');
   });
 
