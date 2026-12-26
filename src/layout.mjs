@@ -7,6 +7,7 @@ export const IMAGE = 'ghcr.io/visiutrgv/visi-replay';
 export const MAIN = 'https://visiutrgv.org';
 export const ORIGIN = MAIN;
 export const HUB = 'https://hub.visiutrgv.org';
+export const WIKI = 'https://wiki.visiutrgv.org/';
 export const FEED = `${MAIN}/threat-intelligence/feed.xml`;
 export const LINKEDIN = 'https://www.linkedin.com/company/vaquero-information-security-initiative';
 export const INSTAGRAM = 'https://www.instagram.com/visiutrgv/';
@@ -294,6 +295,7 @@ ${url ? `<link rel="canonical" href="${esc(url)}">\n<meta property="og:url" cont
 <div class="container topbar-inner">
 <a class="brand" href="/" aria-label="VISI Research home">${wordmark()}</a>
 <nav class="toplinks" aria-label="VISI">
+<a href="${WIKI}">Wiki</a>
 <a href="${MAIN}/about/">About</a>
 <a href="${MAIN}/support/">Contact</a>
 <a href="${MAIN}/">Visit visiutrgv.org</a>
@@ -303,7 +305,7 @@ ${url ? `<link rel="canonical" href="${esc(url)}">\n<meta property="og:url" cont
 <summary class="menu-toggle" aria-label="Menu">${icon('menu', 18)}${icon('close', 18)}</summary>
 <div class="menu-panel">
 <nav aria-label="Sections">${html`${menu}`}</nav>
-<nav class="menu-ext" aria-label="VISI"><a class="menu-link" href="${MAIN}/about/">About</a><a class="menu-link" href="${MAIN}/support/">Contact</a><a class="menu-link" href="${MAIN}/">Visit visiutrgv.org</a></nav>
+<nav class="menu-ext" aria-label="VISI"><a class="menu-link" href="${WIKI}">Wiki</a><a class="menu-link" href="${MAIN}/about/">About</a><a class="menu-link" href="${MAIN}/support/">Contact</a><a class="menu-link" href="${MAIN}/">Visit visiutrgv.org</a></nav>
 <div class="menu-social">${socialLinks('sq-link')}</div>
 </div>
 </details>
@@ -331,7 +333,7 @@ ${subscribeForm({ compact: true })}
 </div>
 </div>
 <div class="foot-bottom">
-<div class="foot-legal"><span>&copy;${year} VISI, a Texas nonprofit</span><a href="/license/">License</a><a href="${REPO}">Rules and data</a><a href="${SITE_REPO}">Site source</a><a href="${ISSUES}">Report a problem</a><a href="${MAIN}/privacy/">Privacy</a></div>
+<div class="foot-legal"><span>&copy;${year} VISI, a Texas nonprofit</span><a href="/license/">License</a><a href="${REPO}">Rules and data</a><a href="${SITE_REPO}">Site source</a><a href="${WIKI}">VISI Wiki</a><a href="${ISSUES}">Report a problem</a><a href="${MAIN}/privacy/">Privacy</a></div>
 <div class="foot-social">${socialLinks('sq-link sq-lg')}</div>
 </div>
 </div>
