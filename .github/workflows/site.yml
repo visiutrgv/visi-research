@@ -47,7 +47,8 @@ jobs:
           fetch-depth: 0
 
       # The main site's threat intelligence data; its files (PDF, CSV, STIX)
-      # stay on visiutrgv.org and are linked there.
+      # stay on visiutrgv.org and are linked there. Each digest's .email.json has
+      # its recommended actions and highlighted indicators.
       - name: Check out visiutrgv.org data
         uses: actions/checkout@v4
         with:
@@ -55,9 +56,10 @@ jobs:
           ref: main
           path: visi
           sparse-checkout: |
-            jekyll/_data
-            jekyll/_posts
-          sparse-checkout-cone-mode: true
+            /jekyll/_data/
+            /jekyll/_posts/
+            /jekyll/assets/threat-intel/*.email.json
+          sparse-checkout-cone-mode: false
 
       # The hourly run is for fresh threat intelligence. The replay only changes
       # when visi-detections does, so a scheduled run reuses the evidence of the

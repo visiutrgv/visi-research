@@ -36,6 +36,8 @@ visi-detections (main)
         -> proxy/worker.js serves it at visiutrgv.org/research/
 
 dsuyu1/visi (main): jekyll/_data/ioc_digests.json, weekly_reports.json,
+                    jekyll/assets/threat-intel/*.email.json (each digest's recommended
+                    actions and highlighted indicators),
                     jekyll/_posts/* tagged highlighted-report
 ```
 

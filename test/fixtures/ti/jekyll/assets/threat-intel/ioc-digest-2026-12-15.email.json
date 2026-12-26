@@ -1,0 +1,6 @@
+{
+  "date": "2026-12-15",
+  "subject": "fixture",
+  "html": "<table><tr><td valign=\"top\"><span style=\"font-size:12px;word-break:break-all\">hxxp://192[.]0[.]2[.]7:80/i?a=1&amp;b=2</span></td><td valign=\"top\">Mozi</td><td valign=\"top\">80</td></tr><tr><td valign=\"top\"><span style=\"font-size:12px;word-break:break-all\">bad[.]example[.]test</span></td><td valign=\"top\">R&amp;D</td><td valign=\"top\">75</td></tr></table>",
+  "text": "IoC digest for Dec. 15, 2026\n\nVISI’s feeds flagged 6,432 indicators with a VISI score of 55 or more in the 24 hours ending at 7 a.m. Central on Dec. 15. That’s 1,503 more than the previous digest and 10% above the seven-day average. We prioritized 25 indicators for review and included 2 below. The full report is attached as a PDF.\n\nSUMMARY\n- DEVPOPPER was the most common feed tag.\n\nRECOMMENDED ACTIONS\n- Threat hunting. Search proxy logs for the 25 prioritized indicators. Start with <i>Mozi</i>.\n- Patching. Patch CVE-2026-0001 (Example & Co).\n\nHIGHLIGHTED INDICATORS: 2 OF THE 25 PRIORITIZED (DEFANGED)\n- hxxp://192[.]0[.]2[.]7:80/i?a=1&b=2\n- bad[.]example[.]test\n\nMORE INFORMATION\nPDF: https://visiutrgv.org/assets/threat-intel/ioc-digest-2026-12-15.pdf\nUnsubscribe (also deletes your address): %%UNSUBSCRIBE%%\n"
+}

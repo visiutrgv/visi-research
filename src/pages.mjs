@@ -1349,7 +1349,8 @@ export function fileGroup(id, title, note, files) {
 /** One sentence a paragraph reads better than one block for the digests' run-on summaries. */
 const summaryParas = (text) =>
   String(text ?? '')
-    .split(/(?<=[.!?])\s+(?=[A-Z0-9])/)
+    // Not after an AP month ("on Dec. 24").
+    .split(/(?<=[.!?])(?<!\b(?:Jan|Feb|Aug|Sept|Oct|Nov|Dec)\.)\s+(?=[A-Z0-9])/)
     .reduce((acc, sentence, i) => {
       if (i % 2 === 0) acc.push(sentence);
       else acc[acc.length - 1] += ` ${sentence}`;
@@ -1357,6 +1358,23 @@ const summaryParas = (text) =>
       return acc;
     }, [])
     .map((p) => html`<p>${p}</p>`);
+
+/** The day's recommended actions, beside a digest's title. */
+const actionsBox = (actions) => html`<section class="verdict files-box" aria-labelledby="actions"><h2 class="kicker" id="actions">Recommended actions</h2><ul class="actions">${actions.map((a) => html`<li>${a.what ? html`<strong>${a.what}.</strong> ` : ''}${a.text.split(/(CVE-\d{4}-\d{4,})/).map((t, i) => (i % 2 ? html`<span class="nowrap">${t}</span>` : t))}</li>`)}</ul></section>`;
+
+/** The indicators the day's email highlights: defanged text, never links. */
+function highlightedPanel(item) {
+  const { indicators, prioritized } = item.details ?? {};
+
+  if (!indicators?.length) return '';
+
+  const scored = indicators.some((x) => x.score !== null);
+  const rest = prioritized > indicators.length ? prioritized - indicators.length : 0;
+
+  return html`<section class="panel prose"><h2 class="section-head">Highlighted indicators</h2>
+<p>${prioritized ? `${indicators.length} of the ${prioritized} indicators we prioritized for review` : `${indicators.length} indicators we prioritized for review`}, defanged so they can’t be opened by accident.${rest && item.pdf ? html` The other ${rest} ${rest === 1 ? 'is' : 'are'} in the <a class="text-link" href="${item.pdf}">PDF report</a>.` : ''}</p>
+<div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Indicator</th>${scored ? html`<th scope="col">Tag</th><th scope="col">Score</th>` : ''}</tr></thead><tbody>${indicators.map((x) => html`<tr><td class="wrap mono">${x.value}</td>${scored ? html`<td>${x.tag ?? ''}</td><td>${x.score ?? ''}</td>` : ''}</tr>`)}</tbody></table></div></section>`;
+}
 
 /** The page for one daily digest or weekly report. kind: 'digest' or 'weekly'. */
 export function tiItemPage(ti, item, kind) {
@@ -1380,20 +1398,23 @@ ${fileGroup('sentinelone', 'SentinelOne import files', item.s1.length > 1 ? `Sen
     : html`${fileGroup(null, 'The report', null, [{ href: item.pdf, label: 'PDF report', size: kb(item.pdfKb), download: false }])}
 ${fileGroup(null, "The week's indicators", 'Every indicator of the week in one ZIP: CSV, STIX 2.1 and SentinelOne import files.', [{ href: item.zip, label: 'All indicators (ZIP)', size: kb(item.zipKb, { mb: true }) }])}`;
 
+  const actions = item.details?.actions ?? [];
+  const trend = item.details?.trend ?? null;
   const noFiles = !item.pdf && !(isDigest ? item.csv || item.stix || item.s1.length : item.zip);
+  const downloads = html`<div class="verdict files-box"><h2 class="kicker">Downloads</h2>${noFiles ? html`<p class="muted">The files for this ${isDigest ? 'digest' : 'week'} are no longer kept. Digest files are kept for the last 30 days.</p>` : files}</div>`;
 
   return html`${articleHero({
     trail: [[REPORTS, REPORTS_LABEL], [isDigest ? `${REPORTS}#archive` : `${REPORTS}#weekly-reports`, isDigest ? 'Daily digests' : 'Weekly reports'], [null, day(item.date) || item.date]],
     meta: [{ label: isDigest ? 'Daily digest' : 'Weekly report' }, { label: 'TLP:CLEAR', tone: 'off' }, item.indicators !== null ? { icon: 'grid', text: `${num(item.indicators)} indicators` } : null, item.author ? { icon: 'person', text: html`Prepared by ${person(item.author)}` } : null, { icon: 'calendar', text: day(item.date) }],
     title: item.title,
     after: item.pdf ? html`<div class="btn-row"><a class="btn btn-white" href="${item.pdf}"><span class="btn-label">Open the PDF report</span>${icon('file', 14)}</a><a class="btn btn-ghost" href="${subscribeHref(isDigest ? 'daily' : 'weekly')}"><span class="btn-label">Get it by email</span>${icon('mail', 14)}</a></div>` : null,
-    media: html`<div class="verdict files-box"><p class="kicker">Downloads</p>${noFiles ? html`<p class="muted">The files for this ${isDigest ? 'digest' : 'week'} are no longer kept. Digest files are kept for the last 30 days.</p>` : files}</div>`,
+    media: actions.length ? actionsBox(actions) : downloads,
   })}
-${sheet(html`<div class="ti-item">
-<section class="panel prose"><h2 class="section-head">Summary</h2>${item.summary ? summaryParas(item.summary) : html`<p class="muted">No summary was published with this ${isDigest ? 'digest' : 'report'}.</p>`}
+${sheet(html`<div class="${actions.length ? 'rule-grid' : 'ti-item'}"><div class="ti-item">
+<section class="panel prose"><h2 class="section-head">Summary</h2>${item.summary ? summaryParas(item.summary) : html`<p class="muted">No summary was published with this ${isDigest ? 'digest' : 'report'}.</p>`}${trend ? html`<p>The count is ${trend}.</p>` : ''}
 ${method ? html`<h3>How it was counted</h3>${methodLine(method)}` : ''}${weekNote ? html`<p class="method-note"><strong>Note:</strong> ${weekNote.note}</p>` : ''}</section>
-<nav class="item-nav" aria-label="${isDigest ? 'Other digests' : 'Other weekly reports'}">${newer ? html`<a class="btn btn-ghost" href="${href(newer)}"><span class="btn-label">Newer: ${day(newer.date)}</span></a>` : ''}${older ? html`<a class="btn btn-ghost" href="${href(older)}"><span class="btn-label">Older: ${day(older.date)}</span></a>` : ''}<a class="btn btn-ghost" href="${REPORTS}#archive">${icon('search', 14)}<span class="btn-label">Search the archive</span></a></nav>
-</div>`)}`;
+${highlightedPanel(item)}</div>${actions.length ? html`<aside>${downloads}</aside>` : ''}</div>
+<nav class="item-nav" aria-label="${isDigest ? 'Other digests' : 'Other weekly reports'}">${newer ? html`<a class="btn btn-ghost" href="${href(newer)}"><span class="btn-label">Newer: ${day(newer.date)}</span></a>` : ''}${older ? html`<a class="btn btn-ghost" href="${href(older)}"><span class="btn-label">Older: ${day(older.date)}</span></a>` : ''}<a class="btn btn-ghost" href="${REPORTS}#archive">${icon('search', 14)}<span class="btn-label">Search the archive</span></a></nav>`)}`;
 }
 
 export function reportPage(ti, r, list) {
