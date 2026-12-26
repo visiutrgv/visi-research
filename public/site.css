@@ -836,9 +836,6 @@ a.feed:hover .feed-icon { background: var(--accent); }
   .start-point { padding: 20px; }
   .wm-text { font-size: 24px; }
   .hero .btn-row { flex-wrap: wrap; align-items: flex-start; }
-  .strip-wrap { margin-top: 32px; }
-  .strip { flex-direction: column; }
-  .strip-link { padding: 24px 32px; }
   .latest-cell { padding: 20px; }
   .all-head h2 { font-size: 26px; }
   .statement { font-size: 28px; }
@@ -871,8 +868,8 @@ a.feed:hover .feed-icon { background: var(--accent); }
   .page-head { flex-direction: column; }
   .section-head { flex-direction: column; align-items: flex-start; gap: 8px; }
   .count { text-align: left; }
-  /* The menu already lists the sections, so the home page leaves the long strip out on phones. */
-  .strip-wrap-home { display: none; }
+  /* The menu already lists the sections, so phones go straight to the page. */
+  .strip-wrap { display: none; }
   .dl { min-height: 40px; padding: 8px 12px; }
 }
 

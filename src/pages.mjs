@@ -505,7 +505,6 @@ export function homePage(site, ti, list) {
       { href: FEED, label: 'RSS feed', kind: 'rss' },
     ].filter(Boolean),
     compact: true,
-    stripCls: 'strip-wrap-home',
   })}
 ${latestRow(list)}
 ${upstreamSection(site)}

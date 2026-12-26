@@ -140,8 +140,8 @@ const SOCIAL = [
 const socialLinks = (cls) => html`${SOCIAL.map(([href, label, name]) => html`<a class="${cls}" href="${href}" aria-label="${label}" title="${label}">${icon(name, 16)}</a>`)}`;
 
 /** The category strip: a bordered cell per section, label underlined, a small arrow square. */
-export function categoryStrip(current = null, cls = '') {
-  return html`<nav class="strip-wrap${cls ? ` ${cls}` : ''}" aria-label="Sections"><ul class="strip">${sectionList().map(
+export function categoryStrip(current = null) {
+  return html`<nav class="strip-wrap" aria-label="Sections"><ul class="strip">${sectionList().map(
     ({ href, label }) => html`<li class="strip-item"><a class="strip-link"${current === href ? raw(' aria-current="page"') : ''} href="${href}"><span class="strip-label">${label}</span>${arrowBox()}</a></li>`,
   )}</ul></nav>`;
 }
@@ -150,7 +150,7 @@ export function categoryStrip(current = null, cls = '') {
  * A section hero: large headline left, blurb and buttons right, then the strip.
  * actions: [{ href, label, kind: 'pill'|'ghost'|'rss', icon }]
  */
-export function pageHero({ title, blurb = null, actions = [], strip = true, current = null, kicker = null, stripCls = '', compact = false }) {
+export function pageHero({ title, blurb = null, actions = [], strip = true, current = null, kicker = null, compact = false }) {
   const buttons = actions.map((a) =>
     a.kind === 'rss'
       ? html`<a class="btn-sq" href="${a.href}" aria-label="${a.label}" title="${a.label}">${icon('rss', 16)}</a>`
@@ -162,7 +162,7 @@ export function pageHero({ title, blurb = null, actions = [], strip = true, curr
 <div class="hero-title">${kicker ? html`<p class="kicker">${kicker}</p>` : ''}<h1>${title}</h1></div>
 <div class="hero-side">${blurb ? html`<p class="hero-blurb">${blurb}</p>` : ''}${buttons.length ? html`<div class="btn-row">${buttons}</div>` : ''}</div>
 </div>
-${strip ? html`<div class="container">${categoryStrip(current, stripCls)}</div>` : ''}
+${strip ? html`<div class="container">${categoryStrip(current)}</div>` : ''}
 </section>`;
 }
 
