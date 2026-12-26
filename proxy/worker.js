@@ -1,6 +1,7 @@
 // Serves visiutrgv.org/research/* from the GitHub Pages build of visiutrgv/visi-research.
 // Route: visiutrgv.org/research* (zone visiutrgv.org). Everything else on the domain is untouched.
 const ORIGIN = 'https://visiutrgv.github.io/visi-research';
+const HUB = 'https://hub.visiutrgv.org';
 
 /**
  * Where an upstream redirect should send the visitor, on visiutrgv.org.
@@ -26,6 +27,24 @@ export function researchLocation(loc) {
   return '/research/';
 }
 
+/**
+ * Lookalike alerts have a sign-up form and settings, which a static site can't answer, so the
+ * hub does, at the same path. Forms and one-click unsubscribes are posts; nothing is cached,
+ * because the links in our emails open somebody's settings.
+ */
+function toHub(request, url) {
+  const headers = new Headers(request.headers);
+  const ip = request.headers.get('cf-connecting-ip');
+
+  headers.delete('cookie');
+  headers.delete('x-forwarded-for');
+  // On our own zone Cloudflare gives the hub this as the visitor's address; it limits sign-ups by it.
+  if (ip) headers.set('x-real-ip', ip);
+  else headers.delete('x-real-ip');
+
+  return fetch(new Request(new Request(HUB + url.pathname + url.search, request), { headers, redirect: 'manual' }), { cf: { cacheTtl: 0 } });
+}
+
 export default {
   async fetch(request) {
     const url = new URL(request.url);
@@ -35,6 +54,7 @@ export default {
 
     if (url.pathname === '/research') return Response.redirect(`${url.origin}/research/${url.search}`, 301);
     if (!url.pathname.startsWith('/research/')) return fetch(request);
+    if (/^\/research\/lookalikes(?:\/|$)/.test(url.pathname)) return toHub(request, url);
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
 
     const upstream = new URL(ORIGIN + url.pathname.slice('/research'.length) + url.search);
