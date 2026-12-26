@@ -29,11 +29,15 @@ export const attackUrl = (id) => {
   return `https://attack.mitre.org/techniques/${base}/${sub ? `${sub}/` : ''}`;
 };
 
-const VERDICT_TONE = { malicious: 'bad', suspicious: 'wait', clean: 'ok', unknown: 'off' };
+const VERDICT_TONE = { malicious: 'bad', suspicious: 'wait', unknown: 'off' };
 const byBazaar = (x) => x.verdictBy === 'MalwareBazaar';
-// A verdict from MalwareBazaar's listing carries no score of ours: the score is the sandbox's, shown beside it.
-export const verdictPill = (x) => html`<span class="pill" data-tone="${VERDICT_TONE[x.verdict]}">${x.verdict}${x.malscore !== null && !byBazaar(x) ? ` ${x.malscore}/10` : ''}</span>`;
-export const verdictSource = (x) => (byBazaar(x) ? html` <span class="muted">per MalwareBazaar</span>` : '');
+/** Our sandbox's own answer: its verdict, and in words how the run ended when that is unknown. MalwareBazaar's listing is never part of it. */
+export const ownVerdict = (x) => {
+  const verdict = x.assessment?.verdict ?? (byBazaar(x) ? x.sandboxVerdict ?? 'unknown' : x.verdict);
+
+  return { verdict, words: x.assessment?.result ?? verdict };
+};
+export const ownPill = (x) => html`<span class="pill" data-tone="${VERDICT_TONE[ownVerdict(x).verdict]}">${ownVerdict(x).words}</span>`;
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const listed = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs.join(''));
@@ -84,14 +88,14 @@ ${related.length ? html`<h3 class="sub-head">Rules for the same techniques</h3><
 }
 
 function detectionTab(x, ctx) {
-  const ours = byBazaar(x) ? x.sandboxVerdict ?? 'unknown' : x.verdict;
+  const score = x.malscore !== null ? `Score ${x.malscore} of 10 from what it did in the lab` : 'The run recorded no score';
   const signatures = [...x.signatures].sort((a, b) => (b.severity ?? 0) - (a.severity ?? 0));
 
   return html`${block('rules', 'Our rules on this sample', ourRules(x, ctx))}
 ${block('verdicts', 'Verdicts', table(['Source', 'Verdict', 'Why'], [
     ['MalwareBazaar', html`<span class="pill" data-tone="bad">malicious</span>`, wrap(html`Lists it as malware. <a class="text-link" href="${x.bazaarUrl}">See the listing</a>`)],
-    [x.engine || 'VISI sandbox', html`<span class="pill" data-tone="${VERDICT_TONE[ours]}">${ours}</span>`, wrap(x.malscore !== null ? `Score ${x.malscore} of 10 from what it did in the lab` : x.os === 'linux' ? 'No score: this sandbox records what a sample does and does not rate it' : 'The run recorded no score')],
-  ]))}
+    ['Our sandbox', ownPill(x), wrap(x.assessment ? html`${x.assessment.why}${x.assessment.reasons.length ? html`<ul>${x.assessment.reasons.map((r) => html`<li>${r}</li>`)}</ul>` : ''}` : score)],
+  ]))}${x.assessment ? html`<p class="note">Our verdict comes from this run and the file alone. MalwareBazaar’s listing is not part of it.${x.malscore !== null ? ` CAPE’s own score was ${x.malscore} of 10.` : ''}</p>` : ''}
 ${block('signatures', 'Signatures', signatures.length ? table(['Severity', 'What the sandbox saw', 'Signature'], signatures.map((g) => [severity(g.severity), wrap(g.description || g.name), wrap(html`<code>${g.name}</code>`)]), { cards: true }) : '', signatures.length)}`;
 }
 
@@ -319,8 +323,8 @@ ${tags.length || x.family ? html`<ul class="tags" aria-label="About the sample">
 <p class="lede">Detonated ${x.runs === 1 ? 'once' : `${num(x.runs)} times`} in VISI’s sealed lab${x.engine ? ` (${x.engine})` : ''}.</p>
 <div class="btn-row"><a class="btn btn-white" href="${x.bazaarUrl}"><span class="btn-label">The sample on MalwareBazaar</span>${icon('arrow', 14)}</a><a class="btn btn-ghost" href="${SANDBOX}#samples"><span class="btn-label">All samples</span>${icon('search', 14)}</a></div>`,
     media: html`<div class="verdict files-box"><dl class="verdict-list">
-<dt>Verdict</dt><dd>${verdictPill(x)}${verdictSource(x)}</dd>
-<dt>Sandbox alone</dt><dd>${byBazaar(x) ? x.sandboxVerdict ?? 'unknown' : x.verdict}${x.malscore !== null ? `, score ${x.malscore} of 10` : ''}</dd>
+<dt>Our verdict</dt><dd>${ownPill(x)}${x.assessment ? html` <a class="text-link m-sub" href="#verdicts">Why</a>` : ''}</dd>
+<dt>MalwareBazaar</dt><dd>lists it as malware</dd>
 ${x.size !== null ? html`<dt>Size</dt><dd>${bytes(x.size) ?? plural(x.size, 'byte')}</dd>` : ''}
 <dt>Latest run</dt><dd>${day(x.date)}</dd>
 </dl>${fileGroup(null, 'Indicators', 'Raw values, not defanged: handle with care.', [

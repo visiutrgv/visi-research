@@ -319,7 +319,19 @@ const CTRL = /[\u0000-\u001f\u007f-\u009f]/g;
 const text = (v, max = 500) => (typeof v === 'string' || typeof v === 'number' ? String(v).replace(CTRL, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const texts = (list, cap, test = null) => [...new Set((Array.isArray(list) ? list : []).map((x) => text(x)).filter((x) => x && (!test || test(x))))].slice(0, cap);
 const hex = (v, n) => (new RegExp(`^[0-9a-f]{${n}}$`).test(String(v ?? '').toLowerCase()) ? String(v).toLowerCase() : '');
-const VERDICTS = new Set(['malicious', 'suspicious', 'clean', 'unknown']);
+// Never "clean": a run can show that a file is harmful, not that it is harmless.
+const VERDICTS = new Set(['malicious', 'suspicious', 'unknown']);
+// How the sandbox's own verdict can end (visi-dashboard, platform/sandbox/cape/visi_verdict.py), in words.
+const RESULTS = { malicious: 'malicious', suspicious: 'suspicious', did_not_run: 'did not run', too_little: 'too little to judge', nothing_found: 'nothing found' };
+
+/** The sandbox's own verdict on a run, with its reasons, or null for a run from before it gave any. */
+function assessmentOf(v) {
+  if (!v || typeof v !== 'object' || typeof v.result !== 'string' || !Object.hasOwn(RESULTS, v.result)) return null;
+  return {
+    result: RESULTS[v.result], verdict: VERDICTS.has(v.result) ? v.result : 'unknown', why: text(v.why, 300),
+    reasons: (Array.isArray(v.reasons) ? v.reasons : []).slice(0, 30).map((x) => text(x, 200)).filter(Boolean),
+  };
+}
 const TECH = /^T\d{4}(\.\d{3})?$/;
 
 // Addresses and names that are never a sample's real infrastructure: the lab's own ranges and test names.
@@ -540,6 +552,7 @@ function sample(x) {
     // MalwareBazaar lists only malware, so a real sample's verdict can be its listing's; the sandbox's own is kept beside it.
     verdictBy: x.verdict_by === 'MalwareBazaar' ? 'MalwareBazaar' : 'sandbox',
     sandboxVerdict: VERDICTS.has(x.sandbox_verdict) ? x.sandbox_verdict : null,
+    assessment: assessmentOf(x.assessment),
     malscore: typeof x.malscore === 'number' && Number.isFinite(malscore) && malscore >= 0 && malscore <= 10 ? malscore : null,
     attack: texts(x.attack, 60, (t) => TECH.test(t)),
     signatures: (Array.isArray(x.signatures) ? x.signatures : [])
