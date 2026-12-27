@@ -280,7 +280,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     // Part 2: the ATT&CK matrix and technique pages, KEV and the query console. These load intel.js.
     const scripts = ['intel-query', 'intel'];
 
-    write('library/attack/index.html', { title: 'ATT&CK matrix', current: LIBRARY, body: matrixPage(intel), extraJs: scripts, description: 'ATT&CK Enterprise techniques by tactic, shaded by how many groups use each one and by VISI detection coverage.' });
+    write('library/attack/index.html', { title: 'ATT&CK matrix', current: LIBRARY, body: matrixPage(intel), extraJs: [...scripts, 'matrix'], description: 'ATT&CK Enterprise techniques by tactic, shaded by how many groups use each one and by VISI detection coverage.' });
     for (const id of [...intel.techPages].sort()) {
       const t = intel.techById.get(id);
 

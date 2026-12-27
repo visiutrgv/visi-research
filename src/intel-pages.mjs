@@ -253,15 +253,15 @@ function matrixCell(intel, t, subs = null, { counts = true } = {}) {
 export function matrixPage(intel, { subCounts = true } = {}) {
   const cols = intel.attack.columns;
   const withTech = intel.actors.filter((a) => a.tech.resolved.length);
-  const matrix = html`<div class="table-wrap"><div class="matrix heatmap" id="attack-matrix" data-metric="groups">${cols.map(
+  const matrix = html`<div class="table-wrap mx-scroll" data-mx-scroll><div class="matrix heatmap" id="attack-matrix" data-metric="groups">${cols.map(
     ({ tactic, techs }) =>
       html`<div class="mx-col" data-tactic="${tactic.shortname}"><h3>${tactic.name}<span class="m-sub">${plural(techs.length, 'technique')}</span></h3><ul>${techs.map(({ tech, subs }) => matrixCell(intel, tech, subs, { counts: subCounts || !tech.parent }))}</ul></div>`,
   )}</div></div>`;
-  const controls = html`<div class="panel-head mx-controls"><div class="ti-filters">${metricSwitch('attack-matrix', [['groups', 'Groups'], ['detections', 'VISI detections']])}<label data-matrix-actor-label hidden><span class="visually-hidden">Highlight an actor</span><select data-matrix-actor><option value="">Highlight an actor</option>${withTech.map((a) => html`<option value="${a.id}">${a.name}</option>`)}</select></label></div>${moreMenu([
+  const controls = html`<div class="panel-head mx-controls"><div class="ti-filters">${metricSwitch('attack-matrix', [['groups', 'Groups'], ['detections', 'VISI detections']])}<label data-matrix-actor-label hidden><span class="visually-hidden">Highlight an actor</span><select data-matrix-actor><option value="">Highlight an actor</option>${withTech.map((a) => html`<option value="${a.id}">${a.name}</option>`)}</select></label></div><div class="mx-tools"><button type="button" class="btn btn-ghost btn-small mx-expand" data-mx-expand hidden>${icon('expand', 14)}${icon('collapse', 14)}<span class="btn-label" data-mx-label>Expand</span></button>${moreMenu([
     { href: '/library/data/techniques.json', label: 'Download techniques JSON', download: true },
     { href: 'https://attack.mitre.org/matrices/enterprise/', label: 'Open on attack.mitre.org' },
     { copy: true },
-  ])}</div>
+  ])}</div></div>
 <p class="meta-count" data-matrix-count aria-live="polite"></p>
 <p class="note" data-matrix-nojs>Actor pages list each actor's techniques by tactic.</p>
 <a hidden data-intel-src="actors" href="/library/data/actors.json">Actors data</a>`;
@@ -274,7 +274,7 @@ export function matrixPage(intel, { subCounts = true } = {}) {
 ${intelNav('attack')}
 ${sheet(html`${panel(
     'Enterprise techniques',
-    html`${controls}${matrix}<p class="note">Each cell gives the number of ATT&amp;CK groups that use the technique (a technique counts its sub-techniques' groups). A shield marks a technique a VISI detection covers. Brighter means more.</p>`,
+    html`<div class="mx-view" data-mx-view>${controls}${matrix}</div><p class="note">Each cell gives the number of ATT&amp;CK groups that use the technique (a technique counts its sub-techniques' groups). A shield marks a technique a VISI detection covers. Brighter means more.</p>`,
     { aside: plural(cols.length, 'tactic') },
   )}
 ${pageFoot(intel, ['attack'])}`)}`;

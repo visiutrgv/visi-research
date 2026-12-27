@@ -99,7 +99,15 @@ class Element extends Node {
   hasAttribute(n) { return this.attrs.has(n); }
   get className() { return this.getAttribute('class') ?? ''; }
   set className(v) { this.setAttribute('class', v); }
-  get classList() { return { contains: (c) => this.className.split(/\s+/).includes(c) }; }
+  get classList() {
+    const all = () => this.className.split(/\s+/).filter(Boolean);
+    return {
+      contains: (c) => all().includes(c),
+      add: (c) => { this.className = [...new Set([...all(), c])].join(' '); },
+      remove: (c) => { this.className = all().filter((x) => x !== c).join(' '); },
+    };
+  }
+  get style() { return (this._style ??= {}); }
   get id() { return this.getAttribute('id') ?? ''; }
   get name() { return this.getAttribute('name') ?? ''; }
   get hidden() { return this.hasAttribute('hidden'); }
@@ -196,6 +204,7 @@ class Document extends Node {
   createTextNode(text) { return new Text(this, text); }
   getElementById(id) { return [...this.descendants()].find((e) => e.getAttribute('id') === id) ?? null; }
   get body() { return this.querySelector('body') ?? this; }
+  get documentElement() { return this.querySelector('html') ?? this; }
 }
 
 /** Parses HTML as the build writes it into a Document. */
