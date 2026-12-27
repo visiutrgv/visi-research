@@ -178,6 +178,37 @@ describe('matrix scroll bar and expanded view (matrix.js)', () => {
     assert.equal(matrix.scrollLeft, 0, 'a press beside the thumb brings it there');
   });
 
+  test('dragging the matrix with the mouse pans it, and a plain click still works', () => {
+    const p = matrixView();
+    const matrix = p.$('[data-mx-scroll]');
+    const link = p.$('#attack-matrix a');
+    const mouse = { button: 0, buttons: 1, pointerType: 'mouse' };
+
+    matrix.clientHeight = 200;
+    p.window.setTimeout = (fn) => { p.later = fn; };
+    p.scroll(200);
+    link.dispatch('pointerdown', { ...mouse, clientX: 150, clientY: 100 });
+    matrix.dispatch('pointermove', { ...mouse, clientX: 147, clientY: 100 });
+    assert.equal(matrix.scrollLeft, 200, 'a shaky click is not a drag');
+    matrix.dispatch('pointermove', { ...mouse, clientX: 50, clientY: 60 });
+    assert.equal(matrix.scrollLeft, 300);
+    assert.equal(p.scrolledTo, 160, 'the page follows up and down');
+    assert.ok(matrix.hasAttribute('data-panning'));
+    matrix.dispatch('pointerup', mouse);
+    assert.ok(!matrix.hasAttribute('data-panning'));
+    matrix.dispatch('pointermove', { ...mouse, clientX: 0, clientY: 0 });
+    assert.equal(matrix.scrollLeft, 300, 'let go');
+    assert.ok(link.dispatch('click', { stopPropagation() {} }).defaultPrevented, 'the click that ends a drag opens nothing');
+    p.later();
+    assert.ok(!link.dispatch('click').defaultPrevented);
+
+    for (const [target, pointerType, why] of [[link, 'touch', 'touch scrolls by itself'], [matrix, 'mouse', 'its own scroll bar']]) {
+      target.dispatch('pointerdown', { ...mouse, pointerType, clientX: 150, clientY: 100 });
+      matrix.dispatch('pointermove', { ...mouse, pointerType, clientX: 50, clientY: 100 });
+      assert.equal(matrix.scrollLeft, 300, why);
+    }
+  });
+
   test('Expand moves the whole view into a dialog; Escape puts it back as it was', () => {
     const p = matrixView();
     const button = p.$('[data-mx-expand]');

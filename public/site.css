@@ -770,7 +770,19 @@ a.feed:hover .feed-icon { background: var(--accent); }
 .mx-bar { position: sticky; top: 97px; z-index: 5; padding: 6px 0 8px; background: var(--bg); cursor: pointer; touch-action: pan-y; user-select: none; }
 .mx-track { height: 14px; border: 1px solid transparent; border-radius: 7px; background: var(--bg-2); }
 .mx-thumb { height: 12px; border: 1px solid transparent; border-radius: 6px; background: var(--text-3); }
-.mx-bar:hover .mx-thumb, .mx-thumb[data-held] { background: var(--accent); }
+.mx-thumb:hover, .mx-thumb[data-held] { background: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .mx-scroll[data-pan] { cursor: grab; } }
+.mx-scroll[data-panning], .mx-scroll[data-panning] * { cursor: grabbing; }
+/* The matrix's own bars, bottom and right, look the same. Firefox takes only the colours. */
+@media (forced-colors: none) {
+  .mx-scroll::-webkit-scrollbar, .mx-dialog::-webkit-scrollbar { width: 14px; height: 14px; }
+  .mx-scroll::-webkit-scrollbar-track, .mx-dialog::-webkit-scrollbar-track { border-radius: 7px; background: var(--bg-2); }
+  .mx-scroll::-webkit-scrollbar-thumb, .mx-dialog::-webkit-scrollbar-thumb { min-width: 40px; min-height: 40px; border: 1px solid var(--bg-2); border-radius: 7px; background: var(--text-3); }
+  .mx-scroll::-webkit-scrollbar-thumb:hover, .mx-scroll::-webkit-scrollbar-thumb:active,
+  .mx-dialog::-webkit-scrollbar-thumb:hover, .mx-dialog::-webkit-scrollbar-thumb:active { background: var(--accent); }
+  .mx-scroll::-webkit-scrollbar-corner { background: transparent; }
+  @supports not selector(::-webkit-scrollbar) { .mx-scroll, .mx-dialog { scrollbar-color: var(--text-3) var(--bg-2); } }
+}
 html:has(.mx-bar:not([hidden])) { scroll-padding-top: 145px; }
 /* The expanded matrix: the same view, moved into a dialog that nearly fills the window. */
 .mx-view { overflow-anchor: none; }
