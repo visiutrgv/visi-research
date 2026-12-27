@@ -967,6 +967,22 @@ describe('intel pages from the fixture', () => {
     assert.deepEqual(menu(read(out, 'library/kev/index.html')), order);
   });
 
+  test('the top bar: the main site\'s links, Research marked, Login and Contact buttons', () => {
+    const page = read(out, 'library/kev/index.html');
+    const bar = page.slice(page.indexOf('<nav class="toplinks"'), page.indexOf('<details class="menu">'));
+
+    assert.deepEqual([...bar.matchAll(/^<(?:a|div)[^>]*>(?:<button[^>]*>)?([^<]+)/gm)].map((m) => m[1]).slice(0, 5), ['About', 'Events', 'Resources', 'Research', 'Partners']);
+    assert.ok(bar.includes('<a aria-current="true" href="/">Research</a>'));
+    assert.ok(read(out, 'index.html').includes('<a aria-current="page" href="/">Research</a>'));
+    assert.deepEqual([...bar.matchAll(/<strong>([^<]*)<\/strong>/g)].map((m) => m[1]), ['Blog', 'Reports and feeds', 'VISI Daily', 'VISI Wiki']);
+    assert.ok(bar.includes('href="https://hub.visiutrgv.org/auth/login"><span class="btn-label">Login</span>'));
+    assert.ok(bar.includes('href="https://visiutrgv.org/support/"><span class="btn-label">Contact</span>'));
+    // The phone menu has them too, under this site's own sections.
+    const phone = page.slice(page.indexOf('<nav class="menu-ext"'), page.indexOf('<div class="menu-social">'));
+
+    for (const label of ['VISI home', 'About', 'Events', 'Resources', 'Blog', 'VISI Daily', 'VISI Wiki', 'Partners', 'Join VISI', 'Contact', 'Login', 'VISI Hub']) assert.ok(phone.includes(`>${label}</a>`), label);
+  });
+
   test('no middle dots and no university name', () => {
     for (const file of intelHtml()) {
       const text = readFileSync(file, 'utf8');

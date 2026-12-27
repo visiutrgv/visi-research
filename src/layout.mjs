@@ -72,6 +72,56 @@ export function configureSections({ intel = false, sandbox = false } = {}) {
 /** The sections shown in the strip and the menu. */
 export const sectionList = () => SECTIONS.filter((s) => (hasIntel || s.href !== LIBRARY) && (hasSandbox || s.href !== SANDBOX));
 
+/**
+ * The top bar's links, the same as the main site's (dsuyu1/visi jekyll/_data/navigation.yml):
+ * change both together. (It still calls Reports and feeds "Threat Intelligence".) The hub keeps a third copy for the lookalike pages
+ * (visi-dashboard news/src/lookalikeframe.mjs).
+ */
+export const LOGIN = `${HUB}/auth/login`;
+export const NAV = [
+  { href: `${MAIN}/about/`, label: 'About' },
+  { href: `${MAIN}/events/`, label: 'Events' },
+  {
+    href: `${MAIN}/resources/`,
+    label: 'Resources',
+    children: [
+      { href: `${MAIN}/blog/`, label: 'Blog', icon: 'pencil', text: 'Workshop write-ups, lab notes and research from members.' },
+      { href: REPORTS, label: REPORTS_LABEL, icon: 'eye', text: 'Daily IoC digests and reports, free to share.' },
+      { href: `${MAIN}/newsletter/`, label: 'VISI Daily', icon: 'mail', text: "The day's top security stories by email, every morning." },
+      { href: WIKI, label: 'VISI Wiki', icon: 'book', text: "How VISI's services work, workshops and reference pages." },
+    ],
+  },
+  { href: '/', label: 'Research' },
+  { href: `${MAIN}/partners/`, label: 'Partners' },
+];
+
+/** The top bar's links. Research is always marked: every page here is part of it. */
+function topLinks(current) {
+  return NAV.map((item) => {
+    if (!item.children) return html`<a${item.href === '/' ? raw(` aria-current="${current === '/' ? 'page' : 'true'}"`) : ''} href="${item.href}">${item.label}</a>\n`;
+
+    const id = `nav-menu-${item.label.toLowerCase()}`;
+
+    return html`<div class="nav-menu" data-nav-menu><button class="nav-trigger" type="button" aria-expanded="false" aria-controls="${id}">${item.label}${icon('chevron', 14)}</button>
+<div class="nav-panel" id="${id}" hidden><ul>${item.children.map(
+      (child) => html`<li><a${current === child.href ? raw(' aria-current="page"') : ''} href="${child.href}"><span class="nav-panel-icon">${icon(child.icon, 18)}</span><span class="nav-panel-copy"><strong>${child.label}</strong><small>${child.text}</small></span></a></li>`,
+    )}</ul><a class="nav-panel-all" href="${item.href}"><span>All ${item.label.toLowerCase()}</span>${arrowBox()}</a></div></div>\n`;
+  });
+}
+
+/** The main site's links in the phone menu, under this site's sections (so not the ones that lead back here). */
+function menuLinks() {
+  const site = NAV.flatMap((item) => [item, ...(item.children ?? [])]).filter((item) => !item.href.startsWith('/'));
+  const account = [
+    { href: `${MAIN}/join/`, label: 'Join VISI' },
+    { href: `${MAIN}/support/`, label: 'Contact' },
+    { href: LOGIN, label: 'Login' },
+    { href: `${HUB}/`, label: 'VISI Hub' },
+  ];
+
+  return [{ href: `${MAIN}/`, label: 'VISI home' }, ...site, ...account].map(({ href, label }) => html`<a class="menu-link" href="${href}">${label}</a>`);
+}
+
 /** Tabs for the pages of one section: [{ href, label }], the current one marked. */
 export function subNav(items, current, label) {
   return html`<nav class="subnav" aria-label="${label}">${items.map(
@@ -94,6 +144,10 @@ const PATHS = {
   mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/>',
   shield: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',
   grid: '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
+  pencil: '<path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/><path d="M12 20h8"/>',
+  eye: '<path d="M2.5 12c2.4-4 5.6-6 9.5-6s7.1 2 9.5 6c-2.4 4-5.6 6-9.5 6s-7.1-2-9.5-6Z"/><circle cx="12" cy="12" r="3"/>',
+  book: '<path d="M12 6.5C10 5 7 4.5 3.5 4.5v13C7 17.5 10 18 12 19.5c2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.5Z"/><path d="M12 6.5v13"/>',
   file: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>',
 };
 
@@ -133,9 +187,9 @@ const wordmark = () =>
   raw('<span class="wordmark"><img src="/img/visi-mark.png" alt="" width="34" height="34"><span class="wm-text"><span class="wm-visi">VISI</span><span class="wm-research">research</span></span></span>');
 
 const SOCIAL = [
-  [FEED, 'RSS feed', 'rss'],
   [LINKEDIN, 'VISI on LinkedIn', 'linkedin'],
   [INSTAGRAM, 'VISI on Instagram', 'instagram'],
+  [FEED, 'RSS feed', 'rss'],
 ];
 
 const socialLinks = (cls) => html`${SOCIAL.map(([href, label, name]) => html`<a class="${cls}" href="${href}" aria-label="${label}" title="${label}">${icon(name, 16)}</a>`)}`;
@@ -294,18 +348,18 @@ ${url ? `<link rel="canonical" href="${esc(url)}">\n<meta property="og:url" cont
 <header class="topbar">
 <div class="container topbar-inner">
 <a class="brand" href="/" aria-label="VISI Research home">${wordmark()}</a>
-<nav class="toplinks" aria-label="VISI">
-<a href="${WIKI}">Wiki</a>
-<a href="${MAIN}/about/">About</a>
-<a href="${MAIN}/support/">Contact</a>
-<a href="${MAIN}/">Visit visiutrgv.org</a>
-</nav>
+<nav class="toplinks" aria-label="Main navigation">
+${html`${topLinks(current)}`}</nav>
 <div class="topsocial">${socialLinks('sq-link')}</div>
+<div class="topactions">
+<a class="btn btn-ghost btn-compact" href="${LOGIN}"><span class="btn-label">Login</span></a>
+<a class="btn btn-white btn-compact" href="${MAIN}/support/"><span class="btn-label">Contact</span>${icon('arrow', 14)}</a>
+</div>
 <details class="menu">
 <summary class="menu-toggle" aria-label="Menu">${icon('menu', 18)}${icon('close', 18)}</summary>
 <div class="menu-panel">
 <nav aria-label="Sections">${html`${menu}`}</nav>
-<nav class="menu-ext" aria-label="VISI"><a class="menu-link" href="${WIKI}">Wiki</a><a class="menu-link" href="${MAIN}/about/">About</a><a class="menu-link" href="${MAIN}/support/">Contact</a><a class="menu-link" href="${MAIN}/">Visit visiutrgv.org</a></nav>
+<nav class="menu-ext" aria-label="VISI">${html`${menuLinks()}`}</nav>
 <div class="menu-social">${socialLinks('sq-link')}</div>
 </div>
 </details>
@@ -333,7 +387,7 @@ ${subscribeForm({ compact: true })}
 </div>
 </div>
 <div class="foot-bottom">
-<div class="foot-legal"><span>&copy;${year} VISI, a Texas nonprofit</span><a href="/license/">License</a><a href="${REPO}">Rules and data</a><a href="${SITE_REPO}">Site source</a><a href="${WIKI}">VISI Wiki</a><a href="${ISSUES}">Report a problem</a><a href="${MAIN}/privacy/">Privacy</a></div>
+<div class="foot-legal"><span>&copy;${year} VISI, a Texas nonprofit</span><a href="${MAIN}/">VISI home</a><a href="/license/">License</a><a href="${REPO}">Rules and data</a><a href="${SITE_REPO}">Site source</a><a href="${WIKI}">VISI Wiki</a><a href="${ISSUES}">Report a problem</a><a href="${MAIN}/privacy/">Privacy</a></div>
 <div class="foot-social">${socialLinks('sq-link sq-lg')}</div>
 </div>
 </div>

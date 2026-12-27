@@ -18,6 +18,7 @@
 // 13. Bar charts: a readout on hover or touch, and with the arrow keys once the chart has focus.
 // 15b. Tabs (a sample's report): the section links become tabs, the address keeps the open one.
 // 14. Timelines below the screen draw in step by step as they are scrolled to.
+// 16. The top bar's Resources menu opens on hover, click or Enter.
 (function () {
   'use strict';
 
@@ -983,5 +984,46 @@
     Array.prototype.forEach.call(bars, function (bar, i) { bar.style.setProperty('--grow-delay', Math.round(i * step) + 'ms'); });
     chart.classList.add('is-waiting');
     observer.observe(chart);
+  });
+})();
+
+/* 16. the top bar's Resources menu, as on the main site (dsuyu1/visi jekyll/assets/nav-menu.js):
+   the button toggles its panel, a mouse opens it on hover, and Escape, a click elsewhere or
+   focus leaving closes it. */
+(function () {
+  'use strict';
+
+  var hoverable = window.matchMedia('(hover: hover) and (pointer: fine)');
+
+  document.querySelectorAll('[data-nav-menu]').forEach(function (nav) {
+    var button = nav.querySelector('.nav-trigger');
+    var panel = nav.querySelector('.nav-panel');
+    var closeTimer = 0;
+    var hoverOpenedAt = 0;
+    var isOpen = function () { return !panel.hidden; };
+    var setOpen = function (open) {
+      clearTimeout(closeTimer);
+      button.setAttribute('aria-expanded', String(open));
+      panel.hidden = !open;
+    };
+    var byMouse = function (event) { return event.pointerType === 'mouse' && hoverable.matches; };
+
+    // A click right after hover opened the panel would otherwise shut it again.
+    button.addEventListener('click', function () { if (Date.now() - hoverOpenedAt >= 500) setOpen(!isOpen()); });
+    nav.addEventListener('pointerenter', function (event) {
+      if (!byMouse(event)) return;
+      if (!isOpen()) hoverOpenedAt = Date.now();
+      setOpen(true);
+    });
+    nav.addEventListener('pointerleave', function (event) {
+      if (byMouse(event)) closeTimer = setTimeout(function () { setOpen(false); }, 180);
+    });
+    nav.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape' || !isOpen()) return;
+      setOpen(false);
+      button.focus();
+    });
+    nav.addEventListener('focusout', function (event) { if (!nav.contains(event.relatedTarget)) setOpen(false); });
+    document.addEventListener('click', function (event) { if (isOpen() && !nav.contains(event.target)) setOpen(false); });
   });
 })();
