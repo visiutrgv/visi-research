@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { build, normalizeBase, withBase } from '../build.mjs';
 import { isoDay, loadTi, mainUrl, renderMarkdown, sandboxData } from '../src/ti.mjs';
 import { archiveSummary, baselineResult, tiPage, upstreamWork } from '../src/pages.mjs';
-import { isSampleId, sampleHref, sandboxPage, sandboxPages } from '../src/sandbox.mjs';
+import { isSampleId, sampleFamilies, sampleHref, sandboxPage, sandboxPages, sandboxPointer } from '../src/sandbox.mjs';
 import { coveredHours } from '../src/load.mjs';
 import { highlight, markText, matchValue, parseDetection } from '../src/sigma.mjs';
 
@@ -619,7 +619,7 @@ describe('threat intelligence loading', () => {
     assert.match(page, /<li><a href="#sandbox">Sandbox<\/a><\/li>/);
     assert.match(page, /<section class="ti-section" id="sandbox"/);
     assert.match(page, /From the VISI sandbox/);
-    assert.match(page, /5 samples from 3 families since Dec\. 15/);
+    assert.match(page, /2 samples from 2 families, in 5 runs since Dec\. 15/);
     assert.match(page, /href="\/sandbox\/">See the malware sandbox<\/a>/);
     assert.doesNotMatch(page, /Week by week/);
     assert.doesNotMatch(page, /attack\.mitre\.org/);
@@ -636,10 +636,29 @@ describe('threat intelligence loading', () => {
     assert.match(page, /The week to Dec\. 28/);
     assert.match(page, /AgentTesla \(2\)/);
     assert.match(page, /<tr><td>AgentTesla<\/td><td>2<\/td><td>1<\/td><\/tr>/);
+    assert.match(page, /<dt>5<\/dt><dd>Runs since Dec\. 15<\/dd>/, 'the weekly file counts runs, not samples');
+    assert.doesNotMatch(page, /Samples detonated|samples? \(\d/);
     assert.match(page, /<tr><td><a class="text-link" href="https:\/\/attack\.mitre\.org\/techniques\/T1055\/">T1055<\/a><\/td><td>3<\/td><td>2<\/td><\/tr>/);
     assert.match(page, /aria-current="page" href="\/sandbox\/"/);
     assert.doesNotMatch(page, /<script>Vidar/);
     assert.doesNotMatch(page, /·/);
+  });
+
+  test('the sandbox page tells runs from samples, and counts every family that has a report', () => {
+    const ti = loadTi(join(FIX, 'ti'));
+    // One family ran in a week whose list was already full, so only its sample report names it.
+    const [first] = ti.samples.samples;
+    const samples = { ...ti.samples, samples: [first, { ...first, sha256: 'c'.repeat(64), family: 'PureRAT', runs: 1 }, { ...first, sha256: 'd'.repeat(64), runs: 3 }, { ...first, sha256: 'b'.repeat(64), family: '', runs: 1 }] };
+    const page = String(sandboxPage(ti.sandbox, samples));
+
+    assert.deepEqual(sampleFamilies(samples), [{ name: first.family, samples: 2, runs: first.runs + 3 }, { name: 'PureRAT', samples: 1, runs: 1 }]);
+    assert.deepEqual(sampleFamilies(null), []);
+    for (const tile of ['<dt>4</dt><dd>Samples, each with a report</dd>', '<dt>2</dt><dd>Malware families</dd>', '<dt>5</dt><dd>Runs since Dec. 15</dd>', '<dt>2</dt><dd>Runs in the week to Dec. 28</dd>']) assert.ok(page.includes(tile), tile);
+    assert.match(page, /4 samples, newest first/, 'the tile matches the list');
+    assert.match(page, /A run is one detonation\. Some samples run more than once/);
+    assert.match(page, />PureRAT<\/a><\/td><td>1<\/td><td>1<\/td>/);
+    assert.match(String(sandboxPointer(ti.sandbox, samples)), /4 samples from 2 families, in 5 runs since/);
+    assert.match(String(sandboxPointer(ti.sandbox)), /5 runs from 3 families since/);
   });
 
   test('per-sample reports publish the allowed fields, and never configs, screenshots or lab values', () => {

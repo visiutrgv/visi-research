@@ -663,6 +663,7 @@ a.feed:hover .feed-icon { background: var(--accent); }
 .lapin-intro { margin-top: 16px; align-items: center; }
 .lapin-intro > p { line-height: 1.6; }
 .lapin-intro + .stats { margin: 32px 0 0; }
+.ti-section > p + .stats { margin: 24px 0; }
 .steps { list-style: none; margin: 24px 0 0; }
 .steps h3, .timeline h3 { font-size: 16px; font-weight: 600; line-height: 1.3; color: var(--text); }
 .steps p, .timeline p { margin-top: 8px; font-size: 14px; line-height: 1.55; }
