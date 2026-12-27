@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 import { build, normalizeBase, withBase } from '../build.mjs';
 import { isoDay, loadTi, mainUrl, renderMarkdown, sandboxData } from '../src/ti.mjs';
-import { baselineResult, tiPage, upstreamWork } from '../src/pages.mjs';
+import { archiveSummary, baselineResult, tiPage, upstreamWork } from '../src/pages.mjs';
 import { isSampleId, sampleHref, sandboxPage, sandboxPages } from '../src/sandbox.mjs';
 import { coveredHours } from '../src/load.mjs';
 import { highlight, markText, matchValue, parseDetection } from '../src/sigma.mjs';
@@ -227,6 +227,28 @@ describe('full build from fixtures', () => {
     assert.ok(home.includes('Recent Posts'));
     assert.ok(home.includes('Stay in the Loop'));
     assert.ok(!home.includes('·'));
+  });
+
+  test('the archive lists ten short rows at a time, and each page has what its row leaves out', () => {
+    const css = read(out, 'site.css');
+
+    assert.match(read(out, 'site.js'), /var APAGE = 10;/);
+    assert.match(css, /\.archive \.hcard-desc \{[^}]*-webkit-line-clamp: 3/);
+    // Phones hide a row's files, so the digest and weekly pages have to list them.
+    assert.ok(css.includes('.archive .downloads-row { display: none; }'));
+    assert.ok(read(out, 'reports/digests/2026-12-15/index.html').includes('/assets/threat-intel/ioc-digest-2026-12-15.csv" download'));
+    assert.ok(read(out, 'reports/weekly/2026-12-14/index.html').includes('/assets/threat-intel/weekly-2026-12-14-iocs.zip" download'));
+  });
+
+  test('an archive row skips the opening count, which the row already shows', () => {
+    const count = 'Sources reported 9,137 indicators with a VISI score of 55 or more in the 24 hours ending at 7:00 a.m. Central on Dec. 23.';
+    const week = 'Sources reported 59,230 indicators with a VISI score of 55 or more in the seven days ending at 7:00 a.m. Central on Dec. 21, down 7% from the week before. Each counts once: 15 appeared on more than one day and keep their highest score.';
+
+    assert.equal(archiveSummary(`${count} Mozi and mirai were the most common feed tags. More.`), 'Mozi and mirai were the most common feed tags. More.');
+    assert.equal(archiveSummary(`${week} Mozi was the most common malware family.`), 'Mozi was the most common malware family.');
+    // Nothing else to say, or worded another way: the text stays whole.
+    assert.equal(archiveSummary(count), count);
+    assert.equal(archiveSummary('618 indicators with a score of 70 or more. Mozi led.'), '618 indicators with a score of 70 or more. Mozi led.');
   });
 
   test('reports and feeds page carries the main site content and form', () => {

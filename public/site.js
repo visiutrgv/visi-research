@@ -169,7 +169,7 @@
   var form = document.querySelector('[data-ti-filters]');
   var list = document.querySelector('[data-ti-archive]');
   if (form && list) {
-    var APAGE = 20;
+    var APAGE = 10;
     var count = document.querySelector('[data-ti-count]');
     var aempty = document.querySelector('[data-ti-empty]');
     var amore = document.querySelector('[data-ti-more]');

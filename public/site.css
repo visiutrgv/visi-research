@@ -465,6 +465,8 @@ mark { background: var(--accent); color: var(--accent-ink); border-radius: 3px; 
 .rule-filters + .count-row { margin: 0 0 16px; }
 .meta-count { margin-top: 20px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
 .archive { margin-top: 16px; }
+/* A row is a pointer to its page, which has the whole summary. */
+.archive .hcard-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .feeds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 28px; padding: 1px 0 0 1px; }
 .feed { display: flex; gap: 16px; margin: -1px 0 0 -1px; border: 1px solid var(--line); padding: 28px; text-decoration: none; transition: background 0.15s; }
 a.feed:hover { background: rgba(255, 255, 255, 0.04); }
@@ -875,6 +877,9 @@ a.feed:hover .feed-icon { background: var(--accent); }
   .hcard .meta .label { font-size: 14px; }
   .hcard-sm .meta-item { font-size: 12px; }
   .card-list > .hcard { padding: 24px 0; }
+  /* The files are on each report's own page, one tap away. */
+  .archive .hcard-desc { font-size: 14px; }
+  .archive .downloads-row { display: none; }
   .stats, .tiles, .feeds { grid-template-columns: minmax(0, 1fr); }
   .stats dt { font-size: 30px; }
   .foot-cols { grid-template-columns: minmax(0, 1fr); }
