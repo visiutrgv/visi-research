@@ -1,4 +1,5 @@
-// The ATT&CK matrix page, ES5: a scroll bar above the matrix, and the expanded view.
+// The ATT&CK matrix page, ES5: a scroll bar above the matrix, dragging it like a map, and
+// the expanded view.
 // Without this script the matrix still scrolls in its box.
 (function () {
   'use strict';
@@ -32,6 +33,7 @@
     at = scroller.scrollLeft;
     bar.hidden = !(room() > 1);
     if (bar.hidden) return;
+    track.style.width = scroller.clientWidth + 2 + 'px'; // as long as the bar below, its border included
     var width = Math.max(40, track.clientWidth * scroller.clientWidth / scroller.scrollWidth);
     thumb.style.width = width + 'px';
     x = (track.clientWidth - width) * at / room();
@@ -61,6 +63,57 @@
   draw();
   if (window.ResizeObserver) new ResizeObserver(draw).observe(scroller);
   else window.addEventListener('resize', draw);
+
+  // Dragging the matrix with the mouse moves it, like a map. A plain click still opens what is
+  // under it, and touch screens already do this themselves.
+  var pan = null;
+  var panned = false; // the click that ends a drag opens nothing
+  // What moves up and down: the matrix's box or the whole view when expanded, else the page.
+  var tall = function () {
+    var box = scroller.closest('dialog');
+    if (!box) return null;
+    return scroller.scrollHeight > scroller.clientHeight + 1 ? scroller : box;
+  };
+  var letGo = function () {
+    if (pan && pan.moving) {
+      panned = true;
+      setTimeout(function () { panned = false; }, 0);
+    }
+    pan = null;
+    scroller.removeAttribute('data-panning');
+  };
+  scroller.addEventListener('pointerdown', function (event) {
+    // The box itself is hit only on its own scroll bars.
+    if (event.button || event.pointerType !== 'mouse' || event.target === scroller) return;
+    var box = tall();
+    pan = { x: event.clientX, y: event.clientY, left: scroller.scrollLeft, box: box, top: box ? box.scrollTop : window.pageYOffset, moving: false };
+  });
+  scroller.addEventListener('pointermove', function (event) {
+    if (!pan) return;
+    if (!(event.buttons & 1)) { letGo(); return; }
+    var dx = event.clientX - pan.x;
+    var dy = event.clientY - pan.y;
+    if (!pan.moving) {
+      if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
+      pan.moving = true;
+      scroller.setAttribute('data-panning', '');
+      if (scroller.setPointerCapture) scroller.setPointerCapture(event.pointerId);
+    }
+    scroller.scrollLeft = pan.left - dx;
+    if (pan.box) pan.box.scrollTop = pan.top - dy;
+    else window.scrollTo(window.pageXOffset, pan.top - dy);
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (type) { scroller.addEventListener(type, letGo); });
+  // The browser's own drag of a link or of selected text would take over.
+  ['dragstart', 'selectstart'].forEach(function (type) {
+    scroller.addEventListener(type, function (event) { if (pan) event.preventDefault(); });
+  });
+  scroller.addEventListener('click', function (event) {
+    if (!panned) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+  scroller.setAttribute('data-pan', '');
 
   // The expanded view: a modal dialog the view moves into and back out of, so open
   // sub-techniques, the highlighted actor and the scroll position all stay.
@@ -97,6 +150,7 @@
   var move = function (parent, before) {
     var y = window.pageYOffset;
     drop();
+    letGo();
     parent.insertBefore(view, before);
     return function (left) {
       scroller.scrollLeft = left;
