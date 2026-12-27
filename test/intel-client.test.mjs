@@ -1,5 +1,5 @@
 // The page scripts on the built fixture pages: public/intel.js (matrix highlight,
-// KEV search, query console) and site.js block 9 (the list filter), run in the
+// KEV search, query console), matrix.js and site.js block 9 (the list filter), run in the
 // small DOM of test/helpers/dom.mjs with a stubbed fetch.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -108,6 +108,113 @@ describe('matrix actor highlight (intel.js block A)', () => {
     await flush();
     assert.deepEqual(p.$$('.mx-used').map((s) => s.textContent), [' (used by Old Bear)']);
     assert.equal(params(p).actor, 'old-bear');
+  });
+});
+
+/** The matrix page in a browser with <dialog>, where the matrix is wider than its box. */
+function matrixView({ dialogs = true } = {}) {
+  const p = page(read('library/attack/index.html'), { url: 'https://example.test/library/attack/' });
+  const make = p.document.createElement.bind(p.document);
+  const measure = (e, content) => {
+    let left = 0;
+
+    Object.defineProperties(e, {
+      clientWidth: { value: 300 },
+      scrollWidth: { get: content },
+      scrollLeft: { get: () => left, set: (v) => { left = Math.max(0, Math.min(v, content() - 300)); } },
+    });
+    e.getBoundingClientRect = () => ({ left: 0, top: 0, right: 300, bottom: 200, width: 300, height: 200 });
+  };
+
+  p.document.createElement = (tag) => {
+    const e = make(tag);
+
+    measure(e, () => Math.max(300, parseFloat(e.firstElementChild?.style.width ?? 0) || 300));
+    if (tag === 'dialog' && dialogs) {
+      e.showModal = () => { e.open = true; };
+      e.close = () => { e.open = false; e.dispatch('close'); };
+    }
+    return e;
+  };
+  measure(p.$('[data-mx-view]'), () => 300);
+  measure(p.$('[data-mx-scroll]'), () => 1000);
+  p.window.pageYOffset = 120;
+  p.window.scrollTo = (x, y) => { p.scrolledTo = y; };
+  p.run(join(PUBLIC, 'matrix.js'));
+
+  return p;
+}
+
+describe('matrix scroll bar and expanded view (matrix.js)', () => {
+  test('the bar above and the matrix follow each other', () => {
+    const p = matrixView();
+    const bar = p.$('.mx-bar');
+    const matrix = p.$('[data-mx-scroll]');
+
+    assert.ok(!bar.hidden);
+    assert.equal(bar.getAttribute('aria-hidden'), 'true', 'a second bar says nothing new to a screen reader');
+    assert.equal(bar.nextSibling, matrix, 'right above the matrix');
+    bar.scrollLeft = 400;
+    bar.dispatch('scroll');
+    assert.equal(matrix.scrollLeft, 400);
+    matrix.scrollLeft = 650;
+    matrix.dispatch('scroll');
+    assert.equal(bar.scrollLeft, 650);
+    // Scrolling the matrix down fires the same event; it must not pull the bar back.
+    bar.scrollLeft = 100;
+    matrix.dispatch('scroll');
+    assert.equal(bar.scrollLeft, 100);
+  });
+
+  test('Expand moves the whole view into a dialog; Escape puts it back as it was', () => {
+    const p = matrixView();
+    const button = p.$('[data-mx-expand]');
+    const view = p.$('[data-mx-view]');
+    const home = view.parentNode;
+    const index = home.children.indexOf(view);
+    const dialog = p.$('dialog');
+
+    p.$('[data-mx-scroll]').scrollLeft = 400;
+    p.$('[data-mx-scroll]').dispatch('scroll');
+    assert.ok(!button.hidden);
+    button.click();
+    assert.ok(dialog.open);
+    assert.equal(view.parentNode, dialog);
+    assert.equal(p.$('[data-mx-label]').textContent, 'Collapse');
+    assert.equal(p.document.activeElement, button);
+    assert.ok(p.document.documentElement.classList.contains('mx-open'));
+    assert.equal(p.$('[data-mx-scroll]').scrollLeft, 400);
+    assert.equal(p.scrolledTo, 120, 'the page behind stays where it was');
+
+    const event = button.dispatch('keydown', { key: 'Escape' });
+
+    assert.ok(event.defaultPrevented);
+    assert.ok(!dialog.open);
+    assert.equal(home.children.indexOf(view), index);
+    assert.equal(p.$('[data-mx-label]').textContent, 'Expand');
+    assert.ok(!p.document.documentElement.classList.contains('mx-open'));
+    button.click();
+    assert.ok(dialog.open, 'it opens again');
+  });
+
+  test('Escape closes an open menu before it closes the view', () => {
+    const p = matrixView();
+    const menu = p.$('[data-mx-view] details.more-menu');
+
+    p.$('[data-mx-expand]').click();
+    menu.open = true;
+    menu.dispatch('keydown', { key: 'Escape' });
+    assert.ok(p.$('dialog').open);
+    menu.open = false;
+    menu.dispatch('keydown', { key: 'Escape' });
+    assert.ok(!p.$('dialog').open);
+  });
+
+  test('a browser without <dialog> keeps the bar and shows no button', () => {
+    const p = matrixView({ dialogs: false });
+
+    assert.ok(p.$('[data-mx-expand]').hidden);
+    assert.ok(!p.$('.mx-bar').hidden);
   });
 });
 

@@ -1065,6 +1065,7 @@ describe('intel pages from the fixture', () => {
       'library/data/kev.json',
       'intel.js',
       'intel-query.js',
+      'matrix.js',
     ]) {
       assert.ok(existsSync(join(out, page)), `${page} missing`);
     }
@@ -1073,6 +1074,8 @@ describe('intel pages from the fixture', () => {
     assert.ok(read(out, 'library/kev/index.html').includes('/intel.js?v='));
     assert.ok(!read(out, 'library/actors/index.html').includes('/intel.js?v='));
     assert.ok(!read(out, 'index.html').includes('intel-query.js'));
+    assert.ok(read(out, 'library/attack/index.html').includes('/matrix.js?v='));
+    assert.ok(!read(out, 'library/kev/index.html').includes('/matrix.js?v='));
   });
 
   test('ATT&CK matrix: tactic columns in order, heat, sub-techniques, the detection marker', () => {
@@ -1093,6 +1096,8 @@ describe('intel pages from the fixture', () => {
     assert.ok(/data-t="T1059\.006"[^]*?<span class="sr-only">VISI detection<\/span>/.test(page), 'the rule-covered cell has the marker');
     assert.ok(page.includes('<a href="https://attack.mitre.org/techniques/T1027">Obfuscated Files or Information</a>'), 'a technique without a page links out');
     assert.ok(page.includes('aria-controls="attack-matrix" aria-pressed="true">Groups</button>'));
+    assert.match(page, /<button type="button" class="[^"]*mx-expand" data-mx-expand hidden>/, 'Expand needs the script, so it starts hidden');
+    assert.match(page, /<div class="mx-view" data-mx-view>[^]*data-mx-scroll[^]*id="attack-matrix"/, 'the expanded view holds the controls and the matrix');
     assert.ok(page.includes('<option value="school-spider">School Spider</option>'));
     assert.ok(page.includes('<option value="hostile-panda">&lt;script&gt;alert(1)&lt;/script&gt; Panda</option>'));
     assert.ok(page.includes('data-intel-src="actors" href="/library/data/actors.json"'));
@@ -1314,6 +1319,7 @@ describe('intel on the real data', { skip: !existsSync(join(DATA, 'intel', 'acto
       assert.ok(size(path) <= max * KB, `${path} is ${Math.round(size(path) / KB)} KB, over ${max} KB`);
     }
     assert.ok(size('intel.js') + size('intel-query.js') <= 30 * KB, 'intel.js and intel-query.js are over 30 KB');
+    assert.ok(size('matrix.js') <= 10 * KB, 'matrix.js is over 10 KB');
     // KEV's cost per entry is code-driven; its total is not.
     const kevRows = JSON.parse(read(out, 'library/data/kev.json')).rows.length;
 

@@ -765,6 +765,32 @@ a.feed:hover .feed-icon { background: var(--accent); }
 .matrix[data-overlay] .mx-cell:not([data-on]) { opacity: 0.35; }
 .matrix[data-overlay] .mx-cell[data-on] { outline: 2px solid var(--text); outline-offset: -2px; }
 
+/* The scroll bar above the matrix (matrix.js): it moves with the matrix's own bar
+   and stays under the top bar. A touch screen swipes the matrix itself. */
+.mx-bar { position: sticky; top: 97px; z-index: 5; padding: 6px 0; border-bottom: 8px solid var(--bg); overflow-x: auto; overflow-y: hidden; background: var(--bg); }
+.mx-bar > div { height: 1px; }
+.mx-bar::-webkit-scrollbar { height: 12px; }
+.mx-bar::-webkit-scrollbar-track { background: var(--bg-2); border-radius: 6px; }
+.mx-bar::-webkit-scrollbar-thumb { background: var(--text-3); border-radius: 6px; }
+.mx-bar::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+@media (hover: none) and (pointer: coarse) { .mx-bar { display: none; } }
+/* The expanded matrix: the same view, moved into a dialog that nearly fills the window. */
+.mx-view { overflow-anchor: none; }
+.mx-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.mx-expand .icon + .icon, .mx-dialog .mx-expand .icon { display: none; }
+.mx-dialog .mx-expand .icon + .icon { display: block; }
+.mx-dialog { position: fixed; inset: 24px; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 20px 24px 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg); color: inherit; overflow: hidden; transform-origin: 0 0; }
+.mx-dialog[open] { display: flex; }
+.mx-dialog::backdrop { background: var(--bg); opacity: 0.8; }
+.mx-dialog .mx-view { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.mx-dialog .mx-view > * { flex: none; }
+.mx-dialog .mx-view > .mx-scroll { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.mx-dialog .mx-bar { position: static; }
+.mx-dialog .mx-col h3 { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+.mx-open { scrollbar-gutter: stable; }
+.mx-open body { overflow: hidden; }
+@media (max-width: 767px) { .mx-controls { flex-wrap: wrap; } .mx-dialog { inset: 8px; padding: 12px; } }
+
 /* query console */
 .query-form .query-input { flex: 1 1 420px; }
 .query-form .query-input input { width: 100%; font-family: var(--mono); }
@@ -777,6 +803,7 @@ a.feed:hover .feed-icon { background: var(--accent); }
   .foot-subscribe { grid-column: 1; }
   :root { --pad: 40px; }
   .topbar-inner { min-height: 104px; }
+  .mx-bar { top: 105px; }
   .toplinks, .topsocial, .topactions { display: none; }
   .menu { display: block; }
   .menu-panel { inset: 105px 0 0; }
@@ -798,6 +825,7 @@ a.feed:hover .feed-icon { background: var(--accent); }
 @media (max-width: 1023px) {
   .split-3 { grid-template-columns: minmax(0, 1fr); }
   .topbar-inner { min-height: 64px; }
+  .mx-bar { top: 65px; }
   .menu-panel { inset: 65px 0 0; }
   .hero { padding-top: 120px; }
   .hero h1 { font-size: 34px; }
