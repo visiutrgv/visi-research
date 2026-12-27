@@ -1181,9 +1181,16 @@ function methodLine(m) {
   return html`<p class="method"><span>${m.method}</span>${m.version ? html`<span><a class="text-link" href="${REPORTS}#score">${m.version}</a></span>` : ''}</p>${m.note ? html`<p class="method-note"><strong>Note:</strong> ${m.note}</p>` : ''}`;
 }
 
+/**
+ * A summary for an archive row: without the opening count, whose number, method and date
+ * the row already shows, so its few lines say what was different that day or week.
+ */
+export const archiveSummary = (text) =>
+  text.replace(/^Sources reported .+? Central on [A-Z][a-z]+\.? \d{1,2}\b[^.]*\.\s+(?:Each counts once:[^.]*\.\s+)?(?=\S)/, '');
+
 function digestCard(d, size = 'sm', archive = false, score = null) {
   const p = { kind: 'digest', seed: d.date, href: digestHref(d), title: d.title, desc: '', date: d.date, meta: [d.indicators !== null ? { icon: 'grid', text: `${num(d.indicators)} indicators` } : null, d.author ? { icon: 'person', text: html`Prepared by ${person(d.author)}` } : null] };
-  const extra = html`${d.summary ? html`<p class="hcard-desc">${d.summary}</p>` : ''}${score ? methodLine(digestMethod(score, d)) : ''}${digestDownloads(d)}`;
+  const extra = html`${d.summary ? html`<p class="hcard-desc">${archive ? archiveSummary(d.summary) : d.summary}</p>` : ''}${score ? methodLine(digestMethod(score, d)) : ''}${digestDownloads(d)}`;
 
   return hcard(p, { size, extra, attrs: !archive ? '' : archiveAttrs('digest', d.date, `${d.title} ${d.summary} ${d.author} daily ioc digest`) });
 }
@@ -1191,7 +1198,7 @@ function digestCard(d, size = 'sm', archive = false, score = null) {
 function weeklyCard(w, size = 'sm', archive = false, score = null) {
   const p = { kind: 'weekly', seed: w.date, href: weeklyHref(w), title: w.title, desc: '', date: w.date, meta: [w.indicators !== null ? { icon: 'grid', text: `${num(w.indicators)} indicators` } : null, w.author ? { icon: 'person', text: html`Prepared by ${person(w.author)}` } : null] };
   const note = score ? weeklyNote(score, w.date) : null;
-  const extra = html`${w.summary ? html`<p class="hcard-desc">${w.summary}</p>` : ''}${note ? html`<p class="method-note"><strong>Note:</strong> ${note.note}</p>` : ''}${weeklyDownloads(w)}`;
+  const extra = html`${w.summary ? html`<p class="hcard-desc">${archive ? archiveSummary(w.summary) : w.summary}</p>` : ''}${note ? html`<p class="method-note"><strong>Note:</strong> ${note.note}</p>` : ''}${weeklyDownloads(w)}`;
 
   return hcard(p, { size, extra, attrs: !archive ? '' : archiveAttrs('weekly', w.date, `${w.title} ${w.summary} weekly threat report`) });
 }
