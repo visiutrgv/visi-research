@@ -1,5 +1,5 @@
-// The ATT&CK matrix page, ES5: a second scroll bar above the matrix, and the expanded
-// view. Without this script the matrix still scrolls in its box.
+// The ATT&CK matrix page, ES5: a scroll bar above the matrix, and the expanded view.
+// Without this script the matrix still scrolls in its box.
 (function () {
   'use strict';
 
@@ -13,43 +13,54 @@
   var scroller = $('[data-mx-scroll]');
   if (!view || !scroller) return;
 
-  // The bar above: a scrolling strip as wide inside as the matrix. Keyboards and screen
-  // readers have the matrix itself, so it is hidden from them.
+  // The bar above. It is drawn here, not a second native one: some browsers hide those until
+  // they move. Keyboards and screen readers have the matrix itself, so it is hidden from them.
   var bar = div('mx-bar');
-  var spacer = div();
+  var track = div('mx-track');
+  var thumb = div('mx-thumb');
+  var at = 0; // the last sideways position seen; a closed dialog has none to read
+  var x = 0; // how far along the track the thumb is
+  var held = null; // during a drag: the pointer position that puts the thumb at the start
   bar.setAttribute('aria-hidden', 'true');
-  bar.setAttribute('tabindex', '-1');
   bar.hidden = true;
-  bar.appendChild(spacer);
+  track.appendChild(thumb);
+  bar.appendChild(track);
   view.insertBefore(bar, scroller);
-  // Each follows the other. `at` is the last position seen or handed over, so a strip answers
-  // only its own sideways moves: not the other's, and not the matrix scrolling down.
-  var strips = [{ node: bar, at: 0 }, { node: scroller, at: 0 }];
-  var slide = function (strip, left) {
-    strip.node.scrollLeft = left;
-    strip.at = strip.node.scrollLeft;
-  };
-  var follow = function (from, to) {
-    from.node.addEventListener('scroll', function () {
-      if (!scroller.clientWidth || from.node.scrollLeft === from.at) return;
-      from.at = from.node.scrollLeft;
-      slide(to, from.at);
-    });
-  };
-  follow(strips[0], strips[1]);
-  follow(strips[1], strips[0]);
-  var size = function () {
-    var extra = scroller.scrollWidth - scroller.clientWidth;
-    bar.hidden = !(extra > 1);
+  var room = function () { return scroller.scrollWidth - scroller.clientWidth; };
+  var draw = function () {
+    if (!scroller.clientWidth) return;
+    at = scroller.scrollLeft;
+    bar.hidden = !(room() > 1);
     if (bar.hidden) return;
-    spacer.style.width = bar.clientWidth + extra + 'px';
-    slide(strips[0], scroller.scrollLeft);
+    var width = Math.max(40, track.clientWidth * scroller.clientWidth / scroller.scrollWidth);
+    thumb.style.width = width + 'px';
+    x = (track.clientWidth - width) * at / room();
+    thumb.style.transform = 'translateX(' + x + 'px)';
   };
-  size();
-  if (window.ResizeObserver) {
-    var watch = new ResizeObserver(size);
-    watch.observe(scroller);
-  } else window.addEventListener('resize', size);
+  var drag = function (event) {
+    var free = track.clientWidth - thumb.getBoundingClientRect().width;
+    if (free > 0) scroller.scrollLeft = (event.clientX - held) / free * room();
+  };
+  var drop = function () {
+    held = null;
+    thumb.removeAttribute('data-held');
+  };
+  // A press on the thumb holds it there; a press beside it brings its middle to the pointer.
+  bar.addEventListener('pointerdown', function (event) {
+    if (event.button) return;
+    var r = thumb.getBoundingClientRect();
+    held = r.left - x + (event.clientX >= r.left && event.clientX <= r.right ? event.clientX - r.left : r.width / 2);
+    thumb.setAttribute('data-held', '');
+    if (bar.setPointerCapture) bar.setPointerCapture(event.pointerId);
+    event.preventDefault();
+    drag(event);
+  });
+  bar.addEventListener('pointermove', function (event) { if (held !== null) drag(event); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (type) { bar.addEventListener(type, drop); });
+  scroller.addEventListener('scroll', draw);
+  draw();
+  if (window.ResizeObserver) new ResizeObserver(draw).observe(scroller);
+  else window.addEventListener('resize', draw);
 
   // The expanded view: a modal dialog the view moves into and back out of, so open
   // sub-techniques, the highlighted actor and the scroll position all stay.
@@ -62,6 +73,8 @@
   var EASE = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
   var leaving = false;
   var pressedOutside = false;
+  var pageAt = 0; // the position on the page when the view left it
+  var firstAt = 0; // and the one it got in the dialog, which is wider and may not reach as far
   dialog.className = 'mx-dialog';
   dialog.setAttribute('aria-label', 'ATT&CK matrix, expanded');
   view.parentNode.insertBefore(dialog, view);
@@ -80,27 +93,29 @@
   var settle = function () {
     if (dialog.getAnimations) dialog.getAnimations({ subtree: true }).forEach(function (a) { a.cancel(); });
   };
-  // Moving the view drops its scroll position; the page behind must not move either.
+  // Moving the view drops its scroll position and the focus; the page behind must not move either.
   var move = function (parent, before) {
-    var left = scroller.clientWidth ? scroller.scrollLeft : strips[1].at;
     var y = window.pageYOffset;
+    drop();
     parent.insertBefore(view, before);
-    return function () {
-      slide(strips[1], left);
-      size();
+    return function (left) {
+      scroller.scrollLeft = left;
+      draw();
       button.focus({ preventScroll: true });
       window.scrollTo(0, y);
     };
   };
   var expand = function () {
     if (dialog.open) return;
+    pageAt = scroller.scrollLeft;
     place.style.height = view.getBoundingClientRect().height + 'px';
     view.parentNode.insertBefore(place, view);
     var restore = move(dialog, null);
     root.classList.add('mx-open');
     label.textContent = 'Collapse';
     dialog.showModal();
-    restore();
+    restore(pageAt);
+    firstAt = scroller.scrollLeft;
     if (calm()) return;
     dialog.animate([small(), { transform: 'none', opacity: 1 }], { duration: 260, easing: EASE });
     fade(0, 0.8, 260);
@@ -109,23 +124,29 @@
   var tidy = function () {
     if (!place.parentNode) return;
     settle();
+    var left = Math.abs(at - firstAt) <= 1 ? pageAt : at;
     var restore = move(place.parentNode, place);
     place.parentNode.removeChild(place);
     root.classList.remove('mx-open');
     label.textContent = 'Expand';
     leaving = false;
     scroller.scrollTop = 0;
-    restore();
+    restore(left);
     if (!calm()) view.animate({ opacity: [0.4, 1] }, { duration: 140, easing: 'ease-out' });
   };
   dialog.addEventListener('close', tidy);
+  var shut = function () {
+    if (!dialog.open) return;
+    at = scroller.scrollLeft;
+    dialog.close();
+    tidy();
+  };
   var collapse = function () {
     if (!dialog.open || leaving) return;
-    strips[1].at = scroller.scrollLeft; // a closed dialog has none to read
-    if (calm()) { dialog.close(); tidy(); return; }
+    if (calm()) { shut(); return; }
     leaving = true;
     settle();
-    var end = function () { if (leaving && dialog.open) { dialog.close(); tidy(); } };
+    var end = function () { if (leaving) shut(); };
     dialog.animate([{ transform: 'none', opacity: 1 }, small()], { duration: 200, easing: 'ease-in', fill: 'forwards' }).onfinish = end;
     fade(0.8, 0, 200);
     setTimeout(end, 400); // a tab in the background may not finish the animation
@@ -144,5 +165,6 @@
   };
   dialog.addEventListener('mousedown', function (event) { pressedOutside = outside(event); });
   dialog.addEventListener('click', function (event) { if (pressedOutside && outside(event)) collapse(); });
+  window.addEventListener('beforeprint', shut); // paper gets the whole matrix, not the window's part of it
   button.hidden = false;
 })();

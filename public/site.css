@@ -765,15 +765,13 @@ a.feed:hover .feed-icon { background: var(--accent); }
 .matrix[data-overlay] .mx-cell:not([data-on]) { opacity: 0.35; }
 .matrix[data-overlay] .mx-cell[data-on] { outline: 2px solid var(--text); outline-offset: -2px; }
 
-/* The scroll bar above the matrix (matrix.js): it moves with the matrix's own bar
-   and stays under the top bar. A touch screen swipes the matrix itself. */
-.mx-bar { position: sticky; top: 97px; z-index: 5; padding: 6px 0; border-bottom: 8px solid var(--bg); overflow-x: auto; overflow-y: hidden; background: var(--bg); }
-.mx-bar > div { height: 1px; }
-.mx-bar::-webkit-scrollbar { height: 12px; }
-.mx-bar::-webkit-scrollbar-track { background: var(--bg-2); border-radius: 6px; }
-.mx-bar::-webkit-scrollbar-thumb { background: var(--text-3); border-radius: 6px; }
-.mx-bar::-webkit-scrollbar-thumb:hover { background: var(--accent); }
-@media (hover: none) and (pointer: coarse) { .mx-bar { display: none; } }
+/* The scroll bar above the matrix (matrix.js): it moves with the matrix's own bar and stays
+   under the top bar. The transparent borders show in high-contrast modes. */
+.mx-bar { position: sticky; top: 97px; z-index: 5; padding: 6px 0 8px; background: var(--bg); cursor: pointer; touch-action: pan-y; user-select: none; }
+.mx-track { height: 14px; border: 1px solid transparent; border-radius: 7px; background: var(--bg-2); }
+.mx-thumb { height: 12px; border: 1px solid transparent; border-radius: 6px; background: var(--text-3); }
+.mx-bar:hover .mx-thumb, .mx-thumb[data-held] { background: var(--accent); }
+html:has(.mx-bar:not([hidden])) { scroll-padding-top: 145px; }
 /* The expanded matrix: the same view, moved into a dialog that nearly fills the window. */
 .mx-view { overflow-anchor: none; }
 .mx-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
@@ -784,12 +782,20 @@ a.feed:hover .feed-icon { background: var(--accent); }
 .mx-dialog::backdrop { background: var(--bg); opacity: 0.8; }
 .mx-dialog .mx-view { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .mx-dialog .mx-view > * { flex: none; }
-.mx-dialog .mx-view > .mx-scroll { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.mx-dialog .mx-view > .mx-scroll { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scroll-padding-top: 84px; }
 .mx-dialog .mx-bar { position: static; }
 .mx-dialog .mx-col h3 { position: sticky; top: 0; z-index: 2; background: var(--bg); }
 .mx-open { scrollbar-gutter: stable; }
 .mx-open body { overflow: hidden; }
 @media (max-width: 767px) { .mx-controls { flex-wrap: wrap; } .mx-dialog { inset: 8px; padding: 12px; } }
+/* A short window (a phone on its side, a high zoom): the whole view scrolls as one. */
+@media (max-height: 480px) {
+  .mx-dialog { inset: 8px; padding: 12px; overflow: auto; overscroll-behavior: contain; scroll-padding-top: 48px; }
+  .mx-dialog .mx-view { flex: 1 0 100%; width: 100%; height: max-content; }
+  .mx-dialog .mx-view > .mx-scroll { flex: none; overscroll-behavior: auto; }
+  .mx-dialog .mx-bar { position: sticky; top: -12px; }
+}
+@media print { .mx-bar, .mx-expand { display: none; } }
 
 /* query console */
 .query-form .query-input { flex: 1 1 420px; }
