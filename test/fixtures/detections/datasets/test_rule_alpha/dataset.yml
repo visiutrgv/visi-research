@@ -5,3 +5,9 @@ true_positive:
 benign:
 - path: benign-sysmon_linux.log
   max_matches: 0
+sandbox_check:
+  family: AsyncTest
+  malwarebazaar_sha256: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+  matches: 1
+  events: 40
+  path: sandbox-sysmon_linux.log

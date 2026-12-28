@@ -24,5 +24,15 @@
    "sample": []
   }
  ],
+ "sandbox": {
+  "path": "datasets/test_rule_alpha/sandbox-sysmon_linux.log",
+  "want": 1,
+  "passed": true,
+  "matches": 1,
+  "events_total": 1,
+  "sample": [
+   {"UtcTime": "2026-12-22 06:55:29.713", "Image": "/home/user/sample/xmrig", "CommandLine": "./real --donate-level=1 <b>x</b>", "User": "user"}
+  ]
+ },
  "baseline": {"chunks": 2, "events": 120000, "hosts": 2, "hours": 48, "matches": 0, "max_matches": 0, "host_names": ["base-build-01", "base-web-01"], "status": "pass", "per_chunk": [0, 0], "sample": []}
 }
