@@ -392,6 +392,39 @@ export function loadSite({ detections, evidence = null, history = null, upstream
   };
 }
 
+/**
+ * The real malware sample a rule was checked against, from dataset.yml's sandbox_check: its counts, and the
+ * matched events when visi-detections publishes them and the replay ran over them. null without a check.
+ * `result` is the replay's verdict on those events ('pass' or 'fail'), or null when it has none.
+ */
+export function sandboxCheck(r) {
+  const c = r.dataset?.sandbox_check;
+
+  if (!c || typeof c !== 'object') return null;
+
+  const matches = Number(c.matches);
+  const events = Number(c.events);
+
+  if (!Number.isInteger(matches) || !Number.isInteger(events) || matches < 1 || events < matches) return null;
+
+  const family = String(c.family ?? '');
+  const sha256 = String(c.malwarebazaar_sha256 ?? '');
+  const file = String(c.path ?? '');
+  const ev = r.evidence?.sandbox && typeof r.evidence.sandbox === 'object' ? r.evidence.sandbox : null;
+
+  return {
+    matches,
+    events,
+    family: /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,59}$/.test(family) ? family : '',
+    sha256: /^[0-9a-f]{64}$/.test(sha256) ? sha256 : null,
+    file: /^sandbox-[a-z0-9_-]+\.log$/.test(file) ? file : null,
+    result: ev ? (ev.passed === true && !ev.error ? 'pass' : 'fail') : null,
+    error: ev?.error ? String(ev.error) : '',
+    replayed: Number.isInteger(ev?.matches) ? ev.matches : null,
+    sample: Array.isArray(ev?.sample) ? ev.sample.filter((e) => e && typeof e === 'object') : [],
+  };
+}
+
 /** Evidence files of one case, each joined with its thresholds from dataset.yml. */
 export function evidenceFiles(r, kind) {
   const files = (r.evidence?.files ?? []).filter((f) => f && normCase(f.case) === kind);

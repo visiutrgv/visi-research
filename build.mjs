@@ -216,7 +216,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     write(`detections/${r.slug}/index.html`, {
       title: String(r.rule.title ?? r.slug),
       current: '/detections/',
-      body: rulePage(site, r, intel.loaded ? intel : null),
+      body: rulePage(site, r, intel.loaded ? intel : null, new Set((ti.samples?.samples ?? []).map((s) => s.sha256))),
       description: String(r.rule.description ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) || null,
     });
   }

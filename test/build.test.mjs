@@ -9,9 +9,9 @@ import { fileURLToPath } from 'node:url';
 
 import { build, normalizeBase, withBase } from '../build.mjs';
 import { isoDay, loadTi, mainUrl, renderMarkdown, sandboxData } from '../src/ti.mjs';
-import { archiveSummary, baselineResult, tiPage, upstreamWork } from '../src/pages.mjs';
+import { archiveSummary, baselineResult, recordedLog, ruleStatus, tiPage, upstreamWork } from '../src/pages.mjs';
 import { isSampleId, sampleFamilies, sampleHref, sandboxPage, sandboxPages, sandboxPointer } from '../src/sandbox.mjs';
-import { coveredHours } from '../src/load.mjs';
+import { coveredHours, sandboxCheck } from '../src/load.mjs';
 import { highlight, markText, matchValue, parseDetection } from '../src/sigma.mjs';
 
 const FIX = fileURLToPath(new URL('./fixtures/', import.meta.url));
@@ -151,6 +151,23 @@ describe('full build from fixtures', () => {
       if (id === 'sigma') assert.ok(rule.includes(`>${copy}</button>`), copy);
     }
     assert.ok(hero.includes('class="verdict"'));
+  });
+
+  test('a rule checked on real malware shows the events it matched', () => {
+    const rule = read(out, 'detections/test_rule_alpha/index.html');
+    const panel = rule.slice(rule.indexOf('id="real-malware"'), rule.indexOf('>Benign tests</h2>'));
+
+    assert.ok(rule.indexOf('id="evidence"') < rule.indexOf('id="real-malware"'));
+    assert.ok(panel.includes('VISI ran an AsyncTest sample in its isolated sandbox, with no internet. The rule matched 1 of the 40 events the sample caused'));
+    assert.ok(panel.includes('./real <mark>--donate-level</mark>=1 &lt;b&gt;x&lt;/b&gt;'));
+    // This build has no report for the sample, so the page doesn't link to one.
+    assert.ok(panel.includes(`href="https://bazaar.abuse.ch/sample/${'cd'.repeat(32)}/"`) && !panel.includes('/sandbox/cd'));
+    assert.ok(rule.includes('datasets/test_rule_alpha/sandbox-sysmon_linux.log"'));
+    assert.ok(rule.includes('<dt>Real malware</dt>'));
+    assert.ok(rule.includes("on a real AsyncTest sample in VISI&#39;s sandbox (1 of its 40 events matched)") || rule.includes("on a real AsyncTest sample in VISI's sandbox (1 of its 40 events matched)"));
+    // It is not counted as a lab recording.
+    assert.ok(rule.includes('tp-sysmon_linux.log</code>: 3 matches in 120 events'));
+    assert.ok(!read(out, 'detections/test_rule_beta/index.html').includes('real-malware'));
   });
 
   test('missing evidence says "not run yet" honestly', () => {
@@ -1372,3 +1389,35 @@ describe('intel on the real data', { skip: !existsSync(join(DATA, 'intel', 'acto
 });
 
 after(() => rmSync(tmp, { recursive: true, force: true }));
+
+describe('a rule checked on real malware', () => {
+  const check = { family: 'AsyncTest', malwarebazaar_sha256: 'cd'.repeat(32), matches: 2, events: 40, path: 'sandbox-sysmon_windows.log' };
+  const rule = (over = {}, evidence = null, dataset = {}) => ({ rule: { logsource: { product: 'windows' } }, dataset: { ...dataset, sandbox_check: { ...check, ...over } }, evidence });
+
+  test('odd values are left out, not shown', () => {
+    assert.equal(sandboxCheck({ dataset: {} }), null);
+    assert.equal(sandboxCheck(rule({ matches: 0 })), null);
+    assert.equal(sandboxCheck(rule({ events: 1 })), null);
+    const odd = sandboxCheck(rule({ family: '<b>', malwarebazaar_sha256: 'x', path: '../secret.log' }));
+
+    assert.deepEqual([odd.family, odd.sha256, odd.file, odd.result], ['', null, null, null]);
+  });
+
+  test('a failed replay fails the rule', () => {
+    const ok = { files: [{ case: 'true positive', path: 'tp.log', passed: true, matches: 1 }] };
+
+    assert.equal(ruleStatus({ ...rule({}, { ...ok, sandbox: { passed: true, matches: 2 } }) }, { chunks: [] }), 'pass');
+    assert.equal(ruleStatus({ ...rule({}, { ...ok, sandbox: { passed: false, matches: 1 } }) }, { chunks: [] }), 'fail');
+    assert.equal(sandboxCheck(rule({}, { sandbox: { passed: true, error: 'gone' } })).result, 'fail');
+  });
+
+  test('the log a rule was tested on is named from its data', () => {
+    const on = (path, product = 'linux') => recordedLog({ rule: { logsource: { product } }, dataset: path ? { true_positive: [{ path }] } : null });
+
+    assert.equal(on('tp-sysmon_windows.log'), 'Sysmon for Windows');
+    assert.equal(on('tp-sysmon_linux.log'), 'Sysmon for Linux');
+    assert.equal(on('tp-dns.log', null), 'DNS query log');
+    assert.equal(on(null, 'windows'), 'Sysmon for Windows');
+    assert.equal(on(null), 'Sysmon for Linux');
+  });
+});
