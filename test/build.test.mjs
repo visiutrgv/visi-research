@@ -234,7 +234,7 @@ describe('full build from fixtures', () => {
 
     assert.ok(upstream.includes('<strong>1 accepted</strong>.'));
     assert.ok(upstream.includes('Status checked on GitHub Dec 16, 2026'));
-    assert.ok(/data-tone="ok">Accepted<\/span><a class="text-link" href="https:\/\/github.com\/SigmaHQ\/sigma\/pull\/12345">Alpha &lt;miner&gt;<\/a>/.test(upstream));
+    assert.ok(/data-tone="ok"><svg class="gh-icon"[^>]*><path d="[^"]+"\/><\/svg>Accepted<\/span><a class="text-link" href="https:\/\/github.com\/SigmaHQ\/sigma\/pull\/12345">Alpha &lt;miner&gt;<\/a>/.test(upstream));
     assert.ok(!upstream.includes('Sentinel-One/ai-siem'), 'a submission that is not opened stays off');
     assert.ok(home.includes('<span class="btn-label">Search the reports archive</span>'));
     assert.ok(home.includes('href="/reports/weekly/2026-12-14/"'));

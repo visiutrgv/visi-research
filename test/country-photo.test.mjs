@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+import { sectorSlug } from '../src/intel.mjs';
 import { cleanPhoto, heroPhoto, photoMap } from '../src/photos.mjs';
 import { pickPhoto, toEntry } from '../tools/data/unsplash.mjs';
 
@@ -58,4 +60,23 @@ test('heroPhoto hotlinks the image and credits the photographer and Unsplash', (
   assert.match(out, /alt="Blue houses on a hillside"/);
   assert.match(out, /Photo by <a href="https:\/\/unsplash\.com\/@samdoe\?utm_source=visi_research&amp;utm_medium=referral" rel="noopener">Sam &lt;Doe&gt;<\/a> on <a href="https:\/\/unsplash\.com\/\?utm_source=visi_research&amp;utm_medium=referral"/);
   assert.match(out, /style="background:#a0c0e0"/);
+});
+
+test('sectors have photos too, keyed by their page address', () => {
+  const e = toEntry('road-transport', apiPhoto(), 'sector');
+
+  assert.equal(e.sector, 'road-transport');
+  assert.equal('iso2' in e, false);
+  assert.equal(toEntry('Road transport', apiPhoto(), 'sector'), null);
+
+  const read = (f) => JSON.parse(readFileSync(new URL(`../data/intel/${f}`, import.meta.url), 'utf8'));
+  const warnings = [];
+  const map = photoMap(read('sector-photos.json'), warnings, 'sector');
+  const slugs = new Set(read('targeting.json').sectors.map((s) => sectorSlug(s.name)));
+
+  assert.deepEqual(warnings, []);
+  assert.ok(map.size >= 28);
+  assert.equal(new Set([...map.values()].map((p) => p.id)).size, map.size, 'no photo is used twice');
+  for (const p of map.values()) assert.ok(p.alt, `${p.sector} has a description`);
+  assert.ok([...map.keys()].filter((k) => slugs.has(k)).length >= 20, 'the photos are for sectors that have a page');
 });

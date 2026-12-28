@@ -292,6 +292,7 @@ export function loadIntel(dir, { rules = [] } = {}) {
 
   for (const c of countries) c.photo = photos.get(c.iso2) ?? null;
 
+  const sectorPhotos = photoMap(rd('intel/sector-photos.json'), warnings, 'sector');
   const sectors = [];
   const seenSector = new Set();
 
@@ -303,7 +304,7 @@ export function loadIntel(dir, { rules = [] } = {}) {
       continue;
     }
     seenSector.add(slug);
-    sectors.push({ slug, name: String(s.name), reports: Number(s.reports) || 0, actors: shapeTargetActors(s.actors), malware: shapeMalware(s.malware) });
+    sectors.push({ slug, name: String(s.name), reports: Number(s.reports) || 0, actors: shapeTargetActors(s.actors), malware: shapeMalware(s.malware), photo: sectorPhotos.get(slug) ?? null });
   }
   sectors.sort((a, b) => b.reports - a.reports || byName(a, b));
 

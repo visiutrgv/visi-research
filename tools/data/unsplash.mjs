@@ -1,14 +1,16 @@
 #!/usr/bin/env node
-// Country hero photos from the official Unsplash API -> data/intel/photos.json.
+// Country and sector hero photos from the official Unsplash API ->
+// data/intel/photos.json and data/intel/sector-photos.json.
 //
 //   node tools/data/unsplash.mjs                 fill in countries that have no photo yet
 //   node tools/data/unsplash.mjs --pick MA=<id>  use this Unsplash photo id for a country (repeatable)
 //   node tools/data/unsplash.mjs --redo MA       search again for a country (repeatable)
 //   node tools/data/unsplash.mjs --list          print which countries have no photo
+//   node tools/data/unsplash.mjs --sectors ...   the same for sectors, e.g. --pick finance=<id>
 //
 // The access key is read from UNSPLASH_ACCESS_KEY, or from the file named by
 // UNSPLASH_ACCESS_KEY_FILE (default ~/.config/visi/unsplash_access_key). It is
-// never printed. A demo-level key allows 50 requests an hour and each country
+// never printed. A demo-level key allows 50 requests an hour and each photo
 // costs two (search, then the download ping the API guidelines ask for), so a
 // run stops when the hourly allowance is spent and the next run carries on.
 //
@@ -19,10 +21,10 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+import { sectorSlug } from '../../src/intel.mjs';
 import { cleanPhoto } from '../../src/photos.mjs';
 import { DATA_DIR, isMain } from './lib.mjs';
 
-const PHOTOS_FILE = join(DATA_DIR, 'intel', 'photos.json');
 const API = 'https://api.unsplash.com';
 
 // Search words for countries whose English name searches poorly.
@@ -46,6 +48,38 @@ const QUERY = {
   BO: 'Bolivia Salar de Uyuni',
 };
 
+// Search words that show what a sector does; its name alone finds stock-photo cliches.
+const SECTOR_QUERY = {
+  'aerospace': 'rocket launch',
+  'agriculture-and-agribusiness': 'tractor field harvest',
+  'construction': 'construction site cranes',
+  'consulting': 'modern office meeting room',
+  'culture-and-entertainment': 'theater stage seats',
+  'defense': 'fighter jet',
+  'diplomacy': 'united nations flags',
+  'education': 'empty lecture hall university',
+  'energy': 'high voltage power lines',
+  'finance': 'financial district skyline',
+  'government': 'us capitol building',
+  'healthcare': 'hospital corridor',
+  'hospitality': 'hotel lobby',
+  'legal-consulting': 'courthouse columns',
+  'logistics': 'container port shipping',
+  'manufacturing': 'factory assembly line robots',
+  'media': 'television studio broadcast camera',
+  'military': 'military base armored vehicle',
+  'ngo': 'food bank donation boxes',
+  'pharmaceutical': 'pharmaceutical pills production',
+  'research': 'laboratory microscope',
+  'retail': 'supermarket aisle',
+  'road-transport': 'trucks highway',
+  'semiconductor': 'silicon wafer chip',
+  'technology': 'server racks',
+  'telecommunications': 'cell tower antenna',
+  'transportation': 'train station rail tracks',
+  'water': 'water treatment plant',
+};
+
 const PEOPLE = /\b(person|people|man|men|woman|women|girl|girls|boy|boys|child|children|kid|kids|baby|crowd|portrait|face|selfie|couple|family|student|students|tourist|tourists|wearing)\b/i;
 
 const words = (p) => [p.alt_description, p.description].filter(Boolean).join(' ');
@@ -57,10 +91,10 @@ export function pickPhoto(results) {
   return usable.find((p) => !PEOPLE.test(words(p))) ?? null;
 }
 
-/** API photo -> photos.json entry. Pure. */
-export function toEntry(iso2, p) {
+/** API photo -> an entry of the photo file. Pure. */
+export function toEntry(id, p, key = 'iso2') {
   return cleanPhoto({
-    iso2,
+    [key]: id,
     id: p.id,
     image: p.urls.raw,
     page: p.links.html,
@@ -68,7 +102,7 @@ export function toEntry(iso2, p) {
     authorUrl: p.user.links.html,
     alt: p.alt_description ?? p.description ?? '',
     color: p.color,
-  });
+  }, key);
 }
 
 function accessKey() {
@@ -110,33 +144,46 @@ function countryList() {
   return names;
 }
 
-function readPhotos() {
-  const raw = existsSync(PHOTOS_FILE) ? JSON.parse(readFileSync(PHOTOS_FILE, 'utf8')) : {};
+/** Every sector a build makes a page for, by slug. */
+function sectorList() {
+  const targeting = JSON.parse(readFileSync(join(DATA_DIR, 'intel', 'targeting.json'), 'utf8'));
 
-  return new Map((raw.photos ?? []).map((p) => [p.iso2, p]));
+  return new Map((targeting.sectors ?? []).map((s) => [sectorSlug(s?.name), s?.name]).filter(([slug]) => slug));
 }
 
-function writePhotos(map) {
-  const photos = [...map.values()].sort((a, b) => a.iso2.localeCompare(b.iso2));
+const COUNTRIES = { key: 'iso2', file: 'photos.json', noun: 'countries', one: 'country', id: /^[A-Z]{2}$/, query: QUERY, list: countryList };
+const SECTORS = { key: 'sector', file: 'sector-photos.json', noun: 'sectors', one: 'sector', id: /^[a-z0-9]+(-[a-z0-9]+)*$/, query: SECTOR_QUERY, list: sectorList };
 
-  writeFileSync(PHOTOS_FILE, `${JSON.stringify({ source: 'Unsplash API (tools/data/unsplash.mjs)', photos }, null, 2)}\n`);
+function readPhotos({ key, file }) {
+  const path = join(DATA_DIR, 'intel', file);
+  const raw = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
+
+  return new Map((raw.photos ?? []).map((p) => [p[key], p]));
+}
+
+function writePhotos({ key, file }, map) {
+  const photos = [...map.values()].sort((a, b) => a[key].localeCompare(b[key]));
+
+  writeFileSync(join(DATA_DIR, 'intel', file), `${JSON.stringify({ source: 'Unsplash API (tools/data/unsplash.mjs)', photos }, null, 2)}\n`);
 }
 
 function args(argv) {
-  const out = { pick: new Map(), redo: new Set(), list: false };
+  const kind = argv.includes('--sectors') ? SECTORS : COUNTRIES;
+  const out = { kind, pick: new Map(), redo: new Set(), list: false };
 
   for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--sectors') continue;
     if (argv[i] === '--list') out.list = true;
     else if (argv[i] === '--pick') {
-      const [iso2, id] = String(argv[++i] ?? '').split('=');
+      const [id, photo] = String(argv[++i] ?? '').split(/=(.*)/s);
 
-      if (!/^[A-Z]{2}$/.test(iso2 ?? '') || !/^[\w-]{6,}$/.test(id ?? '')) throw new Error('--pick wants ISO2=<photo id>, e.g. --pick MA=abc123XYZ');
-      out.pick.set(iso2, id);
+      if (!kind.id.test(id ?? '') || !/^[\w-]{6,}$/.test(photo ?? '')) throw new Error('--pick wants a country code or sector and a photo id, e.g. --pick MA=abc123XYZ');
+      out.pick.set(id, photo);
     } else if (argv[i] === '--redo') {
-      const iso2 = String(argv[++i] ?? '');
+      const id = String(argv[++i] ?? '');
 
-      if (!/^[A-Z]{2}$/.test(iso2)) throw new Error('--redo wants an ISO2 code');
-      out.redo.add(iso2);
+      if (!kind.id.test(id)) throw new Error('--redo wants a country code or a sector');
+      out.redo.add(id);
     } else throw new Error(`unknown option ${argv[i]}`);
   }
 
@@ -145,14 +192,15 @@ function args(argv) {
 
 async function main() {
   const opt = args(process.argv.slice(2));
-  const countries = countryList();
-  const photos = readPhotos();
+  const { kind } = opt;
+  const all = kind.list();
+  const photos = readPhotos(kind);
 
-  for (const iso2 of opt.redo) photos.delete(iso2);
-  const todo = [...countries.keys()].filter((iso2) => opt.pick.has(iso2) || !photos.has(iso2));
+  for (const id of opt.redo) photos.delete(id);
+  const todo = [...all.keys()].filter((id) => opt.pick.has(id) || !photos.has(id));
 
   if (opt.list) {
-    console.log(todo.length ? `no photo: ${todo.join(' ')}` : 'every country has a photo');
+    console.log(todo.length ? `no photo: ${todo.join(' ')}` : `every ${kind.one} has a photo`);
 
     return;
   }
@@ -162,41 +210,41 @@ async function main() {
   let done = 0;
 
   try {
-    for (const iso2 of todo) {
-      const name = countries.get(iso2);
+    for (const id of todo) {
+      const name = all.get(id);
       let p;
 
-      if (opt.pick.has(iso2)) {
-        p = await get(`/photos/${encodeURIComponent(opt.pick.get(iso2))}`);
-        if (p.premium || p.plus) throw new Error(`${iso2}: photo ${p.id} is an Unsplash+ photo`);
+      if (opt.pick.has(id)) {
+        p = await get(`/photos/${encodeURIComponent(opt.pick.get(id))}`);
+        if (p.premium || p.plus) throw new Error(`${id}: photo ${p.id} is an Unsplash+ photo`);
       } else {
-        const q = new URLSearchParams({ query: QUERY[iso2] ?? name, orientation: 'landscape', content_filter: 'high', per_page: '30' });
+        const q = new URLSearchParams({ query: kind.query[id] ?? name, orientation: 'landscape', content_filter: 'high', per_page: '30' });
 
         p = pickPhoto((await get(`/search/photos?${q}`)).results);
       }
 
-      const entry = p && toEntry(iso2, p);
+      const entry = p && toEntry(id, p, kind.key);
 
       if (!entry) {
-        misses.push(iso2);
+        misses.push(id);
         continue;
       }
       // Unsplash API guidelines: ping download_location when a photo is put to use.
       await get(p.links.download_location);
-      photos.set(iso2, entry);
-      writePhotos(photos);
+      photos.set(id, entry);
+      writePhotos(kind, photos);
       done++;
-      console.log(`${iso2} ${name}: ${entry.alt || '(no description)'} by ${entry.author}`);
+      console.log(`${id} ${name}: ${entry.alt || '(no description)'} by ${entry.author}`);
     }
   } catch (err) {
     if (!(err instanceof OutOfRequests)) throw err;
     console.log('Unsplash hourly request allowance used up; run again in an hour to carry on.');
   }
 
-  writePhotos(photos);
-  const left = [...countries.keys()].filter((iso2) => !photos.has(iso2));
+  writePhotos(kind, photos);
+  const left = [...all.keys()].filter((id) => !photos.has(id));
 
-  console.log(`${done} added, ${photos.size} of ${countries.size} countries have a photo${misses.length ? `; nothing usable found for ${misses.join(' ')} (try --pick)` : ''}${left.length ? `; still to do: ${left.length}` : ''}`);
+  console.log(`${done} added, ${photos.size} of ${all.size} ${kind.noun} have a photo${misses.length ? `; nothing usable found for ${misses.join(' ')} (try --pick)` : ''}${left.length ? `; still to do: ${left.length}` : ''}`);
 }
 
 if (isMain(import.meta)) {

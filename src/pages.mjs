@@ -4,7 +4,7 @@
 import { day, esc, html, num, plural, raw, safeUrl, when } from './html.mjs';
 import { art } from './art.mjs';
 import { FEEDBACK_NOTE, feedbackLinks } from './feedback.mjs';
-import { arrowBox, articleHero, HOW_WE_TEST, subNav, codeBlock, FEED, HUB, icon, IMAGE, ISSUES, LIBRARY, LOOKALIKES, MAIN, metaLine, pageHero, panel, people, person, pill, REPO, REPORTS, REPORTS_LABEL, sheet, subscribeForm, subscribeHref, tile } from './layout.mjs';
+import { arrowBox, articleHero, HOW_WE_TEST, subNav, codeBlock, FEED, HUB, icon, IMAGE, ISSUES, LIBRARY, LOOKALIKES, MAIN, metaLine, pageHero, panel, people, person, pill, prPill, REPO, REPORTS, REPORTS_LABEL, sheet, subscribeForm, subscribeHref, tile } from './layout.mjs';
 import { renderMarkdown } from './ti.mjs';
 import { sandboxPointer } from './sandbox.mjs';
 import { evidenceFiles, sandboxCheck, sigmaAuthors } from './load.mjs';
@@ -16,6 +16,10 @@ export const PACKS = `${REPO}/releases?q=pack-`;
 
 const blob = (path) => `${REPO}/blob/main/${path.split('/').map(encodeURIComponent).join('/')}`;
 const rawFile = (path) => `${REPO}/raw/main/${path.split('/').map(encodeURIComponent).join('/')}`;
+
+/** A visi-detections commit, linked; plain text for anything that isn't one. */
+const commitLink = (sha) =>
+  /^[0-9a-f]{7,40}$/.test(String(sha ?? '')) ? html`<a class="text-link" href="${REPO}/commit/${sha}"><code>${String(sha).slice(0, 7)}</code></a>` : html`<code>${sha ? String(sha).slice(0, 7) : 'unknown'}</code>`;
 
 /* ------------------------------------------------------------ rule facts */
 
@@ -219,7 +223,7 @@ function lastCi(r) {
 function upstreamCell(r) {
   if (!r.upstream.length) return html`<span class="muted">none yet</span>`;
 
-  return r.upstream.map((u, i) => html`${i ? raw('<br>') : ''}<span class="nowrap">${u.target ?? 'upstream'}</span> ${pill(u.state ?? 'unknown')}`);
+  return r.upstream.map((u, i) => html`${i ? raw('<br>') : ''}${safeUrl(u.url) ? html`<a class="text-link nowrap" href="${safeUrl(u.url)}">${u.target ?? 'upstream'}</a>` : html`<span class="nowrap">${u.target ?? 'upstream'}</span>`} ${prPill(u.state)}`);
 }
 
 /* ----------------------------------------------------- detections table */
@@ -457,20 +461,20 @@ export function upstreamWork(site, from = ['detections', 'fuzzing']) {
 }
 
 /** The counts, the pull requests by project and when they were checked; '' when there are none. */
-export function upstreamBody(work, intro, { after = '', note = true } = {}) {
+export function upstreamBody(work, intro, { after = '' } = {}) {
   if (!work.length) return '';
 
   const all = work.flatMap((w) => w.prs);
   const accepted = all.filter((p) => p.state === 'merged').length;
   // A state kept from an earlier run is older than this build, so show the oldest check.
   const checked = all.map((p) => p.checked).filter(Boolean).sort()[0];
-  const item = (p) => html`<li>${pill(p.state, p.state === 'merged' ? 'Accepted' : 'Open')}<a class="text-link" href="${p.url}">${p.title}</a></li>`;
+  const item = (p) => html`<li>${prPill(p.state, p.state === 'merged' ? 'Accepted' : 'Open')}<a class="text-link" href="${p.url}">${p.title}</a></li>`;
 
   return html`<p class="upstream-lead">${intro} ${accepted ? html`<strong>${num(accepted)} accepted</strong>${all.length > accepted ? `, ${num(all.length - accepted)} waiting for a decision` : ''}` : `${num(all.length)} waiting for a decision`}. Each links to its pull request.${after ? ` ${after}` : ''}</p>
 <ul class="latest-row">${work.map(
     ({ target, prs }) => html`<li class="latest-cell"><h3 class="latest-name">${target}</h3>${UPSTREAM_ABOUT[target] ? html`<p class="latest-desc">${UPSTREAM_ABOUT[target]}</p>` : ''}
 <ul class="plain">${prs.slice(0, UPSTREAM_SHOWN).map(item)}</ul>${prs.length > UPSTREAM_SHOWN ? html`<details><summary>${num(prs.length - UPSTREAM_SHOWN)} more</summary><ul class="plain">${prs.slice(UPSTREAM_SHOWN).map(item)}</ul></details>` : ''}</li>`,
-  )}</ul>${note && checked ? html`<p class="note">Status checked on GitHub ${when(checked)}.</p>` : ''}`;
+  )}</ul>${checked ? html`<p class="note">Status checked on GitHub ${when(checked)}.</p>` : ''}`;
 }
 
 function upstreamSection(site) {
@@ -794,7 +798,7 @@ function ciStrip(r) {
   return html`<div class="ci-strip" role="list">${runs.map(
     (c) => html`<a role="listitem" class="ci-cell" data-tone="${c.status === 'pass' ? 'ok' : c.status === 'fail' ? 'bad' : 'off'}" href="${safeUrl(c.run.url) ?? '#'}" title="${day(c.run.date)}: ${c.status}" aria-label="${day(c.run.date)}: ${c.status}"></a>`,
   )}</div>
-<p class="note">${plural(runs.length, 'run')} of the detections workflow on main, oldest first. Latest: ${pill(last.status)} ${when(last.run.date)}${last.run.sha ? html`, commit <code>${String(last.run.sha).slice(0, 7)}</code>` : ''}.</p>`;
+<p class="note">${plural(runs.length, 'run')} of the detections workflow on main, oldest first. Latest: ${pill(last.status)} ${when(last.run.date)}${last.run.sha ? html`, commit ${commitLink(last.run.sha)}` : ''}.</p>`;
 }
 
 function upstreamList(r, checked) {
@@ -803,7 +807,7 @@ function upstreamList(r, checked) {
   return html`<ul class="plain">${r.upstream.map((u) => {
     const url = safeUrl(u.url);
 
-    return html`<li><span class="nowrap">${str(u.target)}</span> ${pill(u.state ?? 'unknown')}${url ? html` <a class="text-link" href="${url}">pull request</a>` : ''}${u.note ? html`<span class="m-sub wrap">${str(u.note)}</span>` : ''}</li>`;
+    return html`<li><span class="nowrap">${str(u.target)}</span> ${prPill(u.state)}${url ? html` <a class="text-link" href="${url}">pull request</a>` : ''}${u.note ? html`<span class="m-sub wrap">${str(u.note)}</span>` : ''}</li>`;
   })}</ul>${checked ? html`<p class="note">State checked ${when(checked)}.</p>` : ''}`;
 }
 
@@ -902,7 +906,7 @@ ${r.ai ? html`<dt>Drafted</dt><dd class="ai-drafted">${aiLine(r.ai)}</dd>` : ''}
 <dt>Date</dt><dd>${day(rule.date) || str(rule.date) || '-'}${rule.modified ? html` <span class="muted">modified ${day(rule.modified) || str(rule.modified)}</span>` : ''}</dd>
 <dt>Log source</dt><dd>${logsource || '-'}</dd>
 <dt>Sigma id</dt><dd><code class="wrap">${str(rule.id) || '-'}</code></dd>
-<dt>Tested at</dt><dd>${src?.commit ? html`rules and data <a class="text-link" href="${REPO}/commit/${src.commit}"><code>${src.commit.slice(0, 7)}</code></a>${src.dirty ? html` <span class="muted">with local changes</span>` : ''}` : html`<span class="muted">commit not recorded</span>`}<span class="m-sub wrap">${src?.image ? html`image <code title="${src.image.split('@')[1]}">${src.image.split('@')[1].slice(0, 19)}</code>` : 'replayed natively, not in the image'}</span></dd>
+<dt>Tested at</dt><dd>${src?.commit ? html`rules and data ${commitLink(src.commit)}${src.dirty ? html` <span class="muted">with local changes</span>` : ''}` : html`<span class="muted">commit not recorded</span>`}<span class="m-sub wrap">${src?.image ? html`image <code title="${src.image.split('@')[1]}">${src.image.split('@')[1].slice(0, 19)}</code>` : 'replayed natively, not in the image'}</span></dd>
 </dl>`;
 
   const catches = r.evidence
@@ -915,9 +919,9 @@ ${r.ai ? html`<dt>Drafted</dt><dd class="ai-drafted">${aiLine(r.ai)}</dd>` : ''}
 ${testList(r, 'benign') ? html`<h3 class="sub-head">By benign test</h3>${testList(r, 'benign')}` : ''}`;
 
   const exact = src?.image
-    ? html`<h3 class="sub-head">Exact replay of this result</h3>${codeBlock(`docker run --rm ${src.image} test ${r.slug}`, { lang: 'sh' })}<p class="note">The image built from rules and data commit <code>${src.commit ? src.commit.slice(0, 7) : 'unknown'}</code>, pinned by digest, so it reruns exactly what produced this page.</p><h3 class="sub-head">With the latest rules</h3>`
+    ? html`<h3 class="sub-head">Exact replay of this result</h3>${codeBlock(`docker run --rm ${src.image} test ${r.slug}`, { lang: 'sh' })}<p class="note">The image built from rules and data commit ${commitLink(src.commit)}, pinned by digest, so it reruns exactly what produced this page.</p><h3 class="sub-head">With the latest rules</h3>`
     : src?.commit
-      ? html`<p class="note">This result was replayed natively, not in the image. To rerun exactly what produced it, check out rules and data commit <code>${src.commit.slice(0, 7)}</code> and follow the <a class="text-link" href="/replay/">steps without Docker</a>:</p>${codeBlock(`git clone https://github.com/visiutrgv/visi-detections.git\ngit -C visi-detections checkout ${src.commit}`, { lang: 'sh' })}<h3 class="sub-head">With the latest rules</h3>`
+      ? html`<p class="note">This result was replayed natively, not in the image. To rerun exactly what produced it, check out rules and data commit ${commitLink(src.commit)} and follow the <a class="text-link" href="/replay/">steps without Docker</a>:</p>${codeBlock(`git clone https://github.com/visiutrgv/visi-detections.git\ngit -C visi-detections checkout ${src.commit}`, { lang: 'sh' })}<h3 class="sub-head">With the latest rules</h3>`
       : '';
   // visi_replay's scan reads Sysmon logs only, so a DNS rule gets no scan command.
   const log = recordedLog(r);
@@ -1082,10 +1086,10 @@ function exactReplay(site) {
   const pin = site.pin;
 
   if (pin?.image) {
-    return html`${codeBlock(`docker run --rm ${pin.image} test`, { lang: 'sh' })}<p class="note">The results on these pages came from this image, pinned by digest: rules and data commit <a class="text-link" href="${REPO}/commit/${pin.commit ?? ''}"><code>${pin.commit ? pin.commit.slice(0, 7) : 'unknown'}</code></a>, Zircolite <code>${(pin.zircolite || site.zircoliteSha).slice(0, 12)}</code>. Each rule page has its own command. The plain image name above runs the latest rules instead.</p>`;
+    return html`${codeBlock(`docker run --rm ${pin.image} test`, { lang: 'sh' })}<p class="note">The results on these pages came from this image, pinned by digest: rules and data commit ${commitLink(pin.commit)}, Zircolite <code>${(pin.zircolite || site.zircoliteSha).slice(0, 12)}</code>. Each rule page has its own command. The plain image name above runs the latest rules instead.</p>`;
   }
   if (pin?.commit) {
-    return html`<p>The results on these pages were replayed natively from rules and data commit <a class="text-link" href="${REPO}/commit/${pin.commit}"><code>${pin.commit.slice(0, 7)}</code></a> with Zircolite <code>${(pin.zircolite || site.zircoliteSha).slice(0, 12)}</code>, not in the image. To rerun exactly that, use the steps without Docker below with <code>git checkout ${pin.commit.slice(0, 12)}</code>.</p>`;
+    return html`<p>The results on these pages were replayed natively from rules and data commit ${commitLink(pin.commit)} with Zircolite <code>${(pin.zircolite || site.zircoliteSha).slice(0, 12)}</code>, not in the image. To rerun exactly that, use the steps without Docker below with <code>git checkout ${pin.commit.slice(0, 12)}</code>.</p>`;
   }
 
   return html`<p class="muted">The replay behind these pages did not record its rules commit or image, so only the latest rules can be rerun.</p>`;
@@ -1177,7 +1181,7 @@ export function licensePage(site = null, intel = null) {
 <p>Data copied or derived from <a class="text-link" href="https://github.com/splunk/attack_data">splunk/attack_data</a> keeps that project's Apache-2.0 license and is marked where it is used.</p>
 <p>The pages on this site are built from that repository, so the rules, queries and events shown here are under the same license. You may use them, change them and share them, including commercially, as long as you keep the license and notices.</p>
 <p>Threat intelligence digests and reports are marked TLP:CLEAR: they may be shared publicly. TLP covers disclosure only; copyright and the terms of the source feeds still apply.</p>
-<p>The Plus Jakarta Sans typeface is used under the SIL Open Font License (<a class="text-link" href="/fonts/OFL.txt">OFL.txt</a>). Card artwork is drawn by this site's build; it is not photography.</p>
+<p>The Plus Jakarta Sans typeface is used under the SIL Open Font License (<a class="text-link" href="/fonts/OFL.txt">OFL.txt</a>). GitHub's state icons are from <a class="text-link" href="https://github.com/primer/octicons">Octicons</a>, under the MIT License, Copyright (c) GitHub Inc. Card artwork is drawn by this site's build. Photos of countries and sectors come from Unsplash and are credited where they are shown.</p>
 </section>
 ${intel ? thirdPartyData(intel) : ''}`)}`;
 }

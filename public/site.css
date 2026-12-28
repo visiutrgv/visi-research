@@ -194,13 +194,12 @@ main:focus { outline: none; }
 /* Upstream contributions: the same cells, but the links are inside, so the cell itself doesn't react. */
 .upstream-lead { margin: 0 0 20px; color: var(--text-2); }
 .upstream .latest-cell:hover { background: none; }
-.upstream .plain li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; align-items: start; font-size: 14px; line-height: 1.45; }
+.upstream .plain li { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; align-items: start; font-size: 14px; line-height: 1.45; }
 .upstream .plain .pill { justify-content: center; padding: 4px 6px; font-size: 11px; letter-spacing: 0.04em; }
 .upstream details .plain { margin-top: 12px; }
 .upstream summary { cursor: pointer; font-size: 14px; }
 /* Beside the page's table of contents there is less room than on the home page. */
 .ti-head + .upstream { margin-top: 16px; }
-.upstream + .upstream { margin-top: 32px; }
 .article-main .upstream .latest-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
 
 .arrow-lg { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); transition: background 0.15s, transform 0.15s; }
@@ -349,6 +348,20 @@ a.m-sub:hover { color: #fff; text-decoration: underline; }
 .member-card-bio { margin-top: 8px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 .member-card-links { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 14px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line-soft); }
 .member-card-links a { font-weight: 500; }
+.gh-icon { flex: none; fill: currentColor; }
+.pill .gh-icon { margin-right: 5px; }
+/* The preview over a GitHub link: the member card, a little wider. */
+.gh-card { width: min(400px, calc(100vw - 16px)); padding: 16px 18px; }
+/* The card has a chip's own color. */
+.gh-card .pill[data-tone="ok"] { background: var(--bg); }
+.gh-card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gh-card-repo { min-width: 0; font-size: 13px; color: var(--text-3); overflow-wrap: anywhere; }
+.gh-card-title { display: flex; gap: 8px; margin-top: 10px; color: var(--text); font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.gh-card-title .gh-icon { width: 16px; height: 16px; margin-top: 2px; color: var(--text-2); }
+.gh-card-title .gh-icon[data-tone="ok"] { color: var(--accent); }
+.gh-card-title .gh-icon[data-tone="wait"] { color: var(--wait); }
+.gh-card-id { font-weight: 400; color: var(--text-3); }
+.gh-card-foot { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line-soft); font-size: 12px; color: var(--text-3); }
 .result-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; line-height: 1.5; }
 .tests { margin: 12px 0 0; padding-left: 1.4em; font-size: 14px; line-height: 1.6; }
 .tests li { margin-bottom: 4px; }
