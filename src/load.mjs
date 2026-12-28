@@ -421,6 +421,7 @@ export function sandboxCheck(r) {
     result: ev ? (ev.passed === true && !ev.error ? 'pass' : 'fail') : null,
     error: ev?.error ? String(ev.error) : '',
     replayed: Number.isInteger(ev?.matches) ? ev.matches : null,
+    replayedEvents: Number.isInteger(ev?.events_total) ? ev.events_total : null,
     sample: Array.isArray(ev?.sample) ? ev.sample.filter((e) => e && typeof e === 'object') : [],
   };
 }

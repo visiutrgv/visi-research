@@ -9,9 +9,9 @@ import { fileURLToPath } from 'node:url';
 
 import { build, normalizeBase, withBase } from '../build.mjs';
 import { isoDay, loadTi, mainUrl, renderMarkdown, sandboxData } from '../src/ti.mjs';
-import { archiveSummary, baselineResult, recordedLog, ruleStatus, tiPage, upstreamWork } from '../src/pages.mjs';
+import { archiveSummary, baselineResult, recordedLog, rulePage, ruleStatus, tiPage, upstreamWork } from '../src/pages.mjs';
 import { isSampleId, sampleFamilies, sampleHref, sandboxPage, sandboxPages, sandboxPointer } from '../src/sandbox.mjs';
-import { coveredHours, sandboxCheck } from '../src/load.mjs';
+import { coveredHours, loadSite, sandboxCheck } from '../src/load.mjs';
 import { highlight, markText, matchValue, parseDetection } from '../src/sigma.mjs';
 
 const FIX = fileURLToPath(new URL('./fixtures/', import.meta.url));
@@ -1394,6 +1394,16 @@ describe('a rule checked on real malware', () => {
   const check = { family: 'AsyncTest', malwarebazaar_sha256: 'cd'.repeat(32), matches: 2, events: 40, path: 'sandbox-sysmon_windows.log' };
   const rule = (over = {}, evidence = null, dataset = {}) => ({ rule: { logsource: { product: 'windows' } }, dataset: { ...dataset, sandbox_check: { ...check, ...over } }, evidence });
 
+  // A whole rule as the build loads it, with this check instead of its own.
+  let full;
+  let site;
+
+  before(() => {
+    site = loadSite({ detections: join(FIX, 'detections'), evidence: join(FIX, 'evidence') });
+    full = { ...site.rules.find((r) => r.slug === 'test_rule_alpha'), summary: null };
+    full.dataset = rule().dataset;
+  });
+
   test('odd values are left out, not shown', () => {
     assert.equal(sandboxCheck({ dataset: {} }), null);
     assert.equal(sandboxCheck(rule({ matches: 0 })), null);
@@ -1409,6 +1419,28 @@ describe('a rule checked on real malware', () => {
     assert.equal(ruleStatus({ ...rule({}, { ...ok, sandbox: { passed: true, matches: 2 } }) }, { chunks: [] }), 'pass');
     assert.equal(ruleStatus({ ...rule({}, { ...ok, sandbox: { passed: false, matches: 1 } }) }, { chunks: [] }), 'fail');
     assert.equal(sandboxCheck(rule({}, { sandbox: { passed: true, error: 'gone' } })).result, 'fail');
+  });
+
+  test('the verdict only says pass when this site replayed the events', () => {
+    const page = (evidence) => rulePage({ ...site, summary: null }, { ...full, evidence }).toString();
+    const row = (evidence) => page(evidence).match(/<dt>Real malware<\/dt><dd>.*?<\/dd>/s)[0];
+    const files = [{ case: 'true positive', path: 'tp-sysmon_windows.log', passed: true, matches: 1 }];
+
+    assert.ok(row({ files }).includes('checked before publishing') && !row({ files }).includes('data-tone="ok"'));
+    assert.ok(page({ files }).includes('this site has not replayed them yet'));
+    assert.ok(row({ files, sandbox: { passed: true, matches: 2, events_total: 2, sample: [] } }).includes('2 matches in 40 events'));
+
+    const bad = page({ files, sandbox: { passed: false, matches: 2, events_total: 3 } });
+
+    assert.ok(bad.includes('the rule matched 2 of the 3 events in it, and should match all 2'));
+    assert.ok(row({ files, sandbox: { passed: false, matches: 0 } }).includes('the matched events no longer pass'));
+  });
+
+  test('only a rule on Sysmon logs gets the scan command', () => {
+    const page = (path) => rulePage({ ...site, summary: null }, { ...full, dataset: { true_positive: [{ path }] } }).toString();
+
+    assert.ok(page('tp-sysmon_windows.log').includes('your own Sysmon for Windows log') && page('tp-sysmon_windows.log').includes('scan /logs/sysmon.log'));
+    assert.ok(!page('tp-dns.log').includes('scan /logs/sysmon.log'));
   });
 
   test('the log a rule was tested on is named from its data', () => {

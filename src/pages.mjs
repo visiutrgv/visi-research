@@ -724,9 +724,9 @@ function realMalware(r, parsed, samples) {
     ? html` <a class="text-link" href="/sandbox/${c.sha256}/">See the sample's report</a>.`
     : c.sha256 ? html` <a class="text-link" href="https://bazaar.abuse.ch/sample/${c.sha256}/">See the sample on MalwareBazaar</a>.` : '';
   const events = c.result === 'fail'
-    ? html`<p class="result-line">${pill('fail')} <span><code>${c.file}</code>: ${c.error ? `could not be replayed: ${c.error.slice(0, 300)}` : `${plural(c.replayed ?? 0, 'match', 'matches')} (want ${num(c.matches)})`}</span></p>`
+    ? html`<p class="result-line">${pill('fail')} <span><code>${c.file}</code>: ${c.error ? `could not be replayed: ${c.error.slice(0, 300)}` : `the rule matched ${num(c.replayed ?? 0)} of the ${plural(c.replayedEvents ?? 0, 'event')} in it, and should match all ${num(c.matches)}`}</span></p>`
     : c.result === 'pass' && c.sample.length
-      ? html`${eventsTable(r, { sample: c.sample, matches: c.replayed }, parsed)}<p class="note">These are the real events, with the sandbox's host, user and file names and its internal IDs replaced. The rest of that run's log is not published.</p>`
+      ? html`${eventsTable(r, { sample: c.sample, matches: c.replayed }, parsed)}<p class="note">These are the real events, with the sandbox's host, user and file names and its identifiers replaced. The rest of that run's log is not published.</p>`
       : html`<p class="note">${c.file ? 'The matched events are published with the rule, and this site has not replayed them yet.' : "That run's log is not published."}</p>`;
 
   return panel('On real malware', html`<p>VISI ran ${name} in its isolated sandbox, with no internet. The rule matched ${num(c.matches)} of the ${plural(c.events, 'event')} the sample caused, and nothing else in that run.${report}</p>${events}`, { id: 'real-malware' });
@@ -861,7 +861,7 @@ function verdictBox(site, r, status, base) {
 <div class="verdict-head">${pill(status, overall)}<span class="muted">${site.summary ? `Replay of ${day(site.summary.generated)}` : 'No replay results yet'}</span></div>
 <dl class="verdict-list">
 <dt>Lab emulation</dt><dd>${tp.length ? html`${pill(tp.every((f) => f.ok) ? 'pass' : 'fail')} <span class="num">${plural(tpTotal(r), 'match', 'matches')}${events ? html` in ${plural(events, 'event')}` : ''}</span>` : html`<span class="muted">not run yet</span>`}</dd>
-${real ? html`<dt>Real malware</dt><dd>${pill(real.result === 'fail' ? 'fail' : 'pass')} <span class="num">${plural(real.matches, 'match', 'matches')} in ${plural(real.events, 'event')}</span> <a class="m-sub verdict-link" href="#real-malware">${real.family || 'The sample'}</a></dd>` : ''}
+${real ? html`<dt>Real malware</dt><dd>${real.result ? pill(real.result) : pill('off', 'checked before publishing')} <span class="num">${real.result === 'fail' ? 'the matched events no longer pass' : `${plural(real.matches, 'match', 'matches')} in ${plural(real.events, 'event')}`}</span> <a class="m-sub verdict-link" href="#real-malware">${real.family || 'The sample'}</a></dd>` : ''}
 <dt>Benign tests</dt><dd>${benign.length ? benignCell(r) : html`<span class="muted">not run yet</span>`}</dd>
 <dt>Baseline</dt><dd>${base.status ? html`${pill(base.status)} <span class="num">${base.text}</span>` : html`<span class="muted">${base.text}</span>`} <a class="m-sub verdict-link" href="/baseline/">What the baseline is</a>${base.optOut ? html`<span class="m-sub wrap">May match up to ${num(base.optOut.allowed)}: ${base.optOut.reason || 'no reason given'}</span>` : ''}</dd>
 <dt>Last CI</dt><dd>${ci ? html`${pill(ci.status)} <a class="m-sub" href="${safeUrl(ci.run.url) ?? '#'}">${day(ci.run.date)}</a>` : html`<span class="muted">no runs yet</span>`}</dd>
@@ -919,8 +919,10 @@ ${testList(r, 'benign') ? html`<h3 class="sub-head">By benign test</h3>${testLis
     : src?.commit
       ? html`<p class="note">This result was replayed natively, not in the image. To rerun exactly what produced it, check out rules and data commit <code>${src.commit.slice(0, 7)}</code> and follow the <a class="text-link" href="/replay/">steps without Docker</a>:</p>${codeBlock(`git clone https://github.com/visiutrgv/visi-detections.git\ngit -C visi-detections checkout ${src.commit}`, { lang: 'sh' })}<h3 class="sub-head">With the latest rules</h3>`
       : '';
+  // visi_replay's scan reads Sysmon logs only, so a DNS rule gets no scan command.
+  const log = recordedLog(r);
   const rerun = html`${exact}${codeBlock(
-    `docker run --rm ${IMAGE} test ${r.slug}\n\n# Run this rule over your own ${recordedLog(r)}${/log$/.test(recordedLog(r)) ? '' : ' log'} (one XML event per line). Nothing is uploaded.\ndocker run --rm -v "$PWD:/logs:ro" ${IMAGE} scan /logs/sysmon.log --rule ${r.slug}`,
+    !log.startsWith('Sysmon') ? `docker run --rm ${IMAGE} test ${r.slug}` : `docker run --rm ${IMAGE} test ${r.slug}\n\n# Run this rule over your own ${log} log (one XML event per line). Nothing is uploaded.\ndocker run --rm -v "$PWD:/logs:ro" ${IMAGE} scan /logs/sysmon.log --rule ${r.slug}`,
     { lang: 'sh' },
   )}`;
 
@@ -1096,7 +1098,7 @@ export function replayPage(site) {
 ${subNav(HOW_WE_TEST, '/replay/', 'How we test')}
 <div class="split-2 start-points">
 <section class="start-point" aria-labelledby="replay-tests"><h2 class="section-head" id="replay-tests">Replay VISI's tests</h2>${codeBlock(`docker run --rm ${IMAGE} test`, { lang: 'sh' })}<p class="note">Replays every rule over its recorded lab emulation, its benign tests and the benign baseline (once collected), then prints a table of results. Add rule names after <code>test</code> to run only those. The image is built from <a class="text-link" href="${REPO}">visi-detections</a> on every push to main, tagged <code>latest</code> and by commit: <code>sha-</code> followed by the short or the full commit hash.</p></section>
-<section class="start-point" aria-labelledby="scan-logs"><h2 class="section-head" id="scan-logs">Scan your logs</h2>${codeBlock(`docker run --rm -v "$PWD:/logs:ro" ${IMAGE} scan /logs/sysmon.log\n\n# One rule only\ndocker run --rm -v "$PWD:/logs:ro" ${IMAGE} scan /logs/sysmon.log --rule linux_xmrig_style_miner_execution`, { lang: 'sh' })}<p class="note">Takes Sysmon for Linux logs with one XML event per line, plain or gzip. Prints which rules fired and the key fields of the matching events. It reads the files read-only and never uploads anything.</p></section>
+<section class="start-point" aria-labelledby="scan-logs"><h2 class="section-head" id="scan-logs">Scan your logs</h2>${codeBlock(`docker run --rm -v "$PWD:/logs:ro" ${IMAGE} scan /logs/sysmon.log\n\n# One rule only\ndocker run --rm -v "$PWD:/logs:ro" ${IMAGE} scan /logs/sysmon.log --rule linux_xmrig_style_miner_execution`, { lang: 'sh' })}<p class="note">Takes Sysmon logs from Linux or Windows with one XML event per line, plain or gzip. Prints which rules fired and the key fields of the matching events. It reads the files read-only and never uploads anything.</p></section>
 </div>
 <details class="more-panel" id="exact"><summary><span class="section-head">Rerun a published result exactly</span></summary>${exactReplay(site)}</details>
 <details class="more-panel" id="without-docker"><summary><span class="section-head">Without Docker</span></summary>${codeBlock(`git clone https://github.com/visiutrgv/visi-detections.git
@@ -1125,7 +1127,7 @@ ${subNav(HOW_WE_TEST, '/methodology/', 'How we test')}
 </section>
 <section class="panel prose"><h2 class="section-head">Checking on real malware</h2>
 <p>Some rules start from a public malware sample that ran in VISI's <a class="text-link" href="/sandbox/">sandbox</a>, which has no internet. Before such a rule is published it is run over the log of that run. It must match something the sample did, and nothing else in the log.</p>
-<p>The rule's page shows the events it matched, once they are published. The sandbox's host, user and file names and its internal IDs are replaced first. The rest of the log stays private, because it can hold data the malware collected and it shows how the sandbox works.</p>
+<p>The rule's page shows the events it matched, once they are published. The sandbox's host, user and file names and its identifiers are replaced first. The rest of the log stays private, because it can hold data the malware collected and it shows how the sandbox works.</p>
 </section>
 <section class="panel prose"><h2 class="section-head">Scrubbing</h2>
 <p>Recorded logs are scrubbed before they are published. Lab host names, user names and addresses are replaced with placeholders such as <code>lab-linux-01</code>, <code>victim</code> and documentation addresses like <code>192.0.2.10</code>. Nothing on this site comes from a real person's machine.</p>
