@@ -1090,6 +1090,7 @@ describe('intel pages from the fixture', () => {
     assert.match(page, /<li class="mx-cell" data-t="T1059" data-hg="[1-5]"[^]*?<li class="mx-cell" data-t="T1059\.006"/, 'a sub-technique cell sits inside its parent');
     assert.match(css, /\.matrix \.mx-cell \.mx-cell \{[^}]*border: 0;[^}]*background: none;/, 'sub-techniques are flat rows, not boxes in boxes');
     assert.ok(!/\.mx-cell[^{]*\{[^}]*opacity: 0\.[0-9]+;[^}]*\}/.test(css.replace(/\.matrix\[data-overlay\][^\n]*/g, '')), 'cell text keeps full contrast');
+    assert.ok(/\.mx-cell a:hover \{[^}]*text-decoration-color: currentColor/.test(css) && !/\.mx-cell a:hover \{[^}]*[^-]color: /.test(css), 'a pointed-at name keeps a color that reads on its cell');
     assert.ok(page.includes('<div class="matrix heatmap" id="attack-matrix" data-metric="groups">'));
     assert.ok(/<li class="mx-cell" data-t="T1059" data-hg="\d" data-hd="\d"><a href="\/library\/attack\/T1059\/">Command and Scripting Interpreter<\/a><span class="m-sub">1 group<\/span>/.test(page));
     assert.ok(/<details><summary>1 sub-technique<\/summary><ul><li class="mx-cell" data-t="T1059\.006"/.test(page));
