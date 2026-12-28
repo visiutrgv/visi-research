@@ -4,4 +4,5 @@
 /detections/
 /history.json
 /upstream-state.json
+/github-previews.json
 /results-sigma.json

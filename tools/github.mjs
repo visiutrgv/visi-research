@@ -18,7 +18,7 @@ export function createGitHub({ token = process.env.GITHUB_TOKEN ?? '', fetchImpl
     if (!response.ok) {
       const left = response.headers?.get?.('x-ratelimit-remaining');
 
-      throw new Error(`GitHub ${path} returned ${response.status}${left === '0' ? ' (rate limit reached; set GITHUB_TOKEN)' : ''}`);
+      throw Object.assign(new Error(`GitHub ${path} returned ${response.status}${left === '0' ? ' (rate limit reached; set GITHUB_TOKEN)' : ''}`), { status: response.status });
     }
 
     return response.json();

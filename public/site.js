@@ -19,6 +19,7 @@
 // 15b. Tabs (a sample's report): the section links become tabs, the address keeps the open one.
 // 14. Timelines below the screen draw in step by step as they are scrolled to.
 // 16. The top bar's Resources menu opens on hover, click or Enter.
+// 17. GitHub links: hover or focus one to see the pull request, issue or commit (github.json, from the build).
 (function () {
   'use strict';
 
@@ -1026,4 +1027,161 @@
     nav.addEventListener('focusout', function (event) { if (!nav.contains(event.relatedTarget)) setOpen(false); });
     document.addEventListener('click', function (event) { if (isOpen() && !nav.contains(event.target)) setOpen(false); });
   });
+})();
+
+/* 17. GitHub previews: a card over any link to a pull request, issue or commit. The build writes what it
+   shows (tools/previews.mjs), so no visitor's browser calls GitHub. Without an entry the link stays a link. */
+(function () {
+  'use strict';
+
+  if (!window.fetch || !document.currentScript) return;
+  var FILE = new URL('github.json', document.currentScript.src).href;
+  // The same pattern as tools/previews.mjs.
+  var LINK = /^https:\/\/github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+)\/(?:(pull|issues)\/(\d+)|(commit)\/([0-9a-f]{7,40}))(?:[/?#].*)?$/;
+  var WORD = { merged: 'Merged', open: 'Open', closed: 'Closed', draft: 'Draft', 'issue-open': 'Open', 'issue-closed': 'Closed' };
+  var TONE = { merged: 'ok', open: 'wait', draft: 'wait', 'issue-open': 'wait' };
+  var SVG = 'http://www.w3.org/2000/svg';
+  var data = null;
+  var card = null;
+  var link = null; // the link the card is for, or is about to be for
+  var over = false; // the pointer is on that link or its card
+  var timer;
+
+  function load() {
+    if (!data) {
+      data = fetch(FILE).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { return d && d.items && d.icons ? d : null; }).catch(function () { return null; });
+    }
+    return data;
+  }
+
+  function add(parent, tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    parent.appendChild(node);
+    return node;
+  }
+
+  function day(v) {
+    var d = new Date(v);
+    return v && !isNaN(d) ? d.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }) : '';
+  }
+
+  function plural(n, word) { return n.toLocaleString('en-US') + ' ' + word + (n === 1 ? '' : 's'); }
+
+  function build(p, icons) {
+    var root = document.createElement('div');
+    root.className = 'member-card gh-card';
+    root.id = 'gh-card';
+    root.setAttribute('role', 'tooltip');
+
+    var top = add(root, 'div', 'gh-card-top');
+    add(top, 'span', 'gh-card-repo', p.repo);
+    if (WORD[p.state]) {
+      var pill = add(top, 'span', 'pill', WORD[p.state]);
+      pill.dataset.tone = TONE[p.state] || 'off';
+    }
+
+    var title = add(root, 'p', 'gh-card-title');
+    var svg = document.createElementNS(SVG, 'svg');
+    var path = document.createElementNS(SVG, 'path');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', 'gh-icon');
+    svg.dataset.tone = TONE[p.state] || 'off';
+    path.setAttribute('d', icons[p.state] || '');
+    svg.appendChild(path);
+    title.appendChild(svg);
+    var words = add(title, 'span', '', p.title + ' ');
+    add(words, 'span', 'gh-card-id', p.kind === 'commit' ? p.id : '#' + p.id);
+
+    if (p.text) add(root, 'p', 'member-card-bio', p.text);
+
+    var foot = add(root, 'p', 'gh-card-foot');
+    var when = day(p.date);
+    var ended = p.state !== 'open' && p.state !== 'draft' && p.state !== 'issue-open' ? day(p.ended) : '';
+    add(foot, 'span', '', (p.kind === 'commit' ? 'Committed' : 'Opened') + (when ? ' ' + when : '') + (p.author ? ' by ' + p.author : ''));
+    if (ended) add(foot, 'span', '', WORD[p.state] + ' ' + ended);
+    if (typeof p.added === 'number' && typeof p.removed === 'number') add(foot, 'span', 'num', '+' + p.added.toLocaleString('en-US') + ' \u2212' + p.removed.toLocaleString('en-US') + (p.files ? ' in ' + plural(p.files, 'file') : ''));
+    if (p.comments) add(foot, 'span', '', plural(p.comments, 'comment'));
+    return root;
+  }
+
+  function place() {
+    // A link can wrap: hang the card from its first line, or stand it on it near the bottom of the window.
+    var r = link.getClientRects()[0];
+    if (!r) { hide(); return; }
+    var all = link.getBoundingClientRect();
+    var h = card.offsetHeight;
+    var below = all.bottom + 8;
+    var top = below + h > window.innerHeight && all.top > h + 16 ? all.top - h - 8 : below;
+    card.style.left = Math.max(8, Math.min(document.documentElement.clientWidth - card.offsetWidth - 8, r.left)) + window.scrollX + 'px';
+    card.style.top = top + window.scrollY + 'px';
+  }
+
+  function hide() {
+    clearTimeout(timer);
+    if (link) link.removeAttribute('aria-describedby');
+    if (card) card.remove();
+    card = link = null;
+    over = false;
+  }
+
+  // The card stays while the pointer is on it or its link, and while the keyboard is on the link.
+  function later() {
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      if (!over && !(link && link.matches(':focus-visible'))) hide();
+    }, 150);
+  }
+
+  function leave() {
+    over = false;
+    later();
+  }
+
+  function show(el, key, wait) {
+    clearTimeout(timer);
+    if (link === el && card) return;
+    hide();
+    link = el;
+    timer = setTimeout(function () {
+      load().then(function (d) {
+        if (link !== el || card || !d || !Object.prototype.hasOwnProperty.call(d.items, key)) return;
+        card = build(d.items[key], d.icons);
+        // The pointer may move onto the card, to read or select its text.
+        card.addEventListener('pointerenter', function () { over = true; clearTimeout(timer); });
+        card.addEventListener('pointerleave', leave);
+        document.body.appendChild(card);
+        el.setAttribute('aria-describedby', 'gh-card');
+        place();
+      });
+    }, wait);
+  }
+
+  function find(target) {
+    var el = target.closest ? target.closest('a[href^="https://github.com/"]') : null;
+    var m = el && LINK.exec(el.href);
+    return m ? { el: el, key: m[1] + '/' + m[2] + '/' + (m[3] || m[5]) + '/' + (m[4] || m[6]) } : null;
+  }
+
+  // A tap follows the link, so touch gets no card.
+  document.addEventListener('pointerover', function (e) {
+    var hit = e.pointerType === 'touch' ? null : find(e.target);
+    if (!hit) return;
+    show(hit.el, hit.key, 120);
+    over = true;
+  });
+  document.addEventListener('pointerout', function (e) {
+    if (link && link.contains(e.target) && !link.contains(e.relatedTarget)) leave();
+  });
+  document.addEventListener('focusin', function (e) {
+    var hit = find(e.target);
+    if (hit && hit.el.matches(':focus-visible')) show(hit.el, hit.key, 0);
+  });
+  document.addEventListener('focusout', function (e) { if (link && link === e.target) later(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
+  window.addEventListener('resize', hide);
+  // The browser may keep this page for the Back button, as it looks now.
+  window.addEventListener('pagehide', hide);
 })();

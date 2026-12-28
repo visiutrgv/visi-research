@@ -16,7 +16,8 @@ VISI is an independent Texas nonprofit.
 The site is dark only and laid out like a threat research blog. Its sections are Detections, Threat Intelligence (daily digests, weekly and highlighted reports, each with its own page), Intel, and How we test (method, benign baseline, rerunning the tests). It has a thin top bar, a
 large hero with a category strip, a "Latest from VISI" row, a bordered grid of posts and a
 footer with recent posts and the email sign-up. Card art is drawn by the build
-(`src/art.mjs`), so there are no photos to license.
+(`src/art.mjs`). Country and sector pages carry an Unsplash photo with its credit
+(`tools/data/unsplash.mjs`, with `--sectors` for sectors; `--list` names the ones without).
 
 ## How content flows
 
@@ -122,7 +123,7 @@ a folder that holds a repository or any of the `--evidence`, `--history`,
 | `/library/` and `/library/actors/`, `countries/`, `sectors/`, `attack/`, `kev/`, `query/` | Threat library: actors, targeting, ATT&CK, KEV and the query console | `--intel` (left out, with its menu item, without it) |
 | `/library/data/*.json` | The slim JSON the library pages and their scripts read | `--intel` |
 | `/sandbox/`, `/sandbox/<sha256>/` | Malware sandbox: totals, every sample, and one report per sample with four tabs (Detection, Details, Relations, Behavior; plain sections without JavaScript) with pictures of the screen, and its `indicators.csv` and `indicators.json` | `--ti` (`_data/sandbox_weekly.json`, `_data/sandbox_samples.json`, `_data/sandbox_screens/`; the exporter is `platform/sandbox/public/` in visi-dashboard), `--detections` for the rules that fired |
-| `/lapin/` | Fuzzing lab: what VISI Lapin is, how it reports bugs, how to take part, and VISI's upstream contributions | `--upstream-state`, `--fuzzing` (`fuzzing-upstream.yml`: public fixes for ordinary bugs, shown once merged), `--ti` (`_data/lapin_public.json`: totals and published findings; without it, the dated snapshot in `src/lapin.mjs`) |
+| `/lapin/` | Fuzzing lab: what VISI Lapin is, how it reports bugs, how to take part, and the fixes from fuzzing that other projects accepted | `--upstream-state`, `--fuzzing` (`fuzzing-upstream.yml`: public fixes for ordinary bugs, shown once merged), `--ti` (`_data/lapin_public.json`: totals and published findings; without it, the dated snapshot in `src/lapin.mjs`) |
 | `/baseline/`, `/replay/`, `/methodology/`, `/license/` | Benign baseline, Rerun it, Methodology, License | `--detections` |
 | `/sitemap.xml` | Every page above (not the 404 page or the redirect stubs). Nothing points crawlers at it: a `robots.txt` only counts at the host root, which is the main site, so submit `https://visiutrgv.org/research/sitemap.xml` in Search Console or add a `Sitemap:` line to the main site's `robots.txt` | |
 
@@ -152,6 +153,7 @@ Open Graph URLs are `https://visiutrgv.org/research/...`.
 | `src/pages.mjs`, `src/layout.mjs` | The pages and the frame. |
 | `src/html.mjs` | The auto-escaping `html` tagged template. All rule text and events are untrusted input; only `https://` links become hrefs. |
 | `tools/history.mjs`, `tools/upstream.mjs` | Fetch CI history and upstream PR state from the GitHub API. |
+| `tools/previews.mjs` | After the build: finds every link to a GitHub pull request, issue or commit in the pages and writes `github.json`, which the preview cards read. |
 | `tools/serve.mjs` | A local static server for looking at `dist/`. |
 | `public/` | Copied as is: `site.css` (the dark stylesheet), `site.js` (copy buttons, post filters, archive and detection search, the sign-up), the Plus Jakarta Sans font, favicon and logo. |
 | `proxy/worker.js`, `proxy/wrangler.toml` | The Cloudflare Worker (not deployed yet, see "Going live") that serves the GitHub Pages build at visiutrgv.org/research/ and redirects research.visiutrgv.org there. |

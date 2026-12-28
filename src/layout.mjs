@@ -1,3 +1,4 @@
+import { ghIcon } from './github-icons.mjs';
 import { esc, html, raw } from './html.mjs';
 
 export const REPO = 'https://github.com/visiutrgv/visi-detections';
@@ -275,6 +276,13 @@ export function pill(status, label = null) {
   const s = status ?? 'not run yet';
 
   return html`<span class="pill" data-tone="${TONE[s] ?? 'off'}">${label ?? s}</span>`;
+}
+
+/** A pull request's state, with GitHub's icon for it. */
+export function prPill(state, label = null) {
+  const s = state ?? 'unknown';
+
+  return html`<span class="pill" data-tone="${TONE[s] ?? 'off'}">${ghIcon(s)}${label ?? s}</span>`;
 }
 
 let copyId = 0;

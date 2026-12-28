@@ -720,7 +720,7 @@ export function sectorPage(intel, s) {
     trail: [[LIBRARY, LIBRARY_LABEL], ['/library/sectors/', 'Sectors'], [null, s.name]],
     meta: [{ label: 'Sector', tone: 'off' }, { text: plural(s.reports, 'report') }, { text: plural(s.actors.length, 'actor') }],
     title: s.name,
-    media: html`<div class="hero-art">${art('intel', s.slug)}</div>`,
+    media: s.photo ? heroPhoto(s.photo, s.name) : html`<div class="hero-art">${art('intel', s.slug)}</div>`,
   })}
 ${intelNav('sectors')}
 ${sheet(html`<div class="rule-grid"><div class="rule-main">${targeted ? targetPanels(intel, s, s.name) : panel('Targeting', html`<p class="muted">VISI evidence has no targeting for this sector yet.</p>`)}</div>${rail}</div>

@@ -1,0 +1,285 @@
+{
+  "source": "Unsplash API (tools/data/unsplash.mjs --sectors)",
+  "photos": [
+    {
+      "sector": "aerospace",
+      "id": "OHOU-5UVIYQ",
+      "image": "https://images.unsplash.com/photo-1517976487492-5750f3195933?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8MXx8cm9ja2V0JTIwbGF1bmNofGVufDF8MHx8fDE3OTg0NzgxMTZ8MA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/gray-spacecraft-taking-off-during-daytime-OHOU-5UVIYQ",
+      "author": "SpaceX",
+      "authorUrl": "https://unsplash.com/@spacex",
+      "alt": "A rocket lifting off from its launch pad",
+      "color": "#59738c"
+    },
+    {
+      "sector": "agriculture-and-agribusiness",
+      "id": "PoisoMav1Jg",
+      "image": "https://images.unsplash.com/photo-1696441567908-6a04d49e1350?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8M3x8dHJhY3RvciUyMGZpZWxkJTIwaGFydmVzdHxlbnwxfDB8fHwxNzk4NDc4MTE3fDA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/a-tractor-is-plowing-a-field-with-a-trailer-PoisoMav1Jg",
+      "author": "Hannah Shedrow",
+      "authorUrl": "https://unsplash.com/@hannahsue24",
+      "alt": "A green tractor working a dry field",
+      "color": "#f3f3f3"
+    },
+    {
+      "sector": "construction",
+      "id": "8i19Rm2EFUM",
+      "image": "https://images.unsplash.com/photo-1636714289409-e06a4dfc617c?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8NXx8Y29uc3RydWN0aW9uJTIwc2l0ZSUyMGNyYW5lc3xlbnwxfDB8fHwxNzk4NDc4MTE3fDA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/a-group-of-cranes-are-silhouetted-against-the-evening-sky-8i19Rm2EFUM",
+      "author": "Nicolas Beuret",
+      "authorUrl": "https://unsplash.com/@galerieseven",
+      "alt": "Tower cranes over a building site at dusk",
+      "color": "#0c598c"
+    },
+    {
+      "sector": "consulting",
+      "id": "GWe0dlVD9e0",
+      "image": "https://images.unsplash.com/photo-1431540015161-0bf868a2d407?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8NHx8bW9kZXJuJTIwb2ZmaWNlJTIwbWVldGluZyUyMHJvb218ZW58MXwwfHx8MTc5ODQ3ODExOHww&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/oval-brown-wooden-conference-table-and-chairs-inside-conference-room-GWe0dlVD9e0",
+      "author": "Benjamin Child",
+      "authorUrl": "https://unsplash.com/@bchild311",
+      "alt": "An empty meeting room with a long table",
+      "color": "#f3f3f3"
+    },
+    {
+      "sector": "culture-and-entertainment",
+      "id": "jhPSJDhiRyQ",
+      "image": "https://images.unsplash.com/photo-1558970439-add78fc68990?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8MXx8dGhlYXRlciUyMHN0YWdlJTIwc2VhdHN8ZW58MXwwfHx8MTc5ODQ3ODExOXww&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/stage-set-with-chairs-and-tables-jhPSJDhiRyQ",
+      "author": "stefano stacchini",
+      "authorUrl": "https://unsplash.com/@stak59",
+      "alt": "A lit theater stage",
+      "color": "#260c0c"
+    },
+    {
+      "sector": "defense",
+      "id": "ugJ5DkR8S_o",
+      "image": "https://images.unsplash.com/photo-1551796880-ddd03f861ae7?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8MXx8ZmlnaHRlciUyMGpldHxlbnwxfDB8fHwxNzk4NDc4MTE2fDA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/flying-gray-jet-plane-ugJ5DkR8S_o",
+      "author": "Terence Burke",
+      "authorUrl": "https://unsplash.com/@ancientwanderer",
+      "alt": "A fighter jet in flight against a blue sky",
+      "color": "#5973c0"
+    },
+    {
+      "sector": "diplomacy",
+      "id": "yfXhqAW5X0c",
+      "image": "https://images.unsplash.com/photo-1590274853856-f22d5ee3d228?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8MXx8dW5pdGVkJTIwbmF0aW9ucyUyMGZsYWdzfGVufDF8MHx8fDE3OTg0NzgxMTl8MA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/flags-on-green-grass-field-near-brown-concrete-building-during-daytime-yfXhqAW5X0c",
+      "author": "Mathias Reding",
+      "authorUrl": "https://unsplash.com/@matreding",
+      "alt": "Rows of national flags leading to the United Nations office in Geneva",
+      "color": "#f3f3f3"
+    },
+    {
+      "sector": "education",
+      "id": "F8t2VGnI47I",
+      "image": "https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8MXx8ZW1wdHklMjBsZWN0dXJlJTIwaGFsbCUyMHVuaXZlcnNpdHl8ZW58MXwwfHx8MTc5ODQ3ODExNHww&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/empty-university-lecture-hall-desks-F8t2VGnI47I",
+      "author": "Changbok Ko",
+      "authorUrl": "https://unsplash.com/@kochangbok",
+      "alt": "An empty university lecture hall",
+      "color": "#8c7359"
+    },
+    {
+      "sector": "energy",
+      "id": "yETqkLnhsUI",
+      "image": "https://images.unsplash.com/photo-1473341304170-971dccb5ac1e?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8MXx8aGlnaCUyMHZvbHRhZ2UlMjBwb3dlciUyMGxpbmVzfGVufDF8MHx8fDE3OTg0NzgxMTN8MA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/photo-of-truss-towers-yETqkLnhsUI",
+      "author": "Matthew Henry",
+      "authorUrl": "https://unsplash.com/@matthewhenry",
+      "alt": "High-voltage power lines at sunset",
+      "color": "#264059"
+    },
+    {
+      "sector": "finance",
+      "id": "h5mTEjbpwB8",
+      "image": "https://images.unsplash.com/photo-1768402873162-bc882403ec03?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8MXx8c3RvY2slMjBleGNoYW5nZSUyMGZpbmFuY2lhbCUyMGRpc3RyaWN0JTIwc2t5bGluZXxlbnwxfDB8fHwxNzk4NDc4MTExfDA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/modern-skyscrapers-in-london-at-sunrise-h5mTEjbpwB8",
+      "author": "Francesco Albertazzi",
+      "authorUrl": "https://unsplash.com/@i_shot_the_sheriff",
+      "alt": "Skyscrapers of the City of London financial district at sunset",
+      "color": "#598cc0"
+    },
+    {
+      "sector": "government",
+      "id": "XWW746i6WoM",
+      "image": "https://images.unsplash.com/photo-1520525003249-2b9cdda513bc?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8MXx8dXMlMjBjYXBpdG9sJTIwYnVpbGRpbmd8ZW58MXwwfHx8MTc5ODQ3ODExMXww&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/united-states-capitol-building-in-washington-XWW746i6WoM",
+      "author": "Louis Velazquez",
+      "authorUrl": "https://unsplash.com/@angelvela",
+      "alt": "The United States Capitol in Washington",
+      "color": "#c0c0c0"
+    },
+    {
+      "sector": "healthcare",
+      "id": "Pk-KuizxQv8",
+      "image": "https://images.unsplash.com/photo-1777269749032-d8d458ae594d?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8M3x8aG9zcGl0YWwlMjBjb3JyaWRvcnxlbnwxfDB8fHwxNzk4NDc4MTExfDA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/empty-hospital-corridor-with-benches-and-doors-Pk-KuizxQv8",
+      "author": "Tasha Kostyuk",
+      "authorUrl": "https://unsplash.com/@tashakostyuk",
+      "alt": "An empty hospital corridor with chairs and a drip stand",
+      "color": "#c0c0c0"
+    },
+    {
+      "sector": "hospitality",
+      "id": "ym_EI-DTS1g",
+      "image": "https://images.unsplash.com/photo-1625244724120-1fd1d34d00f6?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8Mnx8aG90ZWwlMjBsb2JieXxlbnwxfDB8fHwxNzk4NDc4MTE1fDA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/gold-chandelier-on-white-ceiling-ym_EI-DTS1g",
+      "author": "Oswald Elsaboath",
+      "authorUrl": "https://unsplash.com/@ozzzyphotos",
+      "alt": "A hotel lobby with a chandelier over the front desk",
+      "color": "#8c7359"
+    },
+    {
+      "sector": "legal-consulting",
+      "id": "cuMYgDCO03Y",
+      "image": "https://images.unsplash.com/photo-1788543638604-12d02138c2a1?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8MTJ8fGNvdXJ0aG91c2UlMjBjb2x1bW5zfGVufDF8MHx8fDE3OTg0NzgyMDR8MA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/supreme-court-building-in-washington-cuMYgDCO03Y",
+      "author": "Simon Ray",
+      "authorUrl": "https://unsplash.com/@simonbhray",
+      "alt": "A courthouse front with tall stone columns",
+      "color": "#8c8c8c"
+    },
+    {
+      "sector": "logistics",
+      "id": "Annl9CjEaEs",
+      "image": "https://images.unsplash.com/photo-1678182451047-196f22a4143e?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8MXx8Y29udGFpbmVyJTIwcG9ydCUyMHNoaXBwaW5nfGVufDF8MHx8fDE3OTg0NzgxMjB8MA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/a-large-amount-of-containers-are-stacked-on-top-of-each-other-Annl9CjEaEs",
+      "author": "Ali Mkumbwa",
+      "authorUrl": "https://unsplash.com/@mkumbwajr",
+      "alt": "Stacked shipping containers and cranes at a port",
+      "color": "#0cc0f3"
+    },
+    {
+      "sector": "manufacturing",
+      "id": "8gr6bObQLOI",
+      "image": "https://images.unsplash.com/photo-1647427060118-4911c9821b82?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8MXx8ZmFjdG9yeSUyMGFzc2VtYmx5JTIwbGluZSUyMHJvYm90c3xlbnwxfDB8fHwxNzk4NDc4MTE0fDA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/a-factory-filled-with-lots-of-orange-machines-8gr6bObQLOI",
+      "author": "Simon Kadula",
+      "authorUrl": "https://unsplash.com/@simonkadula",
+      "alt": "Orange robot arms on a factory assembly line",
+      "color": "#594040"
+    },
+    {
+      "sector": "media",
+      "id": "qhamVJdrkRs",
+      "image": "https://images.unsplash.com/photo-1651465531201-7e430660fd82?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8Mnx8dGVsZXZpc2lvbiUyMHN0dWRpbyUyMGJyb2FkY2FzdCUyMGNhbWVyYXxlbnwxfDB8fHwxNzk4NDc4MTE1fDA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/a-room-with-a-camera-and-equipment-qhamVJdrkRs",
+      "author": "Brad Weaver",
+      "authorUrl": "https://unsplash.com/@bweaver",
+      "alt": "Cameras facing the news desk in a television studio",
+      "color": "#262626"
+    },
+    {
+      "sector": "military",
+      "id": "DIq7Bs3ga2s",
+      "image": "https://images.unsplash.com/photo-1630161861535-b39e5635da68?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8NHx8bWlsaXRhcnklMjBiYXNlJTIwYXJtb3JlZCUyMHZlaGljbGV8ZW58MXwwfHx8MTc5ODQ3ODEyMHww&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/military-tank-driving-on-dirt-road-DIq7Bs3ga2s",
+      "author": "Kevin Schmid",
+      "authorUrl": "https://unsplash.com/@lighttouchedphotography",
+      "alt": "A tank driving along a dirt road",
+      "color": "#d9d9f3"
+    },
+    {
+      "sector": "ngo",
+      "id": "514ttExZr1U",
+      "image": "https://images.unsplash.com/photo-1738618140037-09e11c8e644a?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8N3x8Zm9vZCUyMGJhbmslMjBkb25hdGlvbiUyMGJveGVzfGVufDF8MHx8fDE3OTg0NzgyMDN8MA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/a-pile-of-cans-of-food-sitting-next-to-each-other-514ttExZr1U",
+      "author": "Jacob McGowin",
+      "authorUrl": "https://unsplash.com/@bamaham93",
+      "alt": "Donated cans of food in a pile",
+      "color": "#262626"
+    },
+    {
+      "sector": "pharmaceutical",
+      "id": "RS0-h_pyByk",
+      "image": "https://images.unsplash.com/photo-1631549916768-4119b2e5f926?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8MXx8cGhhcm1hY2V1dGljYWwlMjBwaWxscyUyMHByb2R1Y3Rpb258ZW58MXwwfHx8MTc5ODQ3ODEyMXww&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/a-pile-of-pills-sitting-next-to-each-other-on-top-of-a-table-RS0-h_pyByk",
+      "author": "Roberto Sorin",
+      "authorUrl": "https://unsplash.com/@roberto_sorin",
+      "alt": "Pills in blister packs",
+      "color": "#d9d9d9"
+    },
+    {
+      "sector": "research",
+      "id": "_9xRHrMOjeg",
+      "image": "https://images.unsplash.com/photo-1602052577122-f73b9710adba?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8MXx8bGFib3JhdG9yeSUyMG1pY3Jvc2NvcGV8ZW58MXwwfHx8MTc5ODQ3ODEyMXww&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/laboratory-workbench-with-microscope-and-equipment-_9xRHrMOjeg",
+      "author": "Trnava University",
+      "authorUrl": "https://unsplash.com/@trnavskauni",
+      "alt": "A laboratory bench with microscopes and glassware",
+      "color": "#c0c0c0"
+    },
+    {
+      "sector": "retail",
+      "id": "rWMIbqmOxrY",
+      "image": "https://images.unsplash.com/photo-1578916171728-46686eac8d58?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8Mnx8c3VwZXJtYXJrZXQlMjBhaXNsZXxlbnwxfDB8fHwxNzk4NDc4MTEyfDA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/grocery-store-aisle-with-stocked-shelves-rWMIbqmOxrY",
+      "author": "Nathália Rosa",
+      "authorUrl": "https://unsplash.com/@nathaliarosa",
+      "alt": "A supermarket aisle with stocked shelves on both sides",
+      "color": "#a68c73"
+    },
+    {
+      "sector": "road-transport",
+      "id": "G6VNKqR8NvM",
+      "image": "https://images.unsplash.com/photo-1636070762406-4262052fa6ef?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8Mnx8dHJ1Y2tzJTIwaGlnaHdheXxlbnwxfDB8fHwxNzk4NDc4MTE4fDA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/a-highway-filled-with-lots-of-traffic-next-to-a-forest-G6VNKqR8NvM",
+      "author": "Dillon Kydd",
+      "authorUrl": "https://unsplash.com/@kyddvisuals",
+      "alt": "Trucks on a highway",
+      "color": "#d9f3f3"
+    },
+    {
+      "sector": "semiconductor",
+      "id": "qOx9KsvpqcM",
+      "image": "https://images.unsplash.com/photo-1587845323226-bad89242c735?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8Mnx8c2lsaWNvbiUyMHdhZmVyJTIwY2hpcHxlbnwxfDB8fHwxNzk4NDc4MTE3fDA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/silicon-wafer-with-iridescent-microchip-grid-qOx9KsvpqcM",
+      "author": "Laura Ockel",
+      "authorUrl": "https://unsplash.com/@viazavier",
+      "alt": "Close-up of the chips on a silicon wafer",
+      "color": "#594040"
+    },
+    {
+      "sector": "technology",
+      "id": "lVZjvw-u9V8",
+      "image": "https://images.unsplash.com/photo-1584169417032-d34e8d805e8b?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8MXx8c2VydmVyJTIwcmFja3N8ZW58MXwwfHx8MTc5ODQ3ODIwM3ww&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/server-room-aisle-with-metal-equipment-racks-lVZjvw-u9V8",
+      "author": "İsmail Enes Ayhan",
+      "authorUrl": "https://unsplash.com/@ismailenesayhan",
+      "alt": "A long aisle between rows of server racks",
+      "color": "#595959"
+    },
+    {
+      "sector": "telecommunications",
+      "id": "24NVYCwg1E0",
+      "image": "https://images.unsplash.com/photo-1660620949746-c0f2a54538ef?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8NXx8Y2VsbCUyMHRvd2VyJTIwYW50ZW5uYXxlbnwxfDB8fHwxNzk4NDc4MTEzfDA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/a-tall-antenna-tower-24NVYCwg1E0",
+      "author": "Zac Gudakov",
+      "authorUrl": "https://unsplash.com/@zacgudakov",
+      "alt": "A cell tower covered in antennas",
+      "color": "#c0d9d9"
+    },
+    {
+      "sector": "transportation",
+      "id": "Yk7U1aYCPio",
+      "image": "https://images.unsplash.com/photo-1553184257-604db3e574a8?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8Mnx8dHJhaW4lMjBzdGF0aW9uJTIwcmFpbCUyMHRyYWNrc3xlbnwxfDB8fHwxNzk4NDc4MTE0fDA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/train-station-at-daytime-Yk7U1aYCPio",
+      "author": "Alex Heuvink",
+      "authorUrl": "https://unsplash.com/@heuvink",
+      "alt": "Tracks and platforms under the arched roof of a train station",
+      "color": "#262626"
+    },
+    {
+      "sector": "water",
+      "id": "Rdxjg7UqF08",
+      "image": "https://images.unsplash.com/photo-1644389355109-15b26f71c36b?ixid=M3wxMDAwNDkyfDB8MXxzZWFyY2h8NHx8d2F0ZXIlMjB0cmVhdG1lbnQlMjBwbGFudHxlbnwxfDB8fHwxNzk4NDc4MTIxfDA&ixlib=rb-4.1.0",
+      "page": "https://unsplash.com/photos/an-aerial-view-of-a-large-field-of-water-tanks-Rdxjg7UqF08",
+      "author": "SELİM ARDA ERYILMAZ",
+      "authorUrl": "https://unsplash.com/@selimarda6006",
+      "alt": "A water treatment plant with round tanks, seen from above",
+      "color": "#8c8c8c"
+    }
+  ]
+}
