@@ -195,7 +195,8 @@ export function build({ detections, evidence = null, history = null, upstreamSta
   writeFileSync(join(dist, 'search.json'), index);
   mkdirSync(join(dist, 'vendor'), { recursive: true });
   cpSync(GSAP, join(dist, 'vendor', 'gsap.min.js'));
-  assets.search = { js: assets.extra.search, index: `search.json?v=${hashOfText(index)}`, gsap: `vendor/gsap.min.js?v=${hashOf(GSAP)}` };
+  // On visiutrgv.org the search finds the main site's pages too, from the list that site publishes.
+  assets.search = { js: assets.extra.search, css: `/search.css?v=${hashOf(join(PUBLIC, 'search.css'))}`, index: `search.json?v=${hashOfText(index)}${base === '/' ? '' : ' /search.json'}`, gsap: `vendor/gsap.min.js?v=${hashOf(GSAP)}` };
   const recent = recentPosts(list);
   const pages = [];
   const write = (path, page) => {

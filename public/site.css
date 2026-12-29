@@ -96,6 +96,44 @@ main:focus { outline: none; }
 .nav-panel-copy small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--text-3); }
 .nav-panel-all { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding: 14px 12px; border-top: 1px solid var(--line-soft); color: #fff; font-size: 14px; text-decoration: none; }
 .nav-panel-all:hover .arrow-sq { background: var(--accent); }
+/* -------------------------------------------------------------- dropdowns */
+/* Menus open like the search: the box grows from its button and the rows follow; closing is the same,
+   faster. A browser that can't do a part of this opens or closes the menu at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .nav-panel, .menu-panel, .more-menu > .more-panel { --from: inset(0 0 calc(100% - 40px) calc(100% - 40px) round 20px); clip-path: inset(-40px round 8px); animation: menu-open 0.45s cubic-bezier(0.165, 0.84, 0.44, 1); }
+  .nav-panel { --from: inset(-26px calc(50% - 60px) calc(100% - 40px) round 20px); } /* 26px: the gap the pointer crosses */
+  .menu-panel { clip-path: inset(0 round 0); }
+  .nav-panel li, .nav-panel-all, .menu-link, .menu-social, .more-menu > .more-panel > * { animation: menu-row 0.3s calc(0.05s + var(--row, 0) * 0.035s) cubic-bezier(0.165, 0.84, 0.44, 1) backwards; }
+  :is(.nav-panel, .menu-panel, .more-panel) :nth-child(2) { --row: 1; }
+  :is(.nav-panel, .menu-panel, .more-panel) :nth-child(3) { --row: 2; }
+  :is(.nav-panel, .menu-panel, .more-panel) :nth-child(4) { --row: 3; }
+  :is(.nav-panel, .menu-panel, .more-panel) :nth-child(n + 5) { --row: 4; }
+  .nav-panel[hidden], details:not([open]) > .menu-panel, .more-menu:not([open]) > .more-panel { clip-path: var(--from); opacity: 0; pointer-events: none; animation: none; transition: clip-path 0.18s ease-in, opacity 0.18s ease-in, display 0.18s allow-discrete; }
+  details:not([open]) > .menu-panel *, .more-menu:not([open]) > .more-panel > * { animation: none; }
+  :is(.menu, .more-menu):not([open])::details-content { transition: content-visibility 0.18s allow-discrete; }
+}
+@keyframes menu-open { from { clip-path: var(--from); opacity: 0; } }
+@keyframes menu-row { from { opacity: 0; translate: 0 6px; } }
+/* The browser's own lists, where it lets a page draw them. Phones keep theirs. */
+@supports (appearance: base-select) {
+  @media (hover: hover) and (pointer: fine) {
+    select:not([multiple], [size]), select:not([multiple], [size])::picker(select) { appearance: base-select; }
+    select { align-items: center; overflow: hidden; white-space: nowrap; }
+    main .ti-filters select { padding-right: 16px; }
+    select::picker-icon { color: var(--text-2); font-size: 0.75em; transition: rotate 0.15s; }
+    select:open::picker-icon { rotate: 180deg; }
+    select::picker(select) { margin: 6px 0; max-height: min(360px, 60vh); padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-2); color: #fff; font-weight: 400; opacity: 0; clip-path: inset(0 0 calc(100% - 40px) 0 round 20px); transition: clip-path 0.18s ease-in, opacity 0.18s ease-in, display 0.18s allow-discrete, overlay 0.18s allow-discrete; }
+    select:open::picker(select) { opacity: 1; clip-path: inset(-40px round 8px); animation: select-open 0.45s cubic-bezier(0.165, 0.84, 0.44, 1); transition: none; }
+    select option { padding: 10px 12px; border-radius: 6px; font-size: 14px; }
+    select option:is(:hover, :focus-visible) { background: var(--hover); outline: none; }
+    select option:checked { color: var(--accent); }
+    select option::checkmark { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { select::picker(select), select:open::picker(select) { animation: none; transition: none; } }
+}
+@keyframes select-open { from { clip-path: inset(0 0 calc(100% - 40px) 0 round 20px); opacity: 0; } }
+/* end of dropdowns */
+
 .topactions { display: flex; gap: 8px; }
 .topsocial, .foot-social, .menu-social { display: flex; gap: 8px; }
 .sq-link { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 6px; background: rgba(255, 255, 255, 0.1); color: #fff; transition: background 0.15s, color 0.15s; }
@@ -613,56 +651,6 @@ a.feed:hover .feed-icon { background: var(--accent); }
 }
 .item-nav { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 32px; border-top: 1px solid var(--line); }
 
-/* ---------------------------------------------------------------- search */
-/* search.js: a bubble in the gutter that opens into a bar, with suggestions over it. */
-.finder { position: relative; z-index: 15; }
-.finder.is-open, .finder.is-closing { z-index: 45; }
-.finder-bubble {
-  position: fixed; right: 12px; bottom: 12px; width: 56px; height: 56px; display: grid; place-items: center; padding: 0;
-  border: 1px solid var(--line); border-radius: 28px; background: var(--accent); color: var(--accent-ink); cursor: pointer;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); transition: background 0.15s;
-}
-.finder-bubble:hover { background: #fff; }
-.is-open .finder-bubble { visibility: hidden; }
-.finder-box { position: fixed; right: 12px; bottom: 12px; width: min(560px, calc(100vw - 24px)); display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 8px; }
-.finder-bar {
-  flex: none; width: 100%; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 6px 0 17px; overflow: hidden;
-  border: 1px solid #76788f; border-radius: 28px; background: var(--bg-2); color: var(--text); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
-}
-.finder-bar:focus-within { border-color: var(--accent); }
-.finder-bar > .icon { flex: none; }
-.finder-bar input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--text); font: 400 16px/1.2 var(--font); appearance: none; }
-.finder-bar input:focus { outline: none; }
-.finder-bar input::placeholder { color: var(--text-3); }
-.finder-bar input::-webkit-search-cancel-button { display: none; }
-.finder-close { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 22px; background: none; color: var(--text-2); cursor: pointer; }
-.finder-close:hover { background: var(--hover); color: var(--text); }
-.finder-close:focus-visible, .finder-panel a:focus-visible { outline-offset: -2px; }
-.finder-panel { width: 100%; max-height: min(560px, calc(100vh - 100px)); overflow-y: auto; overscroll-behavior: contain; padding: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg-2); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); }
-.finder-head { padding: 8px 12px; font-size: 13px; line-height: 1.5; color: var(--text-2); overflow-wrap: anywhere; }
-.finder-list, .found-list { list-style: none; margin: 0; padding: 0; }
-.found { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 12px; border-radius: 8px; text-decoration: none; }
-.found:hover, .found:focus-visible { background: var(--hover); }
-.found-copy { min-width: 0; }
-.found strong { display: block; font-size: 15px; line-height: 1.35; font-weight: 500; color: var(--text); overflow-wrap: anywhere; }
-.found small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--text-3); overflow-wrap: anywhere; }
-.found mark { background: none; color: var(--accent); padding: 0; }
-.found-kind { flex: none; font-size: 12px; color: var(--text-3); }
-.finder-panel .found strong, .finder-panel .found small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.finder-all { display: block; margin-top: 4px; padding: 12px; border-top: 1px solid var(--line-soft); font-size: 14px; color: var(--accent); text-decoration: none; }
-.finder-all:hover { text-decoration: underline; }
-.found-list { margin-top: 12px; border-top: 1px solid var(--line-soft); }
-.found-list > li { border-bottom: 1px solid var(--line-soft); }
-.found-list .found { padding: 14px 12px; border-radius: 0; }
-@media print { .finder { display: none; } }
-.finder-box:focus { outline: none; }
-html.finder-lock { overflow: hidden; }
-/* Where a keyboard can cover the bottom of the screen, it opens at the top (search.js has the same). */
-@media (max-height: 500px), (hover: none) and (pointer: coarse) {
-  .finder-box { top: 8px; bottom: auto; flex-direction: column; }
-  .finder-panel { max-height: min(560px, calc(var(--finder-room, 100vh) - 80px)); }
-}
-
 /* ------------------------------------------------------------ responsive */
 /* SentinelLabs' breakpoints: 1279 (hamburger, stacked hero and cards), 1023, 767. */
 /* ---------------------------------------------------------------- intel */
@@ -998,10 +986,6 @@ html:has(.mx-bar:not([hidden])) { scroll-padding-top: 145px; }
   .foot-cols { grid-template-columns: minmax(0, 1fr); }
   .foot-subscribe { grid-column: auto; }
   .foot-bottom { flex-direction: column; align-items: flex-start; }
-  /* The open search sits at the top, so the keyboard can't cover it. */
-  .finder-box { inset: 8px 8px auto; width: auto; flex-direction: column; }
-  .finder-panel { max-height: calc(var(--finder-room, 100vh) - 80px); }
-  .finder-bubble { right: 16px; bottom: 16px; }
   .nl-row { flex-direction: column; }
   .sheet { border-radius: 16px 16px 0 0; padding: 48px 0; }
   .credit { flex-direction: column; }
