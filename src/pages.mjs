@@ -998,7 +998,7 @@ ${panel('Your feedback', html`${feedbackLinks(r.slug)}<p class="note">${FEEDBACK
 
   return html`${articleHero({
     trail: [['/detections/', 'Detections'], [null, r.slug]],
-    meta: [{ label: 'Detection' }, { label, tone: status === 'pass' ? 'ok' : status === 'fail' ? 'bad' : 'off' }, r.ai ? { label: 'AI-drafted', tone: 'off' } : null, rule.level ? { icon: 'shield', text: `${str(rule.level).replace(/^./, (c) => c.toUpperCase())} severity` } : null, { icon: 'person', text: html`<span class="owners">${people(ownersOf(r))}</span>` }, rule.date ? { icon: 'calendar', text: day(String(rule.date).replaceAll('/', '-')) || str(rule.date) } : null],
+    meta: [{ label: KIND.detection.label, hue: KIND.detection.hue }, { label, tone: status === 'pass' ? 'ok' : status === 'fail' ? 'bad' : 'off' }, r.ai ? { label: 'AI-drafted', tone: 'off' } : null, rule.level ? { icon: 'shield', text: `${str(rule.level).replace(/^./, (c) => c.toUpperCase())} severity` } : null, { icon: 'person', text: html`<span class="owners">${people(ownersOf(r))}</span>` }, rule.date ? { icon: 'calendar', text: day(String(rule.date).replaceAll('/', '-')) || str(rule.date) } : null],
     title: str(rule.title) || r.slug,
     lede: summary || null,
     after: jump,
@@ -1472,7 +1472,7 @@ ${fileGroup(null, "The week's indicators", 'Every indicator of the week in one Z
 
   return html`${articleHero({
     trail: [[REPORTS, REPORTS_LABEL], [isDigest ? `${REPORTS}#archive` : `${REPORTS}#weekly-reports`, isDigest ? 'Daily digests' : 'Weekly reports'], [null, day(item.date) || item.date]],
-    meta: [{ label: isDigest ? 'Daily digest' : 'Weekly report' }, { label: 'TLP:CLEAR', tone: 'off' }, item.indicators !== null ? { icon: 'grid', text: `${num(item.indicators)} indicators` } : null, item.author ? { icon: 'person', text: html`Prepared by ${person(item.author)}` } : null, { icon: 'calendar', text: day(item.date) }],
+    meta: [{ label: KIND[isDigest ? 'digest' : 'weekly'].label, hue: KIND[isDigest ? 'digest' : 'weekly'].hue }, { label: 'TLP:CLEAR', tone: 'off' }, item.indicators !== null ? { icon: 'grid', text: `${num(item.indicators)} indicators` } : null, item.author ? { icon: 'person', text: html`Prepared by ${person(item.author)}` } : null, { icon: 'calendar', text: day(item.date) }],
     title: item.title,
     after: item.pdf ? html`<div class="btn-row"><a class="btn btn-white" href="${item.pdf}"><span class="btn-label">Open the PDF report</span>${icon('file', 14)}</a><a class="btn btn-ghost" href="${subscribeHref(isDigest ? 'daily' : 'weekly')}"><span class="btn-label">Get it by email</span>${icon('mail', 14)}</a></div>` : null,
     media: actions.length ? actionsBox(actions) : downloads,
@@ -1490,7 +1490,7 @@ export function reportPage(ti, r, list) {
 
   return html`${articleHero({
     trail: [[REPORTS, REPORTS_LABEL], [null, r.title]],
-    meta: [{ label: 'Highlighted report' }, { icon: 'clock', text: `${r.minutes} min read` }, { icon: 'calendar', text: day(r.date) }],
+    meta: [{ label: KIND.report.label, hue: KIND.report.hue }, { icon: 'clock', text: `${r.minutes} min read` }, { icon: 'calendar', text: day(r.date) }],
     title: r.title,
     lede: r.description || null,
     byline: r.author ? html`By ${person(r.author)}` : null,
