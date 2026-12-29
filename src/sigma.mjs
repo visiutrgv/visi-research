@@ -114,6 +114,9 @@ function pyRegex(pattern, flags) {
 
 const UNSUPPORTED = ['base64', 'base64offset', 'utf16', 'utf16le', 'utf16be', 'wide', 'cidr', 'fieldref', 'expand'];
 
+// windash, as pySigma does it: -, /, en dash, em dash and horizontal bar stand for each other at the start of a word.
+const WORD_DASH = /(?<![\p{L}\p{N}_])[-/–—―](?=[\p{L}\p{N}_])/u;
+
 /** Where `value` matches `text` under the modifiers: a list of [start, end) ranges, or null for no match. */
 export function matchValue(mods, value, text) {
   if (mods.some((m) => UNSUPPORTED.includes(m))) return null;
@@ -147,14 +150,7 @@ export function matchValue(mods, value, text) {
   if (mods.includes('re')) {
     re = pyRegex(value, `g${mods.includes('i') ? 'i' : ''}${mods.includes('m') ? 'm' : ''}${mods.includes('s') ? 's' : ''}`);
   } else {
-    const variants = [String(value)];
-
-    // windash: a leading dash also matches /, en dash, em dash and horizontal bar.
-    if (mods.includes('windash')) {
-      for (const alt of ['/', '–', '—', '―']) variants.push(String(value).replace(/(^|\s)-/g, `$1${alt}`));
-    }
-
-    const body = variants.map(wildcardSource).join('|');
+    const body = mods.includes('windash') ? String(value).split(WORD_DASH).map(wildcardSource).join('[-/–—―]') : wildcardSource(value);
     const flags = mods.includes('cased') ? 'g' : 'gi';
 
     if (mods.includes('contains')) re = new RegExp(`(?:${body})`, flags);

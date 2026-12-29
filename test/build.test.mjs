@@ -819,6 +819,14 @@ describe('sigma matching', () => {
     assert.deepEqual(matchValue(['re'], '\\Aab+\\Z', 'abb'), [[0, 3]]);
     assert.equal(matchValue(['re'], '\\Aab+\\Z', 'xabb'), null);
     assert.equal(matchValue(['re'], '\\Aab+\\Z', 'abbx'), null);
+    // windash: any dash or slash at the start of a word stands for the others.
+    for (const have of ['-create', '/CREATE', '–create', '—create', '―create']) {
+      for (const want of ['/create', '-create']) assert.deepEqual(matchValue(['contains', 'windash'], want, `x ${have} /f`), [[2, 9]], `${want} in ${have}`);
+    }
+    assert.deepEqual(matchValue(['contains', 'windash'], ' -a /b-c', 'x /a -b-c'), [[1, 9]]);
+    assert.equal(matchValue(['contains', 'windash'], '-a-b', '-a/b'), null);
+    assert.equal(matchValue(['contains', 'windash'], '/create', 'recreate'), null);
+    assert.equal(matchValue(['contains'], '/create', '-create'), null);
     assert.equal(matchValue(['base64'], 'x', 'eA=='), null);
     assert.equal(matchValue(['contains'], 'x', undefined), null);
   });
