@@ -101,20 +101,20 @@ const aiLabel = (r) => (r.ai ? html` ${pill('ai', 'AI-drafted')}` : '');
 /** The rule page's disclosure: which model drafted it and who approved it. */
 const aiLine = (ai) =>
   html`Drafted by AI${ai.model ? html` (<code>${ai.model}</code>)` : ''}, tested on the VISI range ${ai.approver ? html`and approved by ${person(ai.approver)}` : html`<span class="muted">(approver not recorded)</span>`}`;
-/** True when the rule's people come from owners.json (TIP), not the Sigma author fallback. */
+/** True when the rule's people come from owners.json (Ocelot), not the Sigma author fallback. */
 const hasOwners = (r) => r.ownersFrom === 'owners' && r.owners?.length > 0;
 /** The people listed for a rule: its owners, else its Sigma authors, else VISI. */
 const ownersOf = (r) => (r.owners?.length ? r.owners : [VISI_OWNER]);
 const ownerNames = (r) => ownersOf(r).map((o) => o.name).join(' ');
 /**
- * "Owner"/"Owners" for owners from TIP; "Author"/"Authors" when the names are the Sigma
- * author fallback, so the page never claims ownership TIP did not record.
+ * "Owner"/"Owners" for owners from Ocelot; "Author"/"Authors" when the names are the Sigma
+ * author fallback, so the page never claims ownership Ocelot did not record.
  */
 const ownersLabel = (r) => {
   const n = ownersOf(r).length === 1 ? '' : 's';
   return hasOwners(r) || !r.owners?.length ? `Owner${n}` : `Author${n}`;
 };
-/** The rule page's Owner row: TIP's owners, else VISI (the Sigma author has its own row). */
+/** The rule page's Owner row: Ocelot's owners, else VISI (the Sigma author has its own row). */
 const ruleOwners = (r) => (hasOwners(r) ? r.owners : [VISI_OWNER]);
 
 const str = (v) => (v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));

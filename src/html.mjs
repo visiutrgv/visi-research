@@ -1,4 +1,4 @@
-// Escaping and the html`` tagged template, the same idea as VISI TIP's
+// Escaping and the html`` tagged template, the same idea as VISI Ocelot's
 // html.mjs. Rule text, recorded events and every other input are untrusted:
 // interpolated values are escaped unless the caller wraps them in raw().
 

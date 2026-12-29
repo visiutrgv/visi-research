@@ -20,7 +20,7 @@ import { parseArgs } from 'node:util';
 import { createGitHub } from './github.mjs';
 
 /**
- * Rebuild the published results from a job's annotations, as VISI TIP does.
+ * Rebuild the published results from a job's annotations, as VISI Ocelot does.
  * One job may publish more than once (the harness check, then the real rules), each time as parts 1/n to n/n.
  * GitHub lists a job's annotations newest first, so the last part comes before the first: the list is read from
  * its end, and from its start only if that gives more. A publish with a part missing, or that does not parse,
