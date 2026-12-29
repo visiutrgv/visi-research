@@ -231,6 +231,13 @@ main:focus { outline: none; }
 .hero-compact { padding-top: 72px; }
 .hero-compact h1 { font-size: 44px; }
 .hero-compact .strip-wrap { margin-top: 40px; }
+/* A video beside or under its words. */
+.watch { padding: 56px 0 16px; }
+.watch p { margin-top: 16px; line-height: 1.5; max-width: 560px; }
+.split-video { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 32px 64px; align-items: start; }
+.intro-video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-2); }
+.ti-section > .intro-video { margin-top: 28px; }
+
 .latest { padding: 40px 0 8px; }
 .latest-title { font-size: 22px; line-height: 1.1; margin-bottom: 20px; }
 .latest-row { list-style: none; margin: 0; padding: 1px 0 0 1px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -910,7 +917,7 @@ html:has(.mx-bar:not([hidden])) { scroll-padding-top: 145px; }
 }
 
 @media (max-width: 1023px) {
-  .split-3 { grid-template-columns: minmax(0, 1fr); }
+  .split-3, .split-video { grid-template-columns: minmax(0, 1fr); }
   .topbar-inner { min-height: 64px; }
   .mx-bar { top: 65px; }
   .menu-panel { inset: 65px 0 0; }
