@@ -86,10 +86,10 @@ export const NAV = [
     href: `${MAIN}/resources/`,
     label: 'Resources',
     children: [
-      { href: `${MAIN}/blog/`, label: 'Blog', icon: 'pencil', text: 'Workshop write-ups, lab notes and research from members.' },
-      { href: REPORTS, label: REPORTS_LABEL, icon: 'eye', text: 'Daily IoC digests and reports, free to share.' },
-      { href: `${MAIN}/newsletter/`, label: 'VISI Daily', icon: 'mail', text: "The day's top security stories by email, every morning." },
-      { href: WIKI, label: 'VISI Wiki', icon: 'book', text: "How VISI's services work, workshops and reference pages." },
+      { href: `${MAIN}/blog/`, label: 'Blog', icon: 'pencil', hue: 'violet', text: 'Workshop write-ups, lab notes and research from members.' },
+      { href: REPORTS, label: REPORTS_LABEL, icon: 'eye', hue: 'pink', text: 'Daily IoC digests and reports, free to share.' },
+      { href: `${MAIN}/newsletter/`, label: 'VISI Daily', icon: 'mail', hue: 'blue', text: "The day's top security stories by email, every morning." },
+      { href: WIKI, label: 'VISI Wiki', icon: 'book', hue: 'lime', text: "How VISI's services work, workshops and reference pages." },
     ],
   },
   { href: '/', label: 'Research' },
@@ -105,7 +105,7 @@ function topLinks(current) {
 
     return html`<div class="nav-menu" data-nav-menu><button class="nav-trigger" type="button" aria-expanded="false" aria-controls="${id}">${item.label}${icon('chevron', 14)}</button>
 <div class="nav-panel" id="${id}" hidden><ul>${item.children.map(
-      (child) => html`<li><a${current === child.href ? raw(' aria-current="page"') : ''} href="${child.href}"><span class="nav-panel-icon">${icon(child.icon, 18)}</span><span class="nav-panel-copy"><strong>${child.label}</strong><small>${child.text}</small></span></a></li>`,
+      (child) => html`<li><a${current === child.href ? raw(' aria-current="page"') : ''} href="${child.href}"><span class="nav-panel-icon" data-hue="${child.hue}">${icon(child.icon, 18)}</span><span class="nav-panel-copy"><strong>${child.label}</strong><small>${child.text}</small></span></a></li>`,
     )}</ul><a class="nav-panel-all" href="${item.href}"><span>All ${item.label.toLowerCase()}</span>${arrowBox()}</a></div></div>\n`;
   });
 }
@@ -231,10 +231,10 @@ export function crumbs(items) {
   )}</nav>`;
 }
 
-/** A small-caps meta line: { label, tone } chips and { icon, text } items. */
+/** A small-caps meta line: { label, tone, hue } chips and { icon, text } items. */
 export function metaLine(items) {
   return html`<div class="meta">${items.filter(Boolean).map((m) =>
-    m.label ? html`<span class="label"${m.tone ? html` data-tone="${m.tone}"` : ''}>${m.label}</span>` : html`<span class="meta-item">${m.icon ? icon(m.icon, 14) : ''}<span>${m.text}</span></span>`,
+    m.label ? html`<span class="label"${m.tone ? html` data-tone="${m.tone}"` : ''}${m.hue ? html` data-hue="${m.hue}"` : ''}>${m.label}</span>` : html`<span class="meta-item">${m.icon ? icon(m.icon, 14) : ''}<span>${m.text}</span></span>`,
   )}</div>`;
 }
 

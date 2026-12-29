@@ -305,10 +305,10 @@ export function statStrip(stats) {
 /* ------------------------------------------------------------- posts */
 
 const KIND = {
-  detection: { label: 'Detection', filter: 'Detections' },
-  digest: { label: 'Daily digest', filter: 'Daily digests' },
-  weekly: { label: 'Weekly report', filter: 'Weekly reports' },
-  report: { label: 'Highlighted report', filter: 'Highlighted reports' },
+  detection: { label: 'Detection', hue: 'cyan', filter: 'Detections' },
+  digest: { label: 'Daily digest', hue: 'blue', filter: 'Daily digests' },
+  weekly: { label: 'Weekly report', hue: 'lime', filter: 'Weekly reports' },
+  report: { label: 'Highlighted report', hue: 'pink', filter: 'Highlighted reports' },
 };
 
 // As on the main site: plain KB, and only the weekly ZIP switches to MB from 1024 KB.
@@ -376,7 +376,7 @@ export function posts(site, ti) {
   return out.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
 
-const postMeta = (p, { label = true } = {}) => metaLine([label ? { label: KIND[p.kind].label } : null, ...p.meta, p.date ? { icon: 'calendar', text: day(p.date) || p.date } : null]);
+const postMeta = (p, { label = true } = {}) => metaLine([label ? { label: KIND[p.kind].label, hue: KIND[p.kind].hue } : null, ...p.meta, p.date ? { icon: 'calendar', text: day(p.date) || p.date } : null]);
 
 /** The footer's recent posts. */
 export const recentPosts = (list) => list.slice(0, 3).map((p) => ({ href: p.href, title: p.title, meta: [{ text: KIND[p.kind].label }, p.date ? { icon: 'calendar', text: day(p.date) } : null] }));
@@ -405,7 +405,7 @@ function latestRow(list) {
   return html`<section class="latest" aria-labelledby="latest-title"><div class="container">
 <h2 class="latest-title" id="latest-title">Latest from VISI</h2>
 <ul class="latest-row">${picks.map(
-    (p) => html`<li class="latest-cell" data-kind="${p.kind}">${metaLine([{ label: KIND[p.kind].label }, p.date ? { icon: 'calendar', text: day(p.date) || p.date } : null])}
+    (p) => html`<li class="latest-cell" data-kind="${p.kind}">${metaLine([{ label: KIND[p.kind].label, hue: KIND[p.kind].hue }, p.date ? { icon: 'calendar', text: day(p.date) || p.date } : null])}
 <h3 class="latest-name"><a class="stretched" href="${p.href}">${p.title}</a></h3>
 ${p.desc ? html`<p class="latest-desc">${clip(p.desc, 150)}</p>` : ''}
 <div class="latest-foot">${metaLine(p.meta)}${arrowBox('arrow-acc')}</div></li>`,
@@ -1341,11 +1341,11 @@ export function tiPage(ti) {
   const feeds = html`<section class="ti-section" id="feeds" aria-labelledby="feeds-title">
 <h2 id="feeds-title">Feeds and downloads</h2>
 <div class="feeds">
-<a class="feed" href="${FEED}"><span class="feed-icon">${icon('rss', 18)}</span><span><strong>RSS feed</strong><small>New digests in your feed reader as they are published.</small></span></a>
-<div class="feed"><span class="feed-icon">${icon('file', 18)}</span><span><strong>CSV, STIX 2.1 and SentinelOne</strong><small>Every indicator a digest counts, for spreadsheets, SIEM lookups and threat intelligence platforms, plus files ready for SentinelOne's IOC import. SentinelOne takes up to 1 MB per upload, so a busy day comes in numbered parts: upload each one. Linked on each digest, kept for the last 30.</small></span></div>
-<a class="feed" href="#score"><span class="feed-icon">${icon('grid', 18)}</span><span><strong>VISI score</strong><small>Our 0 to 100 rating, in the PDF and every download: how it is worked out, and which version each digest used.</small></span></a>
-<a class="feed" href="${HUB}/feed"><span class="feed-icon">${icon('shield', 18)}</span><span><strong>TAXII 2.1 and firewall blocklists</strong><small>Pull the indicators into your SIEM, threat intelligence platform or firewall automatically. Free with an API key.</small></span></a>
-<a class="feed" href="${LOOKALIKES}"><span class="feed-icon">${icon('mail', 18)}</span><span><strong>Lookalike domain alerts</strong><small>An email when somebody registers a domain that imitates your organization's. Free, for any organization.</small></span></a>
+<a class="feed" href="${FEED}"><span class="feed-icon" data-hue="lime">${icon('rss', 18)}</span><span><strong>RSS feed</strong><small>New digests in your feed reader as they are published.</small></span></a>
+<div class="feed"><span class="feed-icon" data-hue="blue">${icon('file', 18)}</span><span><strong>CSV, STIX 2.1 and SentinelOne</strong><small>Every indicator a digest counts, for spreadsheets, SIEM lookups and threat intelligence platforms, plus files ready for SentinelOne's IOC import. SentinelOne takes up to 1 MB per upload, so a busy day comes in numbered parts: upload each one. Linked on each digest, kept for the last 30.</small></span></div>
+<a class="feed" href="#score"><span class="feed-icon" data-hue="cyan">${icon('grid', 18)}</span><span><strong>VISI score</strong><small>Our 0 to 100 rating, in the PDF and every download: how it is worked out, and which version each digest used.</small></span></a>
+<a class="feed" href="${HUB}/feed"><span class="feed-icon" data-hue="violet">${icon('shield', 18)}</span><span><strong>TAXII 2.1 and firewall blocklists</strong><small>Pull the indicators into your SIEM, threat intelligence platform or firewall automatically. Free with an API key.</small></span></a>
+<a class="feed" href="${LOOKALIKES}"><span class="feed-icon" data-hue="pink">${icon('mail', 18)}</span><span><strong>Lookalike domain alerts</strong><small>An email when somebody registers a domain that imitates your organization's. Free, for any organization.</small></span></a>
 </div>
 </section>
 ${scoreSection(score, latest?.date)}`;
