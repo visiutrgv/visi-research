@@ -20,63 +20,57 @@ import { parseArgs } from 'node:util';
 import { createGitHub } from './github.mjs';
 
 /**
- * Rebuild the published results from annotations, as VISI TIP does: chunks of
- * one publish are concatenated in order (1/n .. n/n) and parsed as JSON. One
- * job may publish more than once (the harness check, then the real rules).
- * A publish that does not parse is skipped, not guessed at.
+ * Rebuild the published results from a job's annotations, as VISI TIP does.
+ * One job may publish more than once (the harness check, then the real rules), each time as parts 1/n to n/n.
+ * GitHub lists a job's annotations newest first, so the last part comes before the first: the list is read from
+ * its end, and from its start only if that gives more. A publish with a part missing, or that does not parse,
+ * is skipped, not guessed at.
  */
 export function resultsFromAnnotations(annotations) {
-  const parts = new Map();
+  const parts = [];
 
   for (const a of annotations ?? []) {
     const m = /^visi-results (\S+) (\d+)\/(\d+)$/.exec(a?.title ?? '');
 
-    if (!m || a.annotation_level !== 'notice') continue;
-
-    const [, engine, n, total] = m;
-    const entry = parts.get(engine) ?? [];
-
-    entry.push({ n: Number(n), total: Number(total), text: a.message ?? '' });
-    parts.set(engine, entry);
+    if (m && a.annotation_level === 'notice') parts.push({ engine: m[1], n: Number(m[2]), total: Number(m[3]), text: a.message ?? '' });
   }
 
-  const out = [];
+  const given = publishes(parts);
+  const reversed = publishes(parts.toReversed());
 
-  for (const [engine, chunks] of parts) {
-    let buffer = '';
-    let expect = 1;
+  if (given.length !== reversed.length) return (given.length > reversed.length ? given : reversed).flat();
 
-    for (const chunk of chunks) {
-      if (chunk.n === 1) {
-        buffer = '';
-        expect = 1;
-      }
+  // As many either way: where they differ, a part is missing and one of them joined two publishes. Keep what both found.
+  const both = new Set(given.map((p) => JSON.stringify(p)));
 
-      if (chunk.n !== expect) {
-        buffer = '';
-        expect = 1;
-        continue;
-      }
+  return reversed.filter((p) => both.has(JSON.stringify(p))).flat();
+}
 
-      buffer += chunk.text;
-      expect++;
+/** The results of each whole publish in a list of parts, whose parts must follow each other from 1 to n. */
+function publishes(parts) {
+  const found = [];
+  const open = new Map();
 
-      if (chunk.n === chunk.total) {
-        try {
-          const data = JSON.parse(buffer);
+  for (const { engine, n, total, text } of parts) {
+    const before = n === 1 ? { n: 0, total, text: '' } : open.get(engine);
 
-          for (const r of data.results ?? []) if (r && typeof r === 'object') out.push({ engine: data.engine || engine, ...r });
-        } catch {
-          // A truncated publish is skipped.
-        }
+    open.delete(engine);
+    if (before?.n !== n - 1 || before.total !== total) continue;
+    if (n < total) {
+      open.set(engine, { n, total, text: before.text + text });
+      continue;
+    }
 
-        buffer = '';
-        expect = 1;
-      }
+    try {
+      const data = JSON.parse(before.text + text);
+
+      found.push((data.results ?? []).filter((r) => r && typeof r === 'object').map((r) => ({ engine: data.engine || engine, ...r })));
+    } catch {
+      // Cut short or damaged: skipped.
     }
   }
 
-  return out;
+  return found;
 }
 
 /** Fetch the history through a client with get() and all(); `previous` runs are reused by run_id. */
