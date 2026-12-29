@@ -486,6 +486,10 @@ function upstreamSection(site) {
 ${body}</div></section>`;
 }
 
+/** A VISI video. The files are on the main site: this site's proxy doesn't answer the partial downloads iPhones ask for. */
+const video = (name, labelledby) =>
+  html`<video class="intro-video" controls playsinline preload="none" width="1920" height="1080" poster="${MAIN}/assets/video/${name}.png" src="${MAIN}/assets/video/${name}.mp4" aria-labelledby="${labelledby}"></video>`;
+
 export function homePage(site, ti, list) {
   const latestDigest = list.find((p) => p.kind === 'digest');
   const kinds = [...new Set(list.map((p) => p.kind))];
@@ -510,6 +514,11 @@ export function homePage(site, ti, list) {
     ].filter(Boolean),
     compact: true,
   })}
+<section class="watch" aria-labelledby="watch-title"><div class="container split-video">
+<div><h2 class="statement" id="watch-title">What is VISI Research?</h2>
+<p>What we publish, how we test it, and how to work on it with us, in two minutes.</p></div>
+${video('visi-research', 'watch-title')}
+</div></section>
 ${latestRow(list)}
 ${upstreamSection(site)}
 <section class="all-posts"><div class="container">
@@ -1340,11 +1349,13 @@ export function tiPage(ti) {
 
   const feeds = html`<section class="ti-section" id="feeds" aria-labelledby="feeds-title">
 <h2 id="feeds-title">Feeds and downloads</h2>
+<p id="feeds-video">How to get an API key, connect the threat feed to your tools, and sign up for lookalike alerts, in under two minutes.</p>
+${video('free-threat-intelligence', 'feeds-video')}
 <div class="feeds">
 <a class="feed" href="${FEED}"><span class="feed-icon" data-hue="lime">${icon('rss', 18)}</span><span><strong>RSS feed</strong><small>New digests in your feed reader as they are published.</small></span></a>
 <div class="feed"><span class="feed-icon" data-hue="blue">${icon('file', 18)}</span><span><strong>CSV, STIX 2.1 and SentinelOne</strong><small>Every indicator a digest counts, for spreadsheets, SIEM lookups and threat intelligence platforms, plus files ready for SentinelOne's IOC import. SentinelOne takes up to 1 MB per upload, so a busy day comes in numbered parts: upload each one. Linked on each digest, kept for the last 30.</small></span></div>
 <a class="feed" href="#score"><span class="feed-icon" data-hue="cyan">${icon('grid', 18)}</span><span><strong>VISI score</strong><small>Our 0 to 100 rating, in the PDF and every download: how it is worked out, and which version each digest used.</small></span></a>
-<a class="feed" href="${HUB}/feed"><span class="feed-icon" data-hue="violet">${icon('shield', 18)}</span><span><strong>TAXII 2.1 and firewall blocklists</strong><small>Pull the indicators into your SIEM, threat intelligence platform or firewall automatically. Free with an API key.</small></span></a>
+<a class="feed" href="${HUB}/feed"><span class="feed-icon" data-hue="violet">${icon('shield', 18)}</span><span><strong>Threat feed</strong><small>TAXII 2.1 and firewall blocklists: pull the indicators into your SIEM, threat intelligence platform or firewall automatically. Free with an API key.</small></span></a>
 <a class="feed" href="${LOOKALIKES}"><span class="feed-icon" data-hue="pink">${icon('mail', 18)}</span><span><strong>Lookalike domain alerts</strong><small>An email when somebody registers a domain that imitates your organization's. Free, for any organization.</small></span></a>
 </div>
 </section>
