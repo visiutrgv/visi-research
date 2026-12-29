@@ -179,7 +179,7 @@ describe('matching', () => {
   test('several indexes make one, each with its own addresses', () => {
     const both = V.prepare([
       { base: 'https://visi.test/', kinds: [['event', 'Event', 'Events'], ['page', 'Page', 'Pages']], start: [1], rows: [[0, '/events/#a', 'Phishing night', 'Dec 1', 'event'], [1, '/privacy/', 'Privacy', 'What we collect', ''], [1, 'https://wiki.visi.test/', 'Wiki', '', '']] },
-      { base: 'https://visi.test/research/', kinds, start: [0], rows: [[0, 'reports/#feeds', 'Feeds', '', 'taxii'], [0, '../privacy/', 'Privacy again', '', ''], [0, 'javascript:alert(1)', 'Trap', '', '']], cves: [['CVE-2024-3400', 'PAN-OS']] },
+      { base: 'https://visi.test/research/', kinds, start: [0], rows: [[0, 'reports/#feeds', 'Feeds', '', 'taxii'], [0, '../privacy/', 'Privacy again', '', 'cookies'], [0, 'javascript:alert(1)', 'Trap', '', '']], cves: [['CVE-2024-3400', 'PAN-OS']] },
     ]);
     const top = (q) => {
       const h = V.find(both, q).hits[0];
@@ -193,7 +193,8 @@ describe('matching', () => {
     assert.deepEqual(top('wiki'), ['https://wiki.visi.test/', 'Page']);
     assert.deepEqual(top('cve-2024-3400'), ['https://visi.test/research/library/kev/?q=CVE-2024-3400', 'Exploited CVE']);
     assert.equal(top('trap'), undefined, 'only web pages');
-    assert.equal(top('again'), undefined, 'the first index to list an address keeps it');
+    assert.deepEqual(top('cookies'), top('privacy'), 'one row for one address, found by the words of both');
+    assert.equal(both.rows.filter((r) => r.path === 'https://visi.test/privacy/').length, 1);
     assert.equal(both.kinds.filter((k) => k[0] === 'page').length, 1);
     assert.deepEqual(Array.from(both.start, (r) => r.title), ['Privacy'], "the first index's own suggestions");
   });

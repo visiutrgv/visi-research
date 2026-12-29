@@ -122,14 +122,14 @@ main:focus { outline: none; }
     main .ti-filters select { padding-right: 16px; }
     select::picker-icon { color: var(--text-2); font-size: 0.75em; transition: rotate 0.15s; }
     select:open::picker-icon { rotate: 180deg; }
-    select::picker(select) { margin: 6px 0; max-height: min(360px, 60vh); padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-2); color: #fff; font-weight: 400; opacity: 0; clip-path: inset(0 0 calc(100% - 40px) 0 round 20px); transition: clip-path 0.18s ease-in, opacity 0.18s ease-in, display 0.18s allow-discrete, overlay 0.18s allow-discrete; }
+    select::picker(select) { margin: 6px 0; position-try-order: normal; max-height: min(360px, 60vh); padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-2); color: #fff; font-weight: 400; opacity: 0; clip-path: inset(0 0 calc(100% - 40px) 0 round 20px); transition: clip-path 0.18s ease-in, opacity 0.18s ease-in, display 0.18s allow-discrete, overlay 0.18s allow-discrete; }
     select:open::picker(select) { opacity: 1; clip-path: inset(-40px round 8px); animation: select-open 0.45s cubic-bezier(0.165, 0.84, 0.44, 1); transition: none; }
     select option { padding: 10px 12px; border-radius: 6px; font-size: 14px; }
     select option:is(:hover, :focus-visible) { background: var(--hover); outline: none; }
     select option:checked { color: var(--accent); }
     select option::checkmark { display: none; }
   }
-  @media (prefers-reduced-motion: reduce) { select::picker(select), select:open::picker(select) { animation: none; transition: none; } }
+  @media (prefers-reduced-motion: reduce) { select::picker-icon, select::picker(select), select:open::picker(select) { animation: none; transition: none; } }
 }
 @keyframes select-open { from { clip-path: inset(0 0 calc(100% - 40px) 0 round 20px); opacity: 0; } }
 /* end of dropdowns */
