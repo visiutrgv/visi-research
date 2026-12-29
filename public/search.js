@@ -6,7 +6,8 @@
 // format), separated by spaces, this site's own first; they load the first time someone opens the
 // search. A path in an index is relative to its base or, without one, to where the index is.
 // data-gsap is the motion library. data-results is the page that lists every result; without one the
-// panel lists them. data-newtab opens other sites in a new tab.
+// panel lists them. data-newtab opens other sites in a new tab. data-css is the stylesheet, for a page
+// that shouldn't wait for it.
 //
 //   VisiSearch.prepare(indexes)    -> one index or a list of them, ready to search
 //   VisiSearch.find(ready, query)  -> { hits: [{ kind, path, title, note }], instead }
@@ -284,7 +285,7 @@
     return loading;
   }
   function missing() { return lists.filter(Boolean).length < paths.length; }
-  function partly(text) { return complete && missing() ? (text ? text + ' ' : '') + 'Part of the search didn\u2019t load.' : text; }
+  function partly(text) { return complete && missing() ? (text ? text.replace(/([^.])$/, '$1.') + ' ' : '') + 'Part of the search didn\u2019t load.' : text; }
 
   function make(tag, cls, text) {
     var el = document.createElement(tag);
@@ -380,9 +381,9 @@
     }
     function draw() {
       var query = input.value.trim();
-      if (!ready) { status.textContent = complete ? FAILED : 'Loading\u2026'; return; }
+      // The page waits for every list: its counts, filters and address are for all of them.
+      if (!complete || !ready) { status.textContent = complete ? FAILED : 'Loading\u2026'; return; }
       var found = find(ready, query);
-      if (!complete && query && (found.instead || !found.hits.length)) { status.textContent = 'Loading\u2026'; return; }
       var groups = new Map();
       found.hits.forEach(function (h) { var g = ready.kinds[h.kind][2]; groups.set(g, (groups.get(g) || 0) + 1); });
       if (group && !groups.has(group)) group = '';
@@ -420,7 +421,7 @@
     }
     input.addEventListener('input', function () {
       clearTimeout(timer);
-      timer = setTimeout(function () { group = ''; shown = STEP; draw(); }, 120);
+      timer = setTimeout(function () { group = ''; shown = STEP; if (!ready) load(); draw(); }, 120);
     });
     pageForm.addEventListener('submit', function (event) { event.preventDefault(); clearTimeout(timer); load(); draw(); });
     more.addEventListener('click', function () {
@@ -492,6 +493,14 @@
   root.appendChild(bubble);
   root.appendChild(box);
   document.body.appendChild(root);
+  if (script.dataset.css) {
+    var css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = new URL(script.dataset.css, base).href;
+    css.onload = function () { root.hidden = false; };
+    root.hidden = true;
+    document.head.appendChild(css);
+  }
 
   /* motion: GSAP when it has loaded and the reader hasn't asked for less */
   var tl = null;
@@ -524,6 +533,7 @@
   var cameFrom = null; // what had the focus before the shortcut
   function open() {
     if (isOpen) { field.focus(); return; }
+    if (root.hidden) return;
     var menu = document.querySelector('details.menu');
     if (menu) menu.open = false;
     isOpen = true;
@@ -550,7 +560,7 @@
   }
   function close(back) {
     if (!isOpen) return;
-    isOpen = false;
+    isOpen = enter = false;
     settle();
     bubble.setAttribute('aria-expanded', 'false');
     document.documentElement.classList.remove('finder-lock');
@@ -579,6 +589,7 @@
   }
 
   var slow;
+  var enter = false; // pressed, and the first result isn't sure yet (where there is no results page)
   function suggestions(late) {
     if (!isOpen) return;
     clearTimeout(slow);
@@ -589,6 +600,7 @@
       if (late !== true) { slow = setTimeout(suggestions, 200, true); return; }
       heading.textContent = live.textContent = 'Loading\u2026';
       heading.hidden = false;
+      if (panel.contains(document.activeElement)) field.focus({ preventScroll: true });
       list.hidden = all.hidden = true;
       appear([]);
       return;
@@ -610,6 +622,10 @@
     live.textContent = !query && ready ? '' : first.length ? (heading.textContent ? heading.textContent + ' ' : '') + countText(hits.length) : heading.textContent;
     if (focused) (Array.prototype.find.call(list.querySelectorAll('a'), function (a) { return a.href === focused; }) || field).focus({ preventScroll: true });
     appear(had);
+    if (enter && (lists[0] || complete)) {
+      enter = false;
+      if (first.length) list.querySelector('a').click();
+    }
   }
   redraw = suggestions;
   // The panel slides out the first time; after that only rows that weren't there before fade in.
@@ -627,7 +643,7 @@
   bubble.addEventListener('focus', loadMotion);
   bubble.addEventListener('click', open);
   shut.addEventListener('click', function () { close(true); });
-  field.addEventListener('input', function () { most = COUNT; suggestions(); });
+  field.addEventListener('input', function () { most = COUNT; enter = false; if (!ready) load(); suggestions(); });
   if (!results) {
     all.addEventListener('click', function () {
       var had = Array.prototype.map.call(list.querySelectorAll('a'), function (a) { return a.href; });
@@ -647,10 +663,7 @@
     event.preventDefault();
     if (!field.value.trim()) return;
     if (results) location.href = resultsUrl(field.value.trim());
-    else {
-      var go = function () { suggestions(); var a = list.querySelector('a'); if (a && !list.hidden) a.click(); };
-      if (loading && !lists[0]) loading.then(go); else go();
-    }
+    else { enter = true; if (!ready) load(); suggestions(); }
   });
   box.addEventListener('keydown', function (event) {
     if (event.key === 'Escape') { event.preventDefault(); close(true); return; }
