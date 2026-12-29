@@ -127,7 +127,7 @@ a folder that holds a repository or any of the `--evidence`, `--history`,
 | `/lapin/` | Fuzzing lab: what VISI Lapin is, how it reports bugs, how to take part, and the fixes from fuzzing that other projects accepted | `--upstream-state`, `--fuzzing` (`fuzzing-upstream.yml`: public fixes for ordinary bugs, shown once merged), `--ti` (`_data/lapin_public.json`: totals and published findings; without it, the dated snapshot in `src/lapin.mjs`) |
 | `/baseline/`, `/replay/`, `/methodology/`, `/license/` | Benign baseline, Rerun it, Methodology, License | `--detections` |
 | `/search/` | Every match for a search, with filters by kind. The query stays after the `#`, so it is never sent; not indexed | all |
-| `/search.json`, `/vendor/gsap.min.js` | The site search's index (`src/search.mjs`) and [GSAP](https://gsap.com), which moves the search bubble; `search.js` loads them when needed | all |
+| `/search.json`, `/vendor/gsap.min.js` | The site search's index (`src/search.mjs`) and [GSAP](https://gsap.com), which moves the search bubble; `search.js` loads the index the first time someone uses the search, and GSAP once the page is idle (not with Save-Data or reduced motion) | all |
 | `/sitemap.xml` | Every page above (not the search page, the 404 page or the redirect stubs). Nothing points crawlers at it: a `robots.txt` only counts at the host root, which is the main site, so submit `https://visiutrgv.org/research/sitemap.xml` in Search Console or add a `Sitemap:` line to the main site's `robots.txt` | |
 
 The two middle sections used to be `/threat-intelligence/` ("Threat Intelligence") and

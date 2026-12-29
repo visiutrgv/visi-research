@@ -3,10 +3,11 @@
 // The build writes it to /search.json. Nothing goes in that the pages don't already show, and what
 // people type stays in their browser (the results page keeps it after the #, which is never sent).
 //
-//   { kinds: [[key, label, group]], start: [row], rows: [[kind, path, title, note, words]], cves: [[cve, note]] }
+//   { kinds: [[key, label, group]], start: [row], rows: [[kind, path, title, note, words, holds]], cves: [[cve, note]] }
 //
 // path is relative to the site's base. words are more ways to find the row, split by "|": an
-// actor's other names, a sample's hashes, a digest's highlighted indicators (defanged, as text).
+// actor's other names, a sample's hashes, a digest's date. holds, when there is any, is what is in it:
+// a digest's highlighted indicators (defanged, as text), the malware seen in a country or sector.
 
 import { day, num, plural } from './html.mjs';
 import { isCve, safeJson } from './intel.mjs';
@@ -34,6 +35,25 @@ export const KINDS = [
 const squash = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const clip = (s, n = 120) => (squash(s).length > n ? `${squash(s).slice(0, n - 1).replace(/\s+\S*$/, '')}…` : squash(s));
 const words = (...xs) => [...new Set(xs.flat().map(squash).filter(Boolean))].map((x) => x.replaceAll('|', ' ')).join('|');
+
+/** "December 26, 2026" and "12/26/2026": the ways a date is typed that its row doesn't show. */
+function dates(iso) {
+  const [y, m, d] = String(iso).split('-').map(Number);
+
+  return [`${new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' })} ${d}, ${y}`, `${m}/${d}/${y}`];
+}
+
+// What else people call the countries and sectors they look for most; ISO codes come from the data.
+const COUNTRY_WORDS = {
+  US: ['USA', 'America', 'American'], GB: ['UK', 'Britain', 'British', 'England'], KP: ['DPRK', 'North Korean'], KR: ['South Korean'], CN: ['Chinese', 'PRC'], RU: ['Russian'],
+  IR: ['Iranian'], MX: ['Mexican'], UA: ['Ukrainian'], IN: ['Indian'], IL: ['Israeli'], AE: ['UAE'], TR: ['Turkey', 'Turkish'],
+};
+const SECTOR_WORDS = [
+  [/education/i, ['school', 'schools', 'college', 'university', 'universities', 'K-12', 'higher education', 'students']],
+  [/health/i, ['hospital', 'hospitals', 'medical', 'clinics']],
+  [/financ/i, ['bank', 'banks', 'banking', 'financial services', 'credit unions']],
+  [/government/i, ['public sector', 'city', 'county', 'agencies']],
+];
 
 /** The pages that aren't one of many: [path, title, note, words, shown when]. */
 function sitePages({ ti, intel, sandbox }) {
@@ -68,7 +88,7 @@ function sitePages({ ti, intel, sandbox }) {
 export function searchIndex({ site, ti, intel, list }) {
   const at = Object.fromEntries(KINDS.map(([key], i) => [key, i]));
   const rows = [];
-  const add = (kind, path, title, note = '', more = '') => rows.push([at[kind], String(path).replace(/^\//, ''), squash(title), clip(note), more]);
+  const add = (kind, path, title, note = '', more = '', holds = '') => rows.push([at[kind], String(path).replace(/^\//, ''), squash(title), clip(note), more, ...(holds ? [holds] : [])]);
   const samples = ti.samples?.samples ?? [];
 
   for (const [path, title, note, more = ''] of sitePages({ ti, intel: intel.loaded, sandbox: Boolean(ti.sandbox || ti.samples) })) add('page', path, title, note, words(more));
@@ -86,7 +106,7 @@ export function searchIndex({ site, ti, intel, list }) {
     // Highlighted indicators are defanged already, as the digest's email has them.
     const shown = (item?.details?.indicators ?? []).flatMap((x) => [x.value, x.tag]);
 
-    add(p.kind, p.href, p.title, item ? (item.indicators === null ? '' : `${num(item.indicators)} indicators`) : p.desc, words(p.date, day(p.date), shown, p.kind === 'digest' ? '' : p.search));
+    add(p.kind, p.href, p.title, item ? (item.indicators === null ? '' : `${num(item.indicators)} indicators`) : p.desc, words(p.date, day(p.date), dates(p.date), p.kind === 'digest' ? '' : p.search), words(shown));
   }
 
   for (const f of sampleFamilies(ti.samples)) add('family', familyHref(f.name), f.name, `${plural(f.samples, 'sample')} detonated in our sandbox`, 'malware');
@@ -105,10 +125,13 @@ export function searchIndex({ site, ti, intel, list }) {
       const t = intel.techById.get(id);
 
       if (!t) continue;
-      add('technique', `${LIBRARY}attack/${id}/`, t.name, id, words((t.tactics ?? []).map((x) => String(x).replaceAll('-', ' ')), t.parent ? intel.techById.get(t.parent)?.name ?? '' : ''));
+      add('technique', `${LIBRARY}attack/${id}/`, t.name, id, words(id, (t.tactics ?? []).map((x) => String(x).replaceAll('-', ' ')), t.parent ? intel.techById.get(t.parent)?.name ?? '' : ''));
     }
-    for (const c of intel.countries) add('country', `${LIBRARY}countries/${c.iso2.toLowerCase()}/`, c.name, 'Who targets it, and which groups are linked to it');
-    for (const s of intel.sectors) add('sector', `${LIBRARY}sectors/${s.slug}/`, s.name, 'Who targets it');
+    const seen = (x) => words((x.malware ?? []).map((m) => m.name));
+    const counts = (x) => [plural(x.reports, 'report'), x.actors?.length ? `${plural(x.actors.length, 'actor')} targeting it` : '', x.originActors?.length ? `${plural(x.originActors.length, 'actor')} linked to it` : ''].filter(Boolean).join(', ');
+
+    for (const c of intel.countries) add('country', `${LIBRARY}countries/${c.iso2.toLowerCase()}/`, c.name, counts(c), words(c.iso2, COUNTRY_WORDS[c.iso2.toUpperCase()] ?? []), seen(c));
+    for (const s of intel.sectors) add('sector', `${LIBRARY}sectors/${s.slug}/`, s.name, counts(s), words(SECTOR_WORDS.filter(([re]) => re.test(s.name)).flatMap(([, w]) => w)), seen(s));
   }
 
   // Before anyone types: the newest of each kind, then where people most often go next.

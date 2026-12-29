@@ -18,13 +18,15 @@
   // Letters and digits only, so "apt 28" finds APT28 and "lock bit" finds LockBit.
   function tight(s) { return s.replace(/[^\p{L}\p{N}]+/gu, ''); }
 
+  function split(s) { return s ? s.split('|') : []; }
+
   function prepare(index) {
     var rows = index.rows.map(function (r) {
-      return { kind: r[0], path: r[1], title: r[2], note: r[3] || '', names: r[4] ? r[4].split('|') : [] };
+      return { kind: r[0], path: r[1], title: r[2], note: r[3] || '', names: split(r[4]).concat(split(r[5])), own: split(r[4]).length };
     });
     var cve = index.kinds.findIndex(function (k) { return k[0] === 'cve'; });
     (index.cves || []).forEach(function (c) {
-      rows.push({ kind: cve, path: 'library/kev/?q=' + encodeURIComponent(c[0]), title: c[0], note: c[1], names: [] });
+      rows.push({ kind: cve, path: 'library/kev/?q=' + encodeURIComponent(c[0]), title: c[0], note: c[1], names: [], own: 0 });
     });
     rows.forEach(function (r) {
       r.t = plain(r.title);
@@ -55,7 +57,7 @@
   // 0 for no match. Every word has to be somewhere in the row; the title counts most.
   function score(row, query, parts, whole) {
     var total = 0;
-    var name = '';
+    var name = -1; // which of the row's other names matched
     var i, j, best, hit;
     for (i = 0; i < parts.length; i++) {
       // One to three letters have to start a word: "rat" is not "operation".
@@ -66,7 +68,7 @@
       if (!best) { hit = inside(row.n, parts[i]); if (hit >= least) best = hit === 2 ? 8 : 4; }
       for (j = 0; j < row.w.length && best < 10; j++) {
         hit = inside(row.w[j], parts[i]);
-        if (hit >= least && best < (hit === 2 ? 10 : 5)) { best = hit === 2 ? 10 : 5; name = row.names[j]; }
+        if (hit >= least && best < (hit === 2 ? 10 : 5)) { best = hit === 2 ? 10 : 5; name = j; }
       }
       if (!best) { total = 0; break; }
       total += best;
@@ -75,7 +77,7 @@
     else if (row.t.indexOf(query) === 0) total += 40;
     else if (whole.length > 3 && row.tt.indexOf(whole) === 0) total += 30;
     for (j = 0; j < row.w.length; j++) {
-      if (row.w[j] === query || (whole.length > 3 && tight(row.w[j]) === whole)) { total += 80; name = row.names[j]; break; }
+      if (row.w[j] === query || (whole.length > 3 && tight(row.w[j]) === whole)) { total += 80; name = j; break; }
     }
     return total ? { total: total, name: name } : null;
   }
@@ -89,12 +91,13 @@
       var s = score(row, query, parts, whole);
       if (!s) return;
       var key = ready.kinds[row.kind][0];
-      // Say what matched when the row doesn't show it: an actor's other name, an indicator in a digest.
+      // Say what matched when the row doesn't show it: an actor's other name, an indicator in a digest,
+      // malware seen in a country. What a row holds, rather than is called, comes after its own names.
       var note = row.note;
-      if (s.name && row.n.indexOf(plain(s.name)) === -1 && row.t.indexOf(plain(s.name)) === -1) {
-        if (key === 'actor') note = 'Also called ' + s.name;
-        // A digest's first two names are its date.
-        else if ((key === 'digest' || key === 'weekly') && row.names.indexOf(s.name) > 1) note = (note ? note + ', including ' : 'Includes ') + s.name;
+      var name = s.name === -1 ? '' : row.names[s.name];
+      if (name && row.n.indexOf(row.w[s.name]) === -1 && row.t.indexOf(row.w[s.name]) === -1) {
+        if (key === 'actor') note = (/^G\d{4}$/.test(name) ? 'ATT&CK ' : 'Also called ') + name;
+        else if (s.name >= row.own) note = key === 'digest' ? (note ? note + ', including ' : 'Includes ') + name : 'Malware seen: ' + name;
       }
       hits.push({ kind: row.kind, path: row.path, title: row.title, note: note, total: s.total + (WEIGHT[key] || 0), order: order });
     });
@@ -140,17 +143,40 @@
     return best && best.w;
   }
 
+  // An address, a domain, a link or a hash: something to look up exactly, not to guess at.
+  function isIndicator(query) {
+    return /^(?:[0-9a-f]{32}|[0-9a-f]{40}|[0-9a-f]{64}|[^\s/@]+(?:\.[^\s/.]+)+(?:[:/]\S*)?)$/.test(query);
+  }
+
+  var COMMON = 'a about an and are by can do does for from how i in is it me my of on or show that the to was what when where which who why with'.split(' ');
+
+  // Words together that no row has: without the common and unknown ones, then rows with any of them.
+  function fewer(ready, query) {
+    var known = query.split(' ').filter(function (w) { return COMMON.indexOf(w) === -1; }).map(function (w) { return { w: w, hits: search(ready, w) }; })
+      .filter(function (x) { return x.hits.length; });
+    if (!known.length) return null;
+    var text = known.map(function (x) { return x.w; }).join(' ');
+    var hits = search(ready, text);
+    if (hits.length) return { hits: hits, instead: text };
+    var best = new Map();
+    known.forEach(function (x) {
+      x.hits.forEach(function (h) { if (!best.has(h.path) || best.get(h.path).total < h.total) best.set(h.path, h); });
+    });
+    return { hits: Array.from(best.values()).sort(function (a, b) { return b.total - a.total || a.order - b.order; }), instead: known.map(function (x) { return x.w; }).join(' or ') };
+  }
+
   /** Best first. instead: what was searched for when the words as typed find nothing. */
   function find(ready, text) {
     var query = plain(String(text == null ? '' : text).slice(0, 200)).replace(/^["']+|["']+$/g, '');
     var hits = search(ready, query);
-    if (hits.length || !query) return { hits: hits, instead: null };
+    if (hits.length || !query || isIndicator(query)) return { hits: hits, instead: null };
     var fixed = query.split(' ').map(function (w) {
-      return search(ready, w).length ? w : nearest(ready, w) || w;
+      if (COMMON.indexOf(w) !== -1 || search(ready, w).length) return w;
+      var one = w.length > 3 && w.slice(-1) === 's' ? w.slice(0, -1) : '';
+      return one && search(ready, one).length ? one : nearest(ready, w) || w;
     }).join(' ');
-    if (fixed === query) return { hits: [], instead: null };
-    hits = search(ready, fixed);
-    return { hits: hits, instead: hits.length ? fixed : null };
+    if (fixed !== query) hits = search(ready, fixed);
+    return hits.length ? { hits: hits, instead: fixed } : fewer(ready, fixed) || { hits: [], instead: null };
   }
 
   /** The first few to suggest: no kind takes more than three places while another is waiting. */
@@ -166,7 +192,14 @@
     return first.concat(rest.slice(0, count - first.length));
   }
 
-  window.VisiSearch = { prepare: prepare, find: find, suggest: suggest };
+  /** What to say when nothing matches. The index has only the indicators a digest highlights. */
+  function nothing(query) {
+    return 'Nothing matches \u201c' + query + '\u201d. ' + (isIndicator(plain(query))
+      ? 'The search has the highlighted indicators and sandbox samples only. Each digest\u2019s CSV has its full list.'
+      : 'Try fewer words, a CVE number or a technique such as T1566.');
+  }
+
+  window.VisiSearch = { prepare: prepare, find: find, suggest: suggest, nothing: nothing };
 
   /* ------------------------------------------------------------ shared */
 
@@ -174,15 +207,17 @@
   if (!script || !window.fetch || !window.Promise) return;
   var base = new URL('.', script.src);
   var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var small = window.matchMedia('(max-width: 767px)');
+  // Where a keyboard can cover the bottom of the screen, the search opens at the top (site.css has the same).
+  var small = window.matchMedia('(max-width: 767px), (max-height: 500px), (hover: none) and (pointer: coarse)');
   var loading = null;
+  var loaded = false;
 
   function load() {
     if (!loading) {
       loading = fetch(new URL(script.dataset.index, base)).then(function (r) {
         if (!r.ok) throw new Error(r.status);
         return r.json();
-      }).then(prepare);
+      }).then(prepare).then(function (ready) { loaded = true; return ready; });
       loading.catch(function () { loading = null; }); // the next try asks again
     }
     return loading;
@@ -209,7 +244,7 @@
 
   // The part of a title or note that matches what was typed, marked.
   function marked(el, title, query) {
-    var words = query.trim().split(/\s+/).filter(Boolean).map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
+    var words = query.trim().split(/\s+/).filter(function (w) { return w && COMMON.indexOf(w.toLowerCase()) === -1; }).map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
     if (!words.length) { el.textContent = title; return el; }
     var re = new RegExp(words.sort(function (a, b) { return b.length - a.length; }).join('|'), 'giu');
     var at = 0;
@@ -278,6 +313,7 @@
     }
     function draw() {
       var query = input.value.trim();
+      if (!loaded) status.textContent = 'Loading\u2026';
       load().then(function (ready) {
         if (query !== input.value.trim()) return; // typed on while the index loaded
         var found = find(ready, query);
@@ -291,7 +327,7 @@
         more.hidden = hits.length <= shown;
         more.firstElementChild.textContent = 'Show ' + Math.min(STEP, hits.length - shown) + ' more';
         status.textContent = !query ? 'Type something to search.'
-          : !hits.length ? 'Nothing matches \u201c' + query + '\u201d. Try fewer words, a CVE number, a hash or a technique such as T1566.'
+          : !hits.length ? nothing(query)
           : (found.instead ? 'Nothing matches \u201c' + query + '\u201d. Showing ' + countText(hits.length) + ' for \u201c' + found.instead + '\u201d.' : countText(hits.length));
 
         pills.textContent = '';
@@ -358,6 +394,7 @@
   bubble.appendChild(icon('search', 22));
   box.id = 'finder-box';
   box.hidden = true;
+  box.tabIndex = -1; // a click on plain text keeps the focus here, and Escape and the arrows with it
   box.setAttribute('role', 'search');
   box.setAttribute('aria-label', 'VISI Research');
   field.type = 'search';
@@ -396,8 +433,8 @@
   }
   function motion() { return calm.matches ? null : window.gsap || null; }
   function settle() {
-    if (!tl) return;
-    tl.kill();
+    if (!window.gsap) return;
+    if (tl) tl.kill();
     tl = null;
     var moved = [bar, panel, field, shut].concat(Array.prototype.slice.call(results.children));
     window.gsap.killTweensOf(moved);
@@ -411,6 +448,7 @@
   }
 
   var isOpen = false;
+  var cameFrom = null; // what had the focus before the shortcut
   function open() {
     if (isOpen) { field.focus(); return; }
     var menu = document.querySelector('details.menu');
@@ -422,13 +460,14 @@
     bubble.setAttribute('aria-expanded', 'true');
     box.hidden = false;
     fit();
-    if (small.matches) document.documentElement.style.overflow = 'hidden';
+    if (small.matches) document.documentElement.classList.add('finder-lock');
     field.focus({ preventScroll: true }); // now, inside the tap, or phones keep the keyboard shut
     field.select();
     var g = motion();
     if (g) {
       var from = fromBubble();
-      tl = g.timeline({ onComplete: settle });
+      // The panel and its rows finish by themselves (appear).
+      tl = g.timeline({ onComplete: function () { tl = null; g.set([bar, field, shut], { clearProps: 'all' }); } });
       tl.from(bar, { x: from.x, y: from.y, width: from.width, height: from.height, backgroundColor: from.backgroundColor, duration: 0.42, ease: 'power3.out' }, 0)
         .from([field, shut], { opacity: 0, duration: 0.2 }, 0.16);
     }
@@ -439,7 +478,7 @@
     isOpen = false;
     settle();
     bubble.setAttribute('aria-expanded', 'false');
-    document.documentElement.style.overflow = '';
+    document.documentElement.classList.remove('finder-lock');
     root.classList.remove('is-open');
     var g = motion();
     var done = function () {
@@ -447,7 +486,8 @@
       box.hidden = panel.hidden = true;
       root.classList.remove('is-closing');
     };
-    if (back) bubble.focus({ preventScroll: true });
+    if (back) (cameFrom && cameFrom.isConnected && cameFrom !== document.body && cameFrom.getClientRects().length ? cameFrom : bubble).focus({ preventScroll: true });
+    cameFrom = null;
     if (!g) { done(); return; }
     root.classList.add('is-closing');
     var to = fromBubble();
@@ -467,7 +507,15 @@
   function suggestions() {
     var query = field.value.trim();
     var mine = ++asking;
-    if (!loading) { heading.textContent = 'Loading\u2026'; heading.hidden = false; }
+    if (!loaded) {
+      setTimeout(function () {
+        if (loaded || mine !== asking || !isOpen) return;
+        heading.textContent = live.textContent = 'Loading\u2026';
+        heading.hidden = false;
+        results.hidden = all.hidden = true;
+        appear([]);
+      }, 200);
+    }
     load().then(function (ready) {
       if (mine !== asking || !isOpen) return;
       var found = query ? find(ready, query) : null;
@@ -477,7 +525,7 @@
       first.forEach(function (h) { results.appendChild(resultRow(ready, h, (found && found.instead) || query)); });
       results.hidden = !first.length;
       heading.textContent = !query ? 'Good places to start'
-        : !first.length ? 'Nothing matches \u201c' + query + '\u201d. Try fewer words, a CVE number, a hash or a technique such as T1566.'
+        : !first.length ? nothing(query)
         : found.instead ? 'Nothing matches \u201c' + query + '\u201d. Showing \u201c' + found.instead + '\u201d.' : '';
       heading.hidden = !heading.textContent;
       all.hidden = !found || found.hits.length <= first.length;
@@ -510,6 +558,12 @@
   bubble.addEventListener('click', open);
   shut.addEventListener('click', function () { close(true); });
   field.addEventListener('input', suggestions);
+  bar.addEventListener('click', function (event) { if (!shut.contains(event.target)) field.focus(); });
+  // A suggestion on this very page only scrolls: get out of its way.
+  panel.addEventListener('click', function (event) {
+    var a = event.target.closest('a');
+    if (a && a.hash && a.href.split('#')[0] === location.href.split('#')[0] && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) close(false);
+  });
   bar.addEventListener('submit', function (event) {
     event.preventDefault();
     if (field.value.trim()) location.href = resultsUrl(field.value.trim());
@@ -524,7 +578,7 @@
       // Past either end is the field again.
       var next = event.key === 'ArrowDown' ? at + 1 : (at === -1 ? links.length : at) - 1;
       (links[next] || field).focus();
-    } else if (at !== -1 && event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    } else if ((at !== -1 || document.activeElement === box) && event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey) {
       field.focus(); // keep typing from the list
     }
   });
@@ -532,7 +586,11 @@
     if (event.relatedTarget && !root.contains(event.relatedTarget)) close(false);
   });
   document.addEventListener('pointerdown', function (event) { if (isOpen && !root.contains(event.target)) close(false); });
-  onShortcut(function () { if (isOpen) close(true); else open(); });
+  onShortcut(function () {
+    if (isOpen) { close(true); return; }
+    cameFrom = document.activeElement;
+    open();
+  });
   if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { if (isOpen) fit(); });
   // Back to this page from a result: closed, as it was before.
   window.addEventListener('pageshow', function (event) { if (event.persisted) close(false); });

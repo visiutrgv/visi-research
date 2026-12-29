@@ -655,6 +655,13 @@ a.feed:hover .feed-icon { background: var(--accent); }
 .found-list > li { border-bottom: 1px solid var(--line-soft); }
 .found-list .found { padding: 14px 12px; border-radius: 0; }
 @media print { .finder { display: none; } }
+.finder-box:focus { outline: none; }
+html.finder-lock { overflow: hidden; }
+/* Where a keyboard can cover the bottom of the screen, it opens at the top (search.js has the same). */
+@media (max-height: 500px), (hover: none) and (pointer: coarse) {
+  .finder-box { top: 8px; bottom: auto; flex-direction: column; }
+  .finder-panel { max-height: min(560px, calc(var(--finder-room, 100vh) - 80px)); }
+}
 
 /* ------------------------------------------------------------ responsive */
 /* SentinelLabs' breakpoints: 1279 (hamburger, stacked hero and cards), 1023, 767. */

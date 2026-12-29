@@ -189,7 +189,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     ),
   };
   const list = posts(site, ti);
-  // The site search: its index, and GSAP for the search bubble's motion (public/search.js loads both when needed).
+  // The site search: its index, and GSAP for the search bubble's motion (public/search.js loads both).
   const index = searchJson({ site, ti, intel, list });
 
   writeFileSync(join(dist, 'search.json'), index);
