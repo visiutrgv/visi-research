@@ -26,15 +26,19 @@ import { parseArgs } from 'node:util';
 import { configureSections, LAPIN, LAPIN_LABEL, layout, LIBRARY, LIBRARY_LABEL, MOVED, REPORTS, REPORTS_LABEL, resetIds, SANDBOX } from './src/layout.mjs';
 import { esc } from './src/html.mjs';
 import { loadSite } from './src/load.mjs';
-import { baselinePage, detectionsPage, evidenceSource, homePage, licensePage, methodologyPage, notFoundPage, posts, recentPosts, replayPage, reportPage, rulePage, tiPage, tiItemPage, upstreamWork } from './src/pages.mjs';
+import { baselinePage, detectionsPage, evidenceSource, homePage, licensePage, methodologyPage, notFoundPage, posts, recentPosts, replayPage, reportPage, rulePage, searchPage, tiPage, tiItemPage, upstreamWork } from './src/pages.mjs';
 import { loadTi } from './src/ti.mjs';
 import { sandboxPages } from './src/sandbox.mjs';
 import { lapinPage } from './src/lapin.mjs';
+import { searchJson } from './src/search.mjs';
 import { isTechId, loadIntel, slimIndex } from './src/intel.mjs';
 import { actorPage, actorsPage, countriesPage, countryPage, intelHomePage, kevPage, matrixPage, queryPage, sectorPage, sectorsPage, techniquePage } from './src/intel-pages.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PUBLIC = join(HERE, 'public');
+// Pages with no canonical address and no place in the sitemap.
+const UNLISTED = new Set(['404.html', 'search/index.html']);
+const GSAP = createRequire(import.meta.url).resolve('gsap/dist/gsap.min.js');
 const DEFAULT_ZIRCOLITE = 'b5e15df09eb0e1eb9d812b36a11a8ecef97817e3';
 const BUILD_MARKER = '.visi-research-build';
 
@@ -50,7 +54,8 @@ function zircoliteSha(detections) {
   }
 }
 
-const hashOf = (path) => createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 10);
+const hashOfText = (text) => createHash('sha256').update(text).digest('hex').slice(0, 10);
+const hashOf = (path) => hashOfText(readFileSync(path));
 
 /** world-atlas's countries-110m.json as installed, or null. */
 function defaultGeo() {
@@ -184,13 +189,20 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     ),
   };
   const list = posts(site, ti);
+  // The site search: its index, and GSAP for the search bubble's motion (public/search.js loads both).
+  const index = searchJson({ site, ti, intel, list });
+
+  writeFileSync(join(dist, 'search.json'), index);
+  mkdirSync(join(dist, 'vendor'), { recursive: true });
+  cpSync(GSAP, join(dist, 'vendor', 'gsap.min.js'));
+  assets.search = { js: assets.extra.search, index: `search.json?v=${hashOfText(index)}`, gsap: `vendor/gsap.min.js?v=${hashOf(GSAP)}` };
   const recent = recentPosts(list);
   const pages = [];
   const write = (path, page) => {
     resetIds();
 
     const file = join(dist, path);
-    const public_ = path === '404.html' ? null : `${origin}${base}${path.replace(/index\.html$/, '')}`;
+    const public_ = UNLISTED.has(path) ? null : `${origin}${base}${path.replace(/index\.html$/, '')}`;
 
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, withBase(layout({ ...page, assets, recent, url: public_, year: now.getUTCFullYear() }), base));
@@ -300,6 +312,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
   write('replay/index.html', { title: 'Rerun it', current: '/methodology/', body: replayPage(site) });
   write('methodology/index.html', { title: 'How we test', current: '/methodology/', body: methodologyPage(site) });
   write('license/index.html', { title: 'License', current: null, body: licensePage(site, intel.loaded ? intel : null) });
+  write('search/index.html', { title: 'Search', current: null, noindex: true, body: searchPage() });
   write('404.html', { title: 'Page not found', current: null, body: notFoundPage(site) });
 
   // Old addresses: a stub at /threat-intelligence/... and /intel/... for every page now under
@@ -318,7 +331,7 @@ export function build({ detections, evidence = null, history = null, upstreamSta
     redirects.push(old);
   }
 
-  writeFileSync(join(dist, 'sitemap.xml'), sitemap(pages.filter((p) => p !== '404.html').map((p) => `${origin}${base}${p.replace(/index\.html$/, '')}`)));
+  writeFileSync(join(dist, 'sitemap.xml'), sitemap(pages.filter((p) => !UNLISTED.has(p)).map((p) => `${origin}${base}${p.replace(/index\.html$/, '')}`)));
 
   return { pages, redirects, warnings: site.warnings, rules: site.rules.map((r) => r.slug), ti: { loaded: ti.loaded, digests: ti.digests.length, weeks: ti.weeks.length, reports: ti.reports.map((r) => r.slug), sandbox: Boolean(ti.sandbox || ti.samples), samples: ti.samples?.samples.length ?? 0 }, intel: intelOut };
 }

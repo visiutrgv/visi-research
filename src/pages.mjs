@@ -1181,9 +1181,21 @@ export function licensePage(site = null, intel = null) {
 <p>Data copied or derived from <a class="text-link" href="https://github.com/splunk/attack_data">splunk/attack_data</a> keeps that project's Apache-2.0 license and is marked where it is used.</p>
 <p>The pages on this site are built from that repository, so the rules, queries and events shown here are under the same license. You may use them, change them and share them, including commercially, as long as you keep the license and notices.</p>
 <p>Threat intelligence digests and reports are marked TLP:CLEAR: they may be shared publicly. TLP covers disclosure only; copyright and the terms of the source feeds still apply.</p>
-<p>The Plus Jakarta Sans typeface is used under the SIL Open Font License (<a class="text-link" href="/fonts/OFL.txt">OFL.txt</a>). GitHub's state icons are from <a class="text-link" href="https://github.com/primer/octicons">Octicons</a>, under the MIT License, Copyright (c) GitHub Inc. Card artwork is drawn by this site's build. Photos of countries and sectors come from Unsplash and are credited where they are shown.</p>
+<p>The Plus Jakarta Sans typeface is used under the SIL Open Font License (<a class="text-link" href="/fonts/OFL.txt">OFL.txt</a>). GitHub's state icons are from <a class="text-link" href="https://github.com/primer/octicons">Octicons</a>, under the MIT License, Copyright (c) GitHub Inc. Card artwork is drawn by this site's build. Photos of countries and sectors come from Unsplash and are credited where they are shown. The search box moves with <a class="text-link" href="https://gsap.com">GSAP</a>, Copyright GreenSock, under its <a class="text-link" href="https://gsap.com/standard-license">standard license</a>.</p>
 </section>
 ${intel ? thirdPartyData(intel) : ''}`)}`;
+}
+
+/** Everything the site search finds. public/search.js fills it in; the bubble's "See all" links here. */
+export function searchPage() {
+  return html`${pageHero({ title: 'Search', blurb: 'Rules, reports, sandbox samples, threat actors, techniques and exploited vulnerabilities. What you type stays in your browser.' })}${sheet(html`<noscript><p class="empty">Searching needs JavaScript. You can browse the <a class="text-link" href="/detections/">detections</a> and the <a class="text-link" href="${REPORTS}">reports</a> without it.</p></noscript>
+<form class="ti-filters rule-filters" role="search" data-search-form hidden>
+<label class="ti-search"><span class="visually-hidden">Search VISI Research</span>${icon('search', 16)}<input type="search" name="q" maxlength="200" placeholder="Search, e.g. Mirai, T1566, CVE-2024-3400 or a hash" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"></label>
+</form>
+<div class="filters" role="group" aria-label="Kind of result" data-search-kinds hidden></div>
+<p class="meta-count" data-search-status role="status"></p>
+<ul class="found-list" data-search-list></ul>
+<div class="more-row"><button class="btn btn-ghost" type="button" data-search-more hidden><span class="btn-label">Show more</span></button></div>`)}`;
 }
 
 export function notFoundPage() {

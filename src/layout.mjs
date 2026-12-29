@@ -328,7 +328,7 @@ export const subscribeHref = (list = null) => `${REPORTS}${list ? `?list=${list}
  * The page frame. recent: [{ href, title, meta }] for the footer.
  * url: the page's public URL, for canonical and Open Graph.
  */
-export function layout({ title, current = null, body, description = null, assets, recent = [], url = null, year = new Date().getUTCFullYear(), extraJs = [] }) {
+export function layout({ title, current = null, body, description = null, assets, recent = [], url = null, year = new Date().getUTCFullYear(), extraJs = [], noindex = false }) {
   const fullTitle = title ? `${title} | VISI Research` : 'VISI Research: threat research and detections';
   const desc = description ?? 'Detection rules with their test evidence, daily indicators of compromise and weekly threat reports from VISI, a Texas nonprofit.';
   const menu = sectionList().map(({ href, label }) => html`<a class="menu-link"${current === href ? raw(' aria-current="page"') : ''} href="${href}">${label}</a>`);
@@ -341,7 +341,7 @@ export function layout({ title, current = null, body, description = null, assets
 <title>${esc(fullTitle)}</title>
 <meta name="description" content="${esc(desc)}">
 <meta name="theme-color" content="#1c1c1c">
-${url ? `<link rel="canonical" href="${esc(url)}">\n<meta property="og:url" content="${esc(url)}">\n` : ''}<meta property="og:type" content="website">
+${noindex ? '<meta name="robots" content="noindex">\n' : ''}${url ? `<link rel="canonical" href="${esc(url)}">\n<meta property="og:url" content="${esc(url)}">\n` : ''}<meta property="og:type" content="website">
 <meta property="og:site_name" content="VISI Research">
 <meta property="og:title" content="${esc(title ?? 'VISI Research')}">
 <meta property="og:description" content="${esc(desc)}">
@@ -404,7 +404,7 @@ ${subscribeForm({ compact: true })}
 </footer>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <script src="${esc(assets.js)}" defer></script>
-${extraJs.map((name) => assets.extra?.[name]).filter(Boolean).map((src) => `<script src="${esc(src)}" defer></script>\n`).join('')}</body>
+${assets.search ? `<script src="${esc(assets.search.js)}" data-index="${esc(assets.search.index)}" data-gsap="${esc(assets.search.gsap)}" defer></script>\n` : ''}${extraJs.map((name) => assets.extra?.[name]).filter(Boolean).map((src) => `<script src="${esc(src)}" defer></script>\n`).join('')}</body>
 </html>
 `;
 }
