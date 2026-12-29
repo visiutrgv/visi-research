@@ -52,6 +52,20 @@ test('the parts of a publish are read from either end of the list', () => {
   assert.deepEqual(rules([...cut('one', 3), ...cut('gone', 3).slice(0, 2)].toReversed()), ['one']);
   assert.deepEqual(rules(cut('gone', 3).slice(1)), []);
   assert.deepEqual(rules([...cut('gone', 3).slice(1), ...cut('two', 3)]), ['two']);
+  // Two parts each and one of them lost: never the rule of one publish with the result of another.
+  const two = (rule, file, result) => {
+    const text = JSON.stringify({ engine: 'sigma', results: [{ rule, case: 'benign', file, result }] });
+
+    return [part(1, 2, text.slice(0, 60)), part(2, 2, text.slice(60))];
+  };
+  const [a1, a2] = two('A', 'datasets/one.log', 'pass');
+  const [b1, b2] = two('B', 'datasets/two.log', 'fail');
+
+  for (const list of [[a2, b1, b2], [a1, a2, b1]]) {
+    for (const l of [list, list.toReversed()]) {
+      for (const r of resultsFromAnnotations([...l, ...cut('harness', 1)])) assert.ok(r.rule === 'harness' || (r.rule === 'B') === (r.result === 'fail'), JSON.stringify(r));
+    }
+  }
   assert.deepEqual(rules([part(0, 1, '{"results":[{"rule":"zero"}]}'), part(3, 2, '{}')]), []);
 });
 

@@ -38,7 +38,12 @@ export function resultsFromAnnotations(annotations) {
   const given = publishes(parts);
   const reversed = publishes(parts.toReversed());
 
-  return (given.length > reversed.length ? given : reversed).flat();
+  if (given.length !== reversed.length) return (given.length > reversed.length ? given : reversed).flat();
+
+  // As many either way: where they differ, a part is missing and one of them joined two publishes. Keep what both found.
+  const both = new Set(given.map((p) => JSON.stringify(p)));
+
+  return reversed.filter((p) => both.has(JSON.stringify(p))).flat();
 }
 
 /** The results of each whole publish in a list of parts, whose parts must follow each other from 1 to n. */
