@@ -28,6 +28,12 @@
   --text-3: rgba(255, 255, 255, 0.6);
   --accent: #ff9d5c;
   --accent-ink: #1c1c1c;
+  /* For telling kinds of things apart. */
+  --blue: #8fbcff;
+  --cyan: #6cdcea;
+  --violet: #c4aeff;
+  --pink: #ff9fd6;
+  --lime: #c3e26e;
   --chip: #272727;
   --purple: #ff9d5c;
   --hover: rgba(255, 255, 255, 0.05);
@@ -92,6 +98,12 @@ main:focus { outline: none; }
 .nav-panel li a { display: flex; gap: 14px; align-items: flex-start; padding: 12px; border-radius: 6px; color: #fff; text-decoration: none; transition: background 0.15s; }
 .nav-panel li a:hover, .nav-panel li a[aria-current] { background: var(--hover); }
 .nav-panel-icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 6px; background: rgba(255, 255, 255, 0.1); color: var(--accent); }
+[data-hue="blue"] { --hue: var(--blue); }
+[data-hue="cyan"] { --hue: var(--cyan); }
+[data-hue="violet"] { --hue: var(--violet); }
+[data-hue="pink"] { --hue: var(--pink); }
+[data-hue="lime"] { --hue: var(--lime); }
+.nav-panel-icon[data-hue] { color: var(--hue); background: color-mix(in srgb, var(--hue) 14%, transparent); }
 .nav-panel-copy strong { display: block; font-weight: 400; font-size: 15px; }
 .nav-panel-copy small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--text-3); }
 .nav-panel-all { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding: 14px 12px; border-top: 1px solid var(--line-soft); color: #fff; font-size: 14px; text-decoration: none; }
@@ -212,6 +224,7 @@ main:focus { outline: none; }
 .label[data-tone="bad"], .pill[data-tone="bad"] { color: var(--bad); background: #2a1316; }
 .label[data-tone="wait"], .pill[data-tone="wait"] { color: var(--wait); background: #2a2410; }
 .label[data-tone="off"], .pill[data-tone="off"] { color: var(--text-2); background: rgba(255, 255, 255, 0.08); }
+.label[data-hue] { color: var(--hue); }
 .meta-item { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 1.2; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
 
 /* ------------------------------------------------- home: latest from VISI */
@@ -523,6 +536,8 @@ mark { background: var(--accent); color: var(--accent-ink); border-radius: 3px; 
 a.feed:hover { background: rgba(255, 255, 255, 0.04); }
 .feed-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; background: #fff; color: var(--accent-ink); }
 a.feed:hover .feed-icon { background: var(--accent); }
+.feed-icon[data-hue] { color: var(--hue); background: color-mix(in srgb, var(--hue) 16%, transparent); }
+a.feed:hover .feed-icon[data-hue] { color: var(--accent-ink); background: var(--hue); }
 .feed:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .feed strong { display: block; color: #fff; font-weight: 400; font-size: 18px; margin-bottom: 8px; }
 .feed small { display: block; font-size: 14px; line-height: 1.55; color: var(--text-2); }
