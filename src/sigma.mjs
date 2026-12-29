@@ -101,7 +101,9 @@ function pyRegex(pattern, flags) {
     for (const ch of inline[1]) if (!f.includes(ch)) f += ch;
   }
 
-  src = src.replace(/\(\?P<(\w+)>/g, '(?<$1>').replace(/\\Z/g, '$').replace(/\\A/g, '^');
+  // \A and \Z are Python's start and end of the text. Escapes are read in pairs: in \\AppData the A follows an
+  // escaped backslash and is only a letter.
+  src = src.replace(/\(\?P<(\w+)>/g, '(?<$1>').replace(/\\([\s\S])/g, (pair, c) => ({ A: '^', Z: '$' })[c] ?? pair);
 
   try {
     return new RegExp(src, f);

@@ -814,6 +814,11 @@ describe('sigma matching', () => {
     // re is case-sensitive unless |i.
     assert.equal(matchValue(['re'], '\\s-h ssh(\\s|$)', 'docker -H ssh://x'), null);
     assert.deepEqual(matchValue(['re', 'i'], '\\s-h ssh(\\s|$)', 'docker -H ssh'), [[6, 13]]);
+    // \A and \Z are the start and end of the text, but not after an escaped backslash.
+    assert.deepEqual(matchValue(['re'], '\\\\AppData\\\\Zoom\\\\[^\\\\]+\\.exe$', 'C:\\Users\\a\\AppData\\Zoom\\b.exe'), [[10, 29]]);
+    assert.deepEqual(matchValue(['re'], '\\Aab+\\Z', 'abb'), [[0, 3]]);
+    assert.equal(matchValue(['re'], '\\Aab+\\Z', 'xabb'), null);
+    assert.equal(matchValue(['re'], '\\Aab+\\Z', 'abbx'), null);
     assert.equal(matchValue(['base64'], 'x', 'eA=='), null);
     assert.equal(matchValue(['contains'], 'x', undefined), null);
   });

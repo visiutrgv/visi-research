@@ -30,6 +30,31 @@ test('skips a publish with a missing chunk and ignores warnings', () => {
   assert.deepEqual(resultsFromAnnotations([...broken, ...warning, ...publish('sigma', [r2])]), [{ engine: 'sigma', ...r2 }]);
 });
 
+test('the parts of a publish are read from either end of the list', () => {
+  const part = (n, total, text) => ({ title: `visi-results sigma ${n}/${total}`, annotation_level: 'notice', message: text });
+  const cut = (rule, total) => {
+    const text = JSON.stringify({ engine: 'sigma', results: [{ rule, result: 'pass' }] });
+    const size = Math.ceil(text.length / total);
+
+    return Array.from({ length: total }, (_, i) => part(i + 1, total, text.slice(i * size, (i + 1) * size)));
+  };
+  const rules = (list) => resultsFromAnnotations(list).map((r) => r.rule).sort();
+  // What GitHub returned for a real job: the rules' last part, their first part, then the harness check before them.
+  const job = [...cut('harness', 1), ...cut('real', 2)];
+
+  assert.deepEqual(rules(job), ['harness', 'real']);
+  assert.deepEqual(rules(job.toReversed()), ['harness', 'real']);
+  // Eleven parts, and two publishes of the same length.
+  assert.deepEqual(rules(cut('long', 11).toReversed()), ['long']);
+  assert.deepEqual(rules([...cut('one', 3), ...cut('two', 3)].toReversed()), ['one', 'two']);
+  // A publish with a part missing is left out, and the next one is still read.
+  assert.deepEqual(rules([...cut('gone', 3).slice(0, 2), ...cut('two', 3)]), ['two']);
+  assert.deepEqual(rules([...cut('one', 3), ...cut('gone', 3).slice(0, 2)].toReversed()), ['one']);
+  assert.deepEqual(rules(cut('gone', 3).slice(1)), []);
+  assert.deepEqual(rules([...cut('gone', 3).slice(1), ...cut('two', 3)]), ['two']);
+  assert.deepEqual(rules([part(0, 1, '{"results":[{"rule":"zero"}]}'), part(3, 2, '{}')]), []);
+});
+
 test('fetchHistory reads runs, jobs and annotations, and reuses known runs', async () => {
   const calls = [];
   const gh = {
