@@ -198,7 +198,7 @@ export function cleanName(value) {
 }
 
 /**
- * owners.json at the root of visi-detections, written by VISI TIP:
+ * owners.json at the root of visi-detections, written by VISI Ocelot:
  * { "<rule file stem>": [{ "username": "damian", "name": "Damian Villarreal" }, ...] }.
  * Only the username and name are kept; a missing file is fine (owners then fall back to
  * the Sigma author), a broken one is a warning.
@@ -258,7 +258,7 @@ const MODEL = /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,79}$/;
  * Whether a rule was drafted by AI, from its Sigma keys: x_visi_ai_drafted: true,
  * x_visi_drafted_by: "<model id>", x_visi_approved_by: "<hub username>". Returns null for a
  * rule people wrote, else { model, approver } where either may be null when the file does
- * not record a usable one. The approver's display name comes from owners.json when TIP has
+ * not record a usable one. The approver's display name comes from owners.json when Ocelot has
  * it; otherwise the username stands in (the hub card still finds them by username).
  */
 export function aiDrafted(rule, names = {}) {

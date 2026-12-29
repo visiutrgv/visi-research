@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       reuse_replay:
-        description: Reuse the last replay of the same rules and data (VISI TIP sets this when only owners changed)
+        description: Reuse the last replay of the same rules and data (VISI Ocelot sets this when only owners changed)
         type: boolean
         default: false
 
@@ -64,7 +64,7 @@ jobs:
       # The hourly run is for fresh threat intelligence. The replay only changes
       # when visi-detections does, so a scheduled run reuses the evidence of the
       # last replay of the same commit and skips Zircolite. Pushes and manual
-      # runs always replay, except a manual run with reuse_replay (VISI TIP's
+      # runs always replay, except a manual run with reuse_replay (VISI Ocelot's
       # dispatch after an owners change), which reuses it like the hourly run.
       #
       # The replay runs inside ghcr.io/visiutrgv/visi-replay pinned by digest, the
@@ -75,7 +75,7 @@ jobs:
       # says so (source.replay_image is null); such a run is cached under its own
       # key and retried in the image once the image is there.
       #
-      # The commit used is the last one that changed anything but owners.json. VISI TIP
+      # The commit used is the last one that changed anything but owners.json. VISI Ocelot
       # commits owners.json whenever a rule's owners change; that commit gets no image of
       # its own (replay.yml ignores it) and changes nothing the replay reads, so keying on
       # it would drop the image pin and replay for nothing. --first-parent keeps a

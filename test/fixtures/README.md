@@ -4,7 +4,7 @@
   URLs carry `<script>`, `javascript:` and other markup so the tests can check
   that everything is escaped and that only https links become hrefs.
   `sigma/bad name.yml` has a file name that can't be a URL path and must be skipped.
-  `owners.json` is the rule owners file VISI TIP writes, with fields that must never
+  `owners.json` is the rule owners file VISI Ocelot writes, with fields that must never
   reach a page (a Keycloak sub, an email), a markup-laden name, a duplicate and
   entries for a skipped and a missing rule; `test_rule_beta` has no entry, so its
   owners fall back to its Sigma author.
