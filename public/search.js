@@ -1,8 +1,15 @@
-// The site search: a bubble in the corner of every page that opens into a search bar and suggests
-// pages as you type, and the full results at /search/. The index (src/search.mjs) loads the first time
-// someone opens the search. Matching happens here, so nothing typed is sent anywhere.
+// The VISI search: a bubble in the corner of every page that opens into a search bar and suggests
+// pages as you type, and the full results at /search/. Matching happens here, so nothing typed is
+// sent anywhere. visiutrgv.org loads this file too, and the hub has a copy of it.
 //
-//   VisiSearch.prepare(index)      -> the index, ready to search
+// The script tag says what to search. data-index has one or more indexes (src/search.mjs has the
+// format), separated by spaces, this site's own first; they load the first time someone opens the
+// search. A path in an index is relative to its base or, without one, to where the index is.
+// data-gsap is the motion library. data-results is the page that lists every result; without one the
+// panel lists them. data-newtab opens other sites in a new tab. data-css is the stylesheet, for a page
+// that shouldn't wait for it.
+//
+//   VisiSearch.prepare(indexes)    -> one index or a list of them, ready to search
 //   VisiSearch.find(ready, query)  -> { hits: [{ kind, path, title, note }], instead }
 (function () {
   'use strict';
@@ -20,13 +27,41 @@
 
   function split(s) { return s ? s.split('|') : []; }
 
-  function prepare(index) {
-    var rows = index.rows.map(function (r) {
-      return { kind: r[0], path: r[1], title: r[2], note: r[3] || '', names: split(r[4]).concat(split(r[5])), own: split(r[4]).length };
-    });
-    var cve = index.kinds.findIndex(function (k) { return k[0] === 'cve'; });
-    (index.cves || []).forEach(function (c) {
-      rows.push({ kind: cve, path: 'library/kev/?q=' + encodeURIComponent(c[0]), title: c[0], note: c[1], names: [], own: 0 });
+  // Where a row leads. Only web pages: an index can come from another site.
+  function address(path, base) {
+    if (!base) return path;
+    try {
+      var url = new URL(path, base);
+      return /^https?:$/.test(url.protocol) ? url.href : null;
+    } catch (e) { return null; }
+  }
+
+  function prepare(indexes) {
+    var kinds = [];
+    var rows = [];
+    var start = [];
+    var listed = new Map(); // address: its row in an earlier index
+    [].concat(indexes).forEach(function (index, i) {
+      var own = index.kinds.map(function (k) {
+        var at = kinds.findIndex(function (x) { return x[0] === k[0]; });
+        return at === -1 ? kinds.push(k) - 1 : at;
+      });
+      var add = function (kind, path, title, note, names, more) {
+        var row = { kind: kind, path: address(path, index.base), title: title, note: note || '', names: names.concat(more), own: names.length };
+        var first = listed.get(row.path);
+        if (first) { // one row for one address, found by the words of both
+          first.names.splice.apply(first.names, [first.own, 0, title].concat(names));
+          first.own += names.length + 1;
+          first.names.push.apply(first.names, more);
+        } else if (row.path !== null) rows.push(row);
+        return row;
+      };
+      var made = index.rows.map(function (r) { return add(own[r[0]], r[1], r[2], r[3], split(r[4]), split(r[5])); });
+      // Before anyone types, this site's own suggestions.
+      if (!i) start = (index.start || []).map(function (n) { return made[n]; }).filter(function (r) { return r && r.path !== null; });
+      var cve = kinds.findIndex(function (k) { return k[0] === 'cve'; });
+      (index.cves || []).forEach(function (c) { add(cve, 'library/kev/?q=' + encodeURIComponent(c[0]), c[0], c[1], [], []); });
+      rows.forEach(function (r) { if (!listed.has(r.path)) listed.set(r.path, r); });
     });
     rows.forEach(function (r) {
       r.t = plain(r.title);
@@ -34,11 +69,11 @@
       r.n = plain(r.note);
       r.w = r.names.map(plain);
     });
-    return { kinds: index.kinds, start: index.start || [], rows: rows, vocabulary: null };
+    return { kinds: kinds, start: start, rows: rows, vocabulary: null };
   }
 
   // How much each kind counts when two results match equally well.
-  var WEIGHT = { page: 9, detection: 7, report: 7, family: 7, actor: 6, weekly: 5, technique: 5, country: 5, sector: 5, digest: 3, sample: 2, cve: 0 };
+  var WEIGHT = { page: 9, app: 9, member: 8, detection: 7, report: 7, family: 7, actor: 6, post: 6, event: 5, partner: 5, weekly: 5, technique: 5, country: 5, sector: 5, digest: 3, sample: 2, news: 2, job: 1, cve: 0 };
 
   var isWordChar = /[\p{L}\p{N}]/u;
   // 2 when a word of text starts with part, 1 when it is only inside a word, 0 when it isn't there.
@@ -196,7 +231,7 @@
   function nothing(query) {
     return 'Nothing matches \u201c' + query + '\u201d. ' + (isIndicator(plain(query))
       ? 'The search has the highlighted indicators and sandbox samples only. Each digest\u2019s CSV has its full list.'
-      : 'Try fewer words, a CVE number or a technique such as T1566.');
+      : 'Try fewer words, or a name, a date or a CVE number.');
   }
 
   window.VisiSearch = { prepare: prepare, find: find, suggest: suggest, nothing: nothing };
@@ -206,22 +241,51 @@
   var script = document.currentScript;
   if (!script || !window.fetch || !window.Promise) return;
   var base = new URL('.', script.src);
-  var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var results = script.dataset.results ? new URL(script.dataset.results, base) : null;
+  // The hub's members choose for themselves (its theme.js); everywhere else the system says.
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function calm() {
+    var html = document.documentElement;
+    return html.hasAttribute('data-motion') ? html.hasAttribute('data-reduced-motion') : reduced.matches;
+  }
   // Where a keyboard can cover the bottom of the screen, the search opens at the top (site.css has the same).
   var small = window.matchMedia('(max-width: 767px), (max-height: 500px), (hover: none) and (pointer: coarse)');
+  var paths = script.dataset.index.trim().split(/\s+/);
+  var lists = []; // the indexes that have arrived, in the order of data-index
+  var ready = null; // what they hold together
   var loading = null;
-  var loaded = false;
+  var complete = false; // each one has arrived or failed
+  var redraw = function () {}; // the results page or the panel, when more has arrived
 
+  // Asks for the indexes that aren't here yet. Each counts as soon as it arrives.
   function load() {
-    if (!loading) {
-      loading = fetch(new URL(script.dataset.index, base)).then(function (r) {
+    if (loading) return loading;
+    if (missing()) complete = false;
+    loading = Promise.all(paths.map(function (path, i) {
+      if (lists[i]) return null;
+      var url = new URL(path, base);
+      return fetch(url, window.AbortSignal && AbortSignal.timeout ? { signal: AbortSignal.timeout(10000) } : {}).then(function (r) {
+        if (r.status === 404) return { kinds: [], rows: [] }; // a site that has none
         if (!r.ok) throw new Error(r.status);
         return r.json();
-      }).then(prepare).then(function (ready) { loaded = true; return ready; });
-      loading.catch(function () { loading = null; }); // the next try asks again
-    }
+      }).then(function (index) {
+        index.base = new URL(index.base || '.', url).href;
+        var next = lists.slice();
+        next[i] = index;
+        ready = prepare(next.filter(Boolean));
+        lists = next;
+        redraw();
+      }).catch(function () {}); // its pages stay out, and the next opening asks again
+    })).then(function () {
+      loading = null;
+      if (complete) return;
+      complete = true;
+      redraw();
+    });
     return loading;
   }
+  function missing() { return lists.filter(Boolean).length < paths.length; }
+  function partly(text) { return complete && missing() ? (text ? text.replace(/([^.])$/, '$1.') + ' ' : '') + 'Part of the search didn\u2019t load.' : text; }
 
   function make(tag, cls, text) {
     var el = document.createElement(tag);
@@ -264,6 +328,10 @@
     var a = make('a', 'found');
     var copy = make('span', 'found-copy');
     a.href = new URL(hit.path, base).href;
+    if ('newtab' in script.dataset && a.origin !== location.origin) {
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+    }
     copy.appendChild(marked(make('strong'), hit.title, query));
     if (hit.note) copy.appendChild(marked(make('small'), hit.note, query));
     a.appendChild(copy);
@@ -282,7 +350,7 @@
   }
 
   // Kept after the #, which browsers never send.
-  function resultsUrl(query) { return new URL('search/' + (query ? '#q=' + encodeURIComponent(query) : ''), base).href; }
+  function resultsUrl(query) { return results.href + (query ? '#q=' + encodeURIComponent(query) : ''); }
   function countText(n) { return n === 1 ? '1 result' : n.toLocaleString('en-US') + ' results'; }
   var FAILED = 'The search didn\u2019t load. Check your connection and try again.';
 
@@ -313,59 +381,62 @@
     }
     function draw() {
       var query = input.value.trim();
-      if (!loaded) status.textContent = 'Loading\u2026';
-      load().then(function (ready) {
-        if (query !== input.value.trim()) return; // typed on while the index loaded
-        var found = find(ready, query);
-        var groups = new Map();
-        found.hits.forEach(function (h) { var g = ready.kinds[h.kind][2]; groups.set(g, (groups.get(g) || 0) + 1); });
-        if (group && !groups.has(group)) group = '';
-        var hits = group ? found.hits.filter(function (h) { return ready.kinds[h.kind][2] === group; }) : found.hits;
+      // The page waits for every list: its counts, filters and address are for all of them.
+      if (!complete || !ready) { status.textContent = complete ? FAILED : 'Loading\u2026'; return; }
+      var found = find(ready, query);
+      var groups = new Map();
+      found.hits.forEach(function (h) { var g = ready.kinds[h.kind][2]; groups.set(g, (groups.get(g) || 0) + 1); });
+      if (group && !groups.has(group)) group = '';
+      var hits = group ? found.hits.filter(function (h) { return ready.kinds[h.kind][2] === group; }) : found.hits;
 
-        list.textContent = '';
-        hits.slice(0, shown).forEach(function (h) { list.appendChild(resultRow(ready, h, found.instead || query)); });
-        more.hidden = hits.length <= shown;
-        more.firstElementChild.textContent = 'Show ' + Math.min(STEP, hits.length - shown) + ' more';
-        status.textContent = !query ? 'Type something to search.'
-          : !hits.length ? nothing(query)
-          : (found.instead ? 'Nothing matches \u201c' + query + '\u201d. Showing ' + countText(hits.length) + ' for \u201c' + found.instead + '\u201d.' : countText(hits.length));
+      list.textContent = '';
+      hits.slice(0, shown).forEach(function (h) { list.appendChild(resultRow(ready, h, found.instead || query)); });
+      more.hidden = hits.length <= shown;
+      more.firstElementChild.textContent = 'Show ' + Math.min(STEP, hits.length - shown) + ' more';
+      status.textContent = partly(!query ? 'Type something to search.'
+        : !hits.length ? nothing(query)
+        : (found.instead ? 'Nothing matches \u201c' + query + '\u201d. Showing ' + countText(hits.length) + ' for \u201c' + found.instead + '\u201d.' : countText(hits.length)));
 
-        pills.textContent = '';
-        pills.hidden = groups.size < 2;
-        if (groups.size > 1) {
-          [['', 'All', found.hits.length]].concat(Array.from(groups, function (g) { return [g[0], g[0], g[1]]; })).forEach(function (g) {
-            var b = make('button', 'filter-pill', g[1] + ' (' + g[2].toLocaleString('en-US') + ')');
-            b.type = 'button';
-            b.setAttribute('aria-pressed', String(g[0] === group));
-            b.addEventListener('click', function () {
-              group = g[0];
-              shown = STEP;
-              draw().then(function () { var on = pills.querySelector('[aria-pressed="true"]'); if (on) on.focus(); });
-            });
-            pills.appendChild(b);
+      pills.textContent = '';
+      pills.hidden = groups.size < 2;
+      if (groups.size > 1) {
+        [['', 'All', found.hits.length]].concat(Array.from(groups, function (g) { return [g[0], g[0], g[1]]; })).forEach(function (g) {
+          var b = make('button', 'filter-pill', g[1] + ' (' + g[2].toLocaleString('en-US') + ')');
+          b.type = 'button';
+          b.setAttribute('aria-pressed', String(g[0] === group));
+          b.addEventListener('click', function () {
+            group = g[0];
+            shown = STEP;
+            draw();
+            var on = pills.querySelector('[aria-pressed="true"]');
+            if (on) on.focus();
           });
-        }
-        var p = new URLSearchParams();
-        if (query) p.set('q', query);
-        if (group) p.set('in', group);
-        history.replaceState(history.state, '', location.pathname + (p.toString() ? '#' + p : ''));
-      }).catch(function () { status.textContent = FAILED; });
-      return loading || Promise.resolve();
+          pills.appendChild(b);
+        });
+      }
+      var p = new URLSearchParams();
+      if (query) p.set('q', query);
+      if (group) p.set('in', group);
+      history.replaceState(history.state, '', location.pathname + (p.toString() ? '#' + p : ''));
     }
     input.addEventListener('input', function () {
       clearTimeout(timer);
-      timer = setTimeout(function () { group = ''; shown = STEP; draw(); }, 120);
+      timer = setTimeout(function () { group = ''; shown = STEP; if (!ready) load(); draw(); }, 120);
     });
-    pageForm.addEventListener('submit', function (event) { event.preventDefault(); clearTimeout(timer); draw(); });
+    pageForm.addEventListener('submit', function (event) { event.preventDefault(); clearTimeout(timer); load(); draw(); });
     more.addEventListener('click', function () {
       var next = shown;
       shown += STEP;
-      draw().then(function () { var a = list.children[next]; if (a) a.firstChild.focus(); });
+      draw();
+      var a = list.children[next];
+      if (a) a.firstChild.focus();
     });
     window.addEventListener('hashchange', function () { read(); draw(); });
     onShortcut(function () { input.focus(); input.select(); });
     read();
     pageForm.hidden = false;
+    redraw = draw;
+    load();
     draw();
     if (!input.value && !small.matches) input.focus();
   }
@@ -373,6 +444,8 @@
   /* ------------------------------------------------------------ bubble */
 
   var COUNT = 6;
+  var MORE = 100; // at a time, where the panel lists every result
+  var most = COUNT;
   var root = make('div', 'finder');
   var bubble = make('button', 'finder-bubble');
   var box = make('div', 'finder-box');
@@ -381,12 +454,12 @@
   var shut = make('button', 'finder-close');
   var panel = make('div', 'finder-panel');
   var heading = make('p', 'finder-head');
-  var results = make('ul', 'finder-list');
-  var all = make('a', 'finder-all');
+  var list = make('ul', 'finder-list');
+  var all = make(results ? 'a' : 'button', 'finder-all');
   var live = make('p', 'sr-only');
 
   bubble.type = 'button';
-  bubble.setAttribute('aria-label', 'Search VISI Research');
+  bubble.setAttribute('aria-label', 'Search VISI');
   bubble.setAttribute('aria-expanded', 'false');
   bubble.setAttribute('aria-controls', 'finder-box');
   bubble.setAttribute('aria-keyshortcuts', 'Control+K Meta+K');
@@ -396,16 +469,16 @@
   box.hidden = true;
   box.tabIndex = -1; // a click on plain text keeps the focus here, and Escape and the arrows with it
   box.setAttribute('role', 'search');
-  box.setAttribute('aria-label', 'VISI Research');
+  box.setAttribute('aria-label', 'VISI');
   field.type = 'search';
   field.name = 'q';
-  field.placeholder = 'Search VISI Research';
+  field.placeholder = 'Search VISI';
   field.autocomplete = 'off';
   field.maxLength = 200;
   field.spellcheck = false;
   field.enterKeyHint = 'search';
   field.setAttribute('autocapitalize', 'none');
-  field.setAttribute('aria-label', 'Search VISI Research');
+  field.setAttribute('aria-label', 'Search VISI');
   shut.type = 'button';
   shut.setAttribute('aria-label', 'Close search');
   shut.appendChild(icon('close', 18));
@@ -414,29 +487,38 @@
   bar.appendChild(shut);
   live.setAttribute('role', 'status');
   panel.hidden = true;
-  [heading, results, all].forEach(function (el) { panel.appendChild(el); });
+  if (!results) all.type = 'button';
+  [heading, list, all].forEach(function (el) { panel.appendChild(el); });
   [bar, panel, live].forEach(function (el) { box.appendChild(el); });
   root.appendChild(bubble);
   root.appendChild(box);
   document.body.appendChild(root);
+  if (script.dataset.css) {
+    var css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = new URL(script.dataset.css, base).href;
+    css.onload = function () { root.hidden = false; };
+    root.hidden = true;
+    document.head.appendChild(css);
+  }
 
   /* motion: GSAP when it has loaded and the reader hasn't asked for less */
   var tl = null;
   var asked = false;
   function loadMotion() {
-    if (asked || window.gsap || calm.matches) return;
+    if (asked || window.gsap || calm()) return;
     asked = true;
     var s = document.createElement('script');
     s.src = new URL(script.dataset.gsap, base).href;
     s.async = true;
     document.head.appendChild(s);
   }
-  function motion() { return calm.matches ? null : window.gsap || null; }
+  function motion() { return calm() ? null : window.gsap || null; }
   function settle() {
     if (!window.gsap) return;
     if (tl) tl.kill();
     tl = null;
-    var moved = [bar, panel, field, shut].concat(Array.prototype.slice.call(results.children));
+    var moved = [bar, panel, field, shut].concat(Array.prototype.slice.call(list.children));
     window.gsap.killTweensOf(moved);
     window.gsap.set(moved, { clearProps: 'all' });
   }
@@ -451,6 +533,7 @@
   var cameFrom = null; // what had the focus before the shortcut
   function open() {
     if (isOpen) { field.focus(); return; }
+    if (root.hidden) return;
     var menu = document.querySelector('details.menu');
     if (menu) menu.open = false;
     isOpen = true;
@@ -471,11 +554,13 @@
       tl.from(bar, { x: from.x, y: from.y, width: from.width, height: from.height, backgroundColor: from.backgroundColor, duration: 0.42, ease: 'power3.out' }, 0)
         .from([field, shut], { opacity: 0, duration: 0.2 }, 0.16);
     }
+    most = COUNT;
+    load();
     suggestions();
   }
   function close(back) {
     if (!isOpen) return;
-    isOpen = false;
+    isOpen = enter = false;
     settle();
     bubble.setAttribute('aria-expanded', 'false');
     document.documentElement.classList.remove('finder-lock');
@@ -503,61 +588,71 @@
     root.style.setProperty('--finder-room', Math.round(v ? v.height : window.innerHeight) + 'px');
   }
 
-  var asking = 0;
-  function suggestions() {
+  var slow;
+  var enter = false; // pressed, and the first result isn't sure yet (where there is no results page)
+  function suggestions(late) {
+    if (!isOpen) return;
+    clearTimeout(slow);
     var query = field.value.trim();
-    var mine = ++asking;
-    if (!loaded) {
-      setTimeout(function () {
-        if (loaded || mine !== asking || !isOpen) return;
-        heading.textContent = live.textContent = 'Loading\u2026';
-        heading.hidden = false;
-        results.hidden = all.hidden = true;
-        appear([]);
-      }, 200);
-    }
-    load().then(function (ready) {
-      if (mine !== asking || !isOpen) return;
-      var found = query ? find(ready, query) : null;
-      var first = found ? suggest(found.hits, COUNT) : ready.start.map(function (i) { return ready.rows[i]; });
-      var had = Array.prototype.map.call(results.querySelectorAll('a'), function (a) { return a.href; });
-      results.textContent = '';
-      first.forEach(function (h) { results.appendChild(resultRow(ready, h, (found && found.instead) || query)); });
-      results.hidden = !first.length;
-      heading.textContent = !query ? 'Good places to start'
-        : !first.length ? nothing(query)
-        : found.instead ? 'Nothing matches \u201c' + query + '\u201d. Showing \u201c' + found.instead + '\u201d.' : '';
-      heading.hidden = !heading.textContent;
-      all.hidden = !found || found.hits.length <= first.length;
-      all.href = resultsUrl(query);
-      all.textContent = found ? 'See all ' + countText(found.hits.length) : '';
-      live.textContent = !found ? '' : first.length ? (found.instead ? heading.textContent + ' ' : '') + countText(found.hits.length) : heading.textContent;
-      appear(had);
-    }).catch(function () {
-      if (mine !== asking) return;
-      results.textContent = '';
-      results.hidden = all.hidden = true;
-      heading.textContent = live.textContent = FAILED;
+    var found = ready && query ? find(ready, query) : null;
+    if (!complete && (!ready || (query ? found.instead || !found.hits.length : !lists[0]))) {
+      // Too early to say. Only a wait that is long enough to notice gets a word.
+      if (late !== true) { slow = setTimeout(suggestions, 200, true); return; }
+      heading.textContent = live.textContent = 'Loading\u2026';
       heading.hidden = false;
+      if (panel.contains(document.activeElement)) field.focus({ preventScroll: true });
+      list.hidden = all.hidden = true;
       appear([]);
-    });
+      return;
+    }
+    var hits = found ? found.hits : [];
+    var first = !ready ? [] : !found ? ready.start : most === COUNT ? suggest(hits, COUNT) : hits.slice(0, most);
+    var had = Array.prototype.map.call(list.querySelectorAll('a'), function (a) { return a.href; });
+    var focused = list.contains(document.activeElement) ? document.activeElement.href : null;
+    list.textContent = '';
+    first.forEach(function (h) { list.appendChild(resultRow(ready, h, (found && found.instead) || query)); });
+    list.hidden = !first.length;
+    heading.textContent = !ready ? FAILED : partly(!query ? 'Good places to start'
+      : !first.length ? nothing(query)
+      : found.instead ? 'Nothing matches \u201c' + query + '\u201d. Showing \u201c' + found.instead + '\u201d.' : '');
+    heading.hidden = !heading.textContent;
+    all.hidden = hits.length <= first.length;
+    if (results) all.href = resultsUrl(query);
+    all.textContent = most === COUNT ? 'See all ' + countText(hits.length) : 'Show ' + Math.min(MORE, hits.length - most) + ' more';
+    live.textContent = !query && ready ? '' : first.length ? (heading.textContent ? heading.textContent + ' ' : '') + countText(hits.length) : heading.textContent;
+    if (focused) (Array.prototype.find.call(list.querySelectorAll('a'), function (a) { return a.href === focused; }) || field).focus({ preventScroll: true });
+    appear(had);
+    if (enter && (lists[0] || complete)) {
+      enter = false;
+      if (first.length) list.querySelector('a').click();
+    }
   }
+  redraw = suggestions;
   // The panel slides out the first time; after that only rows that weren't there before fade in.
   function appear(had) {
     var g = motion();
     var opened = panel.hidden;
     panel.hidden = false;
     if (!g) return;
-    var fresh = Array.prototype.filter.call(results.children, function (li) { return had.indexOf(li.firstChild.href) === -1; });
+    var fresh = Array.prototype.filter.call(list.children, function (li) { return had.indexOf(li.firstChild.href) === -1; });
     if (opened) g.from(panel, { opacity: 0, y: small.matches ? -10 : 10, duration: 0.28, delay: 0.14, ease: 'power2.out', clearProps: 'all' });
     if (fresh.length) g.from(fresh, { opacity: 0, y: opened ? 6 : 0, duration: 0.2, delay: opened ? 0.2 : 0, stagger: opened ? 0.035 : 0.015, ease: 'power1.out', clearProps: 'all' });
   }
 
-  bubble.addEventListener('pointerenter', function () { loadMotion(); load().catch(function () {}); });
+  bubble.addEventListener('pointerenter', function () { loadMotion(); load(); });
   bubble.addEventListener('focus', loadMotion);
   bubble.addEventListener('click', open);
   shut.addEventListener('click', function () { close(true); });
-  field.addEventListener('input', suggestions);
+  field.addEventListener('input', function () { most = COUNT; enter = false; if (!ready) load(); suggestions(); });
+  if (!results) {
+    all.addEventListener('click', function () {
+      var had = Array.prototype.map.call(list.querySelectorAll('a'), function (a) { return a.href; });
+      most = most === COUNT ? MORE : most + MORE;
+      suggestions();
+      // On to the first one that wasn't there.
+      (Array.prototype.find.call(list.querySelectorAll('a'), function (a) { return had.indexOf(a.href) === -1; }) || field).focus();
+    });
+  }
   bar.addEventListener('click', function (event) { if (!shut.contains(event.target)) field.focus(); });
   // A suggestion on this very page only scrolls: get out of its way.
   panel.addEventListener('click', function (event) {
@@ -566,11 +661,13 @@
   });
   bar.addEventListener('submit', function (event) {
     event.preventDefault();
-    if (field.value.trim()) location.href = resultsUrl(field.value.trim());
+    if (!field.value.trim()) return;
+    if (results) location.href = resultsUrl(field.value.trim());
+    else { enter = true; if (!ready) load(); suggestions(); }
   });
   box.addEventListener('keydown', function (event) {
     if (event.key === 'Escape') { event.preventDefault(); close(true); return; }
-    var links = Array.prototype.slice.call(panel.querySelectorAll('a')).filter(function (a) { return !a.closest('[hidden]'); });
+    var links = Array.prototype.slice.call(panel.querySelectorAll('a, button')).filter(function (el) { return !el.closest('[hidden]'); });
     var at = links.indexOf(document.activeElement);
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (!links.length || document.activeElement === shut) return;

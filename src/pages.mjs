@@ -1188,9 +1188,9 @@ ${intel ? thirdPartyData(intel) : ''}`)}`;
 
 /** Everything the site search finds. public/search.js fills it in; the bubble's "See all" links here. */
 export function searchPage() {
-  return html`${pageHero({ title: 'Search', blurb: 'Rules, reports, sandbox samples, threat actors, techniques and exploited vulnerabilities. What you type stays in your browser.' })}${sheet(html`<noscript><p class="empty">Searching needs JavaScript. You can browse the <a class="text-link" href="/detections/">detections</a> and the <a class="text-link" href="${REPORTS}">reports</a> without it.</p></noscript>
+  return html`${pageHero({ title: 'Search', blurb: 'VISI pages, events, posts, detection rules, reports, sandbox samples, threat actors, techniques and exploited vulnerabilities. What you type stays in your browser.' })}${sheet(html`<noscript><p class="empty">Searching needs JavaScript. You can browse the <a class="text-link" href="/detections/">detections</a> and the <a class="text-link" href="${REPORTS}">reports</a> without it.</p></noscript>
 <form class="ti-filters rule-filters" role="search" data-search-form hidden>
-<label class="ti-search"><span class="visually-hidden">Search VISI Research</span>${icon('search', 16)}<input type="search" name="q" maxlength="200" placeholder="Search, e.g. Mirai, T1566, CVE-2024-3400 or a hash" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"></label>
+<label class="ti-search"><span class="visually-hidden">Search VISI</span>${icon('search', 16)}<input type="search" name="q" maxlength="200" placeholder="Search, e.g. Mirai, T1566, CVE-2024-3400 or a hash" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"></label>
 </form>
 <div class="filters" role="group" aria-label="Kind of result" data-search-kinds hidden></div>
 <p class="meta-count" data-search-status role="status"></p>

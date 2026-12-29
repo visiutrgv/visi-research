@@ -127,7 +127,7 @@ a folder that holds a repository or any of the `--evidence`, `--history`,
 | `/lapin/` | Fuzzing lab: what VISI Lapin is, how it reports bugs, how to take part, and the fixes from fuzzing that other projects accepted | `--upstream-state`, `--fuzzing` (`fuzzing-upstream.yml`: public fixes for ordinary bugs, shown once merged), `--ti` (`_data/lapin_public.json`: totals and published findings; without it, the dated snapshot in `src/lapin.mjs`) |
 | `/baseline/`, `/replay/`, `/methodology/`, `/license/` | Benign baseline, Rerun it, Methodology, License | `--detections` |
 | `/search/` | Every match for a search, with filters by kind. The query stays after the `#`, so it is never sent; not indexed | all |
-| `/search.json`, `/vendor/gsap.min.js` | The site search's index (`src/search.mjs`) and [GSAP](https://gsap.com), which moves the search bubble; `search.js` loads the index the first time someone uses the search, and GSAP once the page is idle (not with Save-Data or reduced motion) | all |
+| `/search.json`, `/vendor/gsap.min.js` | The site search's index (`src/search.mjs`; the search also reads the main site's `/search.json`) and [GSAP](https://gsap.com), which moves the search bubble; `search.js` loads the index the first time someone uses the search, and GSAP once the page is idle (not with Save-Data or reduced motion) | all |
 | `/sitemap.xml` | Every page above (not the search page, the 404 page or the redirect stubs). Nothing points crawlers at it: a `robots.txt` only counts at the host root, which is the main site, so submit `https://visiutrgv.org/research/sitemap.xml` in Search Console or add a `Sitemap:` line to the main site's `robots.txt` | |
 
 The two middle sections used to be `/threat-intelligence/` ("Threat Intelligence") and
@@ -158,7 +158,7 @@ Open Graph URLs are `https://visiutrgv.org/research/...`.
 | `tools/history.mjs`, `tools/upstream.mjs` | Fetch CI history and upstream PR state from the GitHub API. |
 | `tools/previews.mjs` | After the build: finds every link to a GitHub pull request, issue or commit in the pages and writes `github.json`, which the preview cards read. |
 | `tools/serve.mjs` | A local static server for looking at `dist/`. |
-| `public/` | Copied as is: `site.css` (the dark stylesheet), `site.js` (copy buttons, post filters, archive and detection search, the sign-up), `search.js` (the search bubble on every page and the results page), the Plus Jakarta Sans font, favicon and logo. |
+| `public/` | Copied as is: `site.css` (the dark stylesheet), `site.js` (copy buttons, post filters, archive and detection search, the sign-up), `search.js` and `search.css` (the search bubble on every page and the results page; the main site loads both from here, and the Hub has copies: `portal/public/` in visi-dashboard), the Plus Jakarta Sans font, favicon and logo. |
 | `proxy/worker.js`, `proxy/wrangler.toml` | The Cloudflare Worker (not deployed yet, see "Going live") that serves the GitHub Pages build at visiutrgv.org/research/ and redirects research.visiutrgv.org there. |
 | `test/` | `node --test` suites and fixtures, including a hostile rule tree. |
 

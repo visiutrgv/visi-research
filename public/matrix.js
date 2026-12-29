@@ -206,9 +206,9 @@
     setTimeout(end, 400); // a tab in the background may not finish the animation
   };
   button.addEventListener('click', function () { if (dialog.open) collapse(); else expand(); });
-  // Escape closes an open menu first (site.js block 11), then the view.
+  // Escape closes an open menu (site.js block 11) or list first, then the view.
   dialog.addEventListener('keydown', function (event) {
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || event.target.tagName === 'OPTION') return;
     event.preventDefault();
     if (!$('details.more-menu[open]', dialog)) collapse();
   });

@@ -352,7 +352,7 @@ ${noindex ? '<meta name="robots" content="noindex">\n' : ''}${url ? `<link rel="
 <link rel="alternate" type="application/rss+xml" title="VISI threat intelligence" href="${FEED}">
 <link rel="preload" href="/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${esc(assets.css)}">
-</head>
+${assets.search ? `<link rel="stylesheet" href="${esc(assets.search.css)}">\n` : ''}</head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
@@ -404,7 +404,7 @@ ${subscribeForm({ compact: true })}
 </footer>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <script src="${esc(assets.js)}" defer></script>
-${assets.search ? `<script src="${esc(assets.search.js)}" data-index="${esc(assets.search.index)}" data-gsap="${esc(assets.search.gsap)}" defer></script>\n` : ''}${extraJs.map((name) => assets.extra?.[name]).filter(Boolean).map((src) => `<script src="${esc(src)}" defer></script>\n`).join('')}</body>
+${assets.search ? `<script src="${esc(assets.search.js)}" data-index="${esc(assets.search.index)}" data-gsap="${esc(assets.search.gsap)}" data-results="search/" defer></script>\n` : ''}${extraJs.map((name) => assets.extra?.[name]).filter(Boolean).map((src) => `<script src="${esc(src)}" defer></script>\n`).join('')}</body>
 </html>
 `;
 }

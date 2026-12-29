@@ -17,7 +17,7 @@ const FIX = join(HERE, 'fixtures');
 function matcher() {
   const window = {};
 
-  vm.runInNewContext(readFileSync(join(HERE, '..', 'public', 'search.js'), 'utf8'), { window, document: { currentScript: null } });
+  vm.runInNewContext(readFileSync(join(HERE, '..', 'public', 'search.js'), 'utf8'), { window, URL, document: { currentScript: null } });
 
   return window.VisiSearch;
 }
@@ -61,8 +61,9 @@ describe('search index', () => {
 
   test('every page loads the search with addresses that change with the files', () => {
     for (const page of ['index.html', 'library/actors/index.html', '404.html']) {
-      assert.match(read(page), /<script src="\/research\/search\.js\?v=[0-9a-f]{10}" data-index="search\.json\?v=[0-9a-f]{10}" data-gsap="vendor\/gsap\.min\.js\?v=[0-9a-f]{10}" defer>/);
+      assert.match(read(page), /<script src="\/research\/search\.js\?v=[0-9a-f]{10}" data-index="search\.json\?v=[0-9a-f]{10} \/search\.json" data-gsap="vendor\/gsap\.min\.js\?v=[0-9a-f]{10}" data-results="search\/" defer>/);
     }
+    assert.match(read('index.html'), /<link rel="stylesheet" href="\/research\/search\.css\?v=[0-9a-f]{10}">/);
     assert.match(read('vendor/gsap.min.js').slice(0, 400), /@license/);
   });
 
@@ -175,6 +176,29 @@ describe('matching', () => {
     for (const q of ['', '   ', '.', '<script>', '(((', '\\', '*', '[.]', null, undefined, 'a'.repeat(5000)]) assert.equal(V.find(ready, q).hits.length, 0, String(q));
   });
 
+  test('several indexes make one, each with its own addresses', () => {
+    const both = V.prepare([
+      { base: 'https://visi.test/', kinds: [['event', 'Event', 'Events'], ['page', 'Page', 'Pages']], start: [1], rows: [[0, '/events/#a', 'Phishing night', 'Dec 1', 'event'], [1, '/privacy/', 'Privacy', 'What we collect', ''], [1, 'https://wiki.visi.test/', 'Wiki', '', '']] },
+      { base: 'https://visi.test/research/', kinds, start: [0], rows: [[0, 'reports/#feeds', 'Feeds', '', 'taxii'], [0, '../privacy/', 'Privacy again', '', 'cookies'], [0, 'javascript:alert(1)', 'Trap', '', '']], cves: [['CVE-2024-3400', 'PAN-OS']] },
+    ]);
+    const top = (q) => {
+      const h = V.find(both, q).hits[0];
+
+      return h && [h.path, both.kinds[h.kind][1]];
+    };
+
+    assert.deepEqual(top('privacy'), ['https://visi.test/privacy/', 'Page']);
+    assert.deepEqual(top('phishing'), ['https://visi.test/events/#a', 'Event']);
+    assert.deepEqual(top('feeds'), ['https://visi.test/research/reports/#feeds', 'Page']);
+    assert.deepEqual(top('wiki'), ['https://wiki.visi.test/', 'Page']);
+    assert.deepEqual(top('cve-2024-3400'), ['https://visi.test/research/library/kev/?q=CVE-2024-3400', 'Exploited CVE']);
+    assert.equal(top('trap'), undefined, 'only web pages');
+    assert.deepEqual(top('cookies'), top('privacy'), 'one row for one address, found by the words of both');
+    assert.equal(both.rows.filter((r) => r.path === 'https://visi.test/privacy/').length, 1);
+    assert.equal(both.kinds.filter((k) => k[0] === 'page').length, 1);
+    assert.deepEqual(Array.from(both.start, (r) => r.title), ['Privacy'], "the first index's own suggestions");
+  });
+
   test('suggestions mix the kinds', () => {
     const hits = [1, 1, 1, 1, 1, 2].map((kind, i) => ({ kind, i }));
 
@@ -188,9 +212,9 @@ describe('the results page', () => {
   const index = { kinds: [['page', 'Page', 'Pages']], start: [0], rows: [[0, 'reports/#feeds', 'Feeds', 'RSS, STIX and CSV', 'taxii']], cves: [] };
   const load = async (reply) => {
     const calls = [];
-    const p = page(html, { url: 'https://example.test/research/search/#q=taxii', fetch: async (url) => { calls.push(String(url)); return reply; } });
+    const p = page(html, { url: 'https://example.test/research/search/#q=taxii', fetch: async (url) => { calls.push(String(url)); return typeof reply === 'function' ? reply(String(url)) : reply; } });
 
-    p.document.currentScript = { src: 'https://example.test/research/search.js?v=1', dataset: { index: 'search.json?v=2', gsap: 'vendor/gsap.min.js?v=3' } };
+    p.document.currentScript = { src: 'https://example.test/research/search.js?v=1', dataset: { index: 'search.json?v=2 /search.json', gsap: 'vendor/gsap.min.js?v=3' } };
     p.window.matchMedia = () => ({ matches: false });
     p.run(join(HERE, '..', 'public', 'search.js'));
     await flush();
@@ -199,12 +223,19 @@ describe('the results page', () => {
   };
 
   test('reads the search from after the #, and sends none of it', async () => {
-    const { p, calls } = await load({ ok: true, json: async () => index });
+    const { p, calls } = await load({ ok: true, json: async () => ({ ...index }) });
 
-    assert.equal(p.$$('[data-search-list] li').length, 1);
-    assert.equal(p.$('[data-search-status]').textContent, '1 result');
-    assert.deepEqual(calls, ['https://example.test/research/search.json?v=2']);
+    assert.equal(p.$$('[data-search-list] li').length, 2);
+    assert.equal(p.$('[data-search-status]').textContent, '2 results');
+    assert.deepEqual(calls, ['https://example.test/research/search.json?v=2', 'https://example.test/search.json']);
     assert.equal(p.location.search, '');
+  });
+
+  test('one index that does not load leaves the other', async () => {
+    const { p } = await load((url) => (url === 'https://example.test/search.json' ? { ok: false, status: 404 } : { ok: true, json: async () => ({ ...index }) }));
+
+    assert.equal(p.$('[data-search-status]').textContent, '1 result');
+    assert.equal(p.$('[data-search-list] a').href, 'https://example.test/research/reports/#feeds');
   });
 
   test('says so when the index does not load', async () => {
