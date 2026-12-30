@@ -341,7 +341,7 @@ export function posts(site, ti) {
       title: w.title,
       desc: w.summary,
       date: w.date,
-      meta: [w.indicators !== null ? { icon: 'grid', text: `${num(w.indicators)} indicators` } : null, w.author ? { icon: 'person', text: html`Prepared by ${person(w.author)}` } : null],
+      meta: [w.indicators !== null ? { icon: 'fingerprint', text: `${num(w.indicators)} indicators` } : null, w.author ? { icon: 'person', text: html`Prepared by ${person(w.author)}` } : null],
       downloads: weeklyDownloads(w),
       search: `${w.title} ${w.summary} weekly threat report`,
     });
@@ -367,7 +367,7 @@ export function posts(site, ti) {
       title: d.title,
       desc: d.summary,
       date: d.date,
-      meta: [d.indicators !== null ? { icon: 'grid', text: `${num(d.indicators)} indicators` } : null, d.author ? { icon: 'person', text: html`Prepared by ${person(d.author)}` } : null],
+      meta: [d.indicators !== null ? { icon: 'fingerprint', text: `${num(d.indicators)} indicators` } : null, d.author ? { icon: 'person', text: html`Prepared by ${person(d.author)}` } : null],
       downloads: digestDownloads(d),
       search: `${d.title} ${d.summary} daily ioc digest`,
     });
@@ -1259,14 +1259,14 @@ export const archiveSummary = (text) =>
   text.replace(/^Sources reported .+? Central on [A-Z][a-z]+\.? \d{1,2}\b[^.]*\.\s+(?:Each counts once:[^.]*\.\s+)?(?=\S)/, '');
 
 function digestCard(d, size = 'sm', archive = false, score = null) {
-  const p = { kind: 'digest', seed: d.date, href: digestHref(d), title: d.title, desc: '', date: d.date, meta: [d.indicators !== null ? { icon: 'grid', text: `${num(d.indicators)} indicators` } : null, d.author ? { icon: 'person', text: html`Prepared by ${person(d.author)}` } : null] };
+  const p = { kind: 'digest', seed: d.date, href: digestHref(d), title: d.title, desc: '', date: d.date, meta: [d.indicators !== null ? { icon: 'fingerprint', text: `${num(d.indicators)} indicators` } : null, d.author ? { icon: 'person', text: html`Prepared by ${person(d.author)}` } : null] };
   const extra = html`${d.summary ? html`<p class="hcard-desc">${archive ? archiveSummary(d.summary) : d.summary}</p>` : ''}${score ? methodLine(digestMethod(score, d)) : ''}${digestDownloads(d)}`;
 
   return hcard(p, { size, extra, attrs: !archive ? '' : archiveAttrs('digest', d.date, `${d.title} ${d.summary} ${d.author} daily ioc digest`) });
 }
 
 function weeklyCard(w, size = 'sm', archive = false, score = null) {
-  const p = { kind: 'weekly', seed: w.date, href: weeklyHref(w), title: w.title, desc: '', date: w.date, meta: [w.indicators !== null ? { icon: 'grid', text: `${num(w.indicators)} indicators` } : null, w.author ? { icon: 'person', text: html`Prepared by ${person(w.author)}` } : null] };
+  const p = { kind: 'weekly', seed: w.date, href: weeklyHref(w), title: w.title, desc: '', date: w.date, meta: [w.indicators !== null ? { icon: 'fingerprint', text: `${num(w.indicators)} indicators` } : null, w.author ? { icon: 'person', text: html`Prepared by ${person(w.author)}` } : null] };
   const note = score ? weeklyNote(score, w.date) : null;
   const extra = html`${w.summary ? html`<p class="hcard-desc">${archive ? archiveSummary(w.summary) : w.summary}</p>` : ''}${note ? html`<p class="method-note"><strong>Note:</strong> ${note.note}</p>` : ''}${weeklyDownloads(w)}`;
 
@@ -1483,7 +1483,7 @@ ${fileGroup(null, "The week's indicators", 'Every indicator of the week in one Z
 
   return html`${articleHero({
     trail: [[REPORTS, REPORTS_LABEL], [isDigest ? `${REPORTS}#archive` : `${REPORTS}#weekly-reports`, isDigest ? 'Daily digests' : 'Weekly reports'], [null, day(item.date) || item.date]],
-    meta: [{ label: KIND[isDigest ? 'digest' : 'weekly'].label, hue: KIND[isDigest ? 'digest' : 'weekly'].hue }, { label: 'TLP:CLEAR', tone: 'off' }, item.indicators !== null ? { icon: 'grid', text: `${num(item.indicators)} indicators` } : null, item.author ? { icon: 'person', text: html`Prepared by ${person(item.author)}` } : null, { icon: 'calendar', text: day(item.date) }],
+    meta: [{ label: KIND[isDigest ? 'digest' : 'weekly'].label, hue: KIND[isDigest ? 'digest' : 'weekly'].hue }, { label: 'TLP:CLEAR', tone: 'off' }, item.indicators !== null ? { icon: 'fingerprint', text: `${num(item.indicators)} indicators` } : null, item.author ? { icon: 'person', text: html`Prepared by ${person(item.author)}` } : null, { icon: 'calendar', text: day(item.date) }],
     title: item.title,
     after: item.pdf ? html`<div class="btn-row"><a class="btn btn-white" href="${item.pdf}"><span class="btn-label">Open the PDF report</span>${icon('file', 14)}</a><a class="btn btn-ghost" href="${subscribeHref(isDigest ? 'daily' : 'weekly')}"><span class="btn-label">Get it by email</span>${icon('mail', 14)}</a></div>` : null,
     media: actions.length ? actionsBox(actions) : downloads,
