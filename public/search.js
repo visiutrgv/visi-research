@@ -612,7 +612,7 @@
     list.textContent = '';
     first.forEach(function (h) { list.appendChild(resultRow(ready, h, (found && found.instead) || query)); });
     list.hidden = !first.length;
-    heading.textContent = !ready ? FAILED : partly(!query ? 'Good places to start'
+    heading.textContent = !ready ? FAILED : partly(!query ? 'Start here'
       : !first.length ? nothing(query)
       : found.instead ? 'Nothing matches \u201c' + query + '\u201d. Showing \u201c' + found.instead + '\u201d.' : '');
     heading.hidden = !heading.textContent;

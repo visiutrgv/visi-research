@@ -84,19 +84,19 @@ function ourRules(x, ctx) {
 
   return html`${fired.length ? html`${table(['Rule', 'Matches', 'Your feedback'], fired.map((r) => [wrap(link(r.name, r.title)), plural(r.matches, 'event'), feedbackLinks(r.name, { compact: true })]), { cards: true })}
 <p class="note">Run over this sample’s own telemetry. ${FEEDBACK_NOTE}</p>` : html`<p class="muted">None of our published rules is recorded as firing on this sample.</p>`}
-${related.length ? html`<h3 class="sub-head">Rules for the same techniques</h3><p>These cover a technique this sample used. They have not been shown to fire on it.</p><ul class="chip-list">${related.map(({ r, ids }) => html`<li>${link(r.slug, r.rule.title)} <span class="muted">${ids.join(', ')}</span></li>`)}</ul>` : ''}`;
+${related.length ? html`<h3 class="sub-head">Related rules</h3><p>These cover a technique this sample used. They have not been shown to fire on it.</p><ul class="chip-list">${related.map(({ r, ids }) => html`<li>${link(r.slug, r.rule.title)} <span class="muted">${ids.join(', ')}</span></li>`)}</ul>` : ''}`;
 }
 
 function detectionTab(x, ctx) {
   const score = x.malscore !== null ? `Score ${x.malscore} of 10 from what it did in the lab` : 'The run recorded no score';
   const signatures = [...x.signatures].sort((a, b) => (b.severity ?? 0) - (a.severity ?? 0));
 
-  return html`${block('rules', 'Our rules on this sample', ourRules(x, ctx))}
+  return html`${block('rules', 'Our rules', ourRules(x, ctx))}
 ${block('verdicts', 'Verdicts', table(['Source', 'Verdict', 'Why'], [
     ['MalwareBazaar', html`<span class="pill" data-tone="bad">malicious</span>`, wrap(html`Lists it as malware. <a class="text-link" href="${x.bazaarUrl}">See the listing</a>`)],
     ['Our sandbox', ownPill(x), wrap(x.assessment ? html`${x.assessment.why}${x.assessment.reasons.length ? html`<ul>${x.assessment.reasons.map((r) => html`<li>${r}</li>`)}</ul>` : ''}` : score)],
   ]))}${x.assessment ? html`<p class="note">Our verdict comes from this run and the file alone. MalwareBazaar’s listing is not part of it.${x.malscore !== null ? ` CAPE’s own score was ${x.malscore} of 10.` : ''}</p>` : ''}
-${block('signatures', 'Signatures', signatures.length ? table(['Severity', 'What the sandbox saw', 'Signature'], signatures.map((g) => [severity(g.severity), wrap(g.description || g.name), wrap(html`<code>${g.name}</code>`)]), { cards: true }) : '', signatures.length)}`;
+${block('signatures', 'Signatures', signatures.length ? table(['Severity', 'Description', 'Signature'], signatures.map((g) => [severity(g.severity), wrap(g.description || g.name), wrap(html`<code>${g.name}</code>`)]), { cards: true }) : '', signatures.length)}`;
 }
 
 /* -------------------------------------------------------------- details */
@@ -118,7 +118,7 @@ function detailsTab(x) {
     ['telfhash', hash('telfhash', d.telfhash, 'telfhash')],
     ['imphash', hash('imphash', d.imphash, 'imphash')],
   ]))}
-${block('file', 'The file', facts([
+${block('file', 'File', facts([
     ['File type', x.fileType],
     ['Magic', d.type],
     ['Size', size(x.size)],
@@ -144,7 +144,7 @@ ${block('file', 'The file', facts([
 ${block('version', 'Version details', facts(Object.entries(VERSION_LABELS).map(([k, label]) => [label, d.version[k] ?? null])))}</div>
 ${block('sections', 'Sections', d.sections.length ? html`${table(['Name', 'Size', 'In memory', 'Entropy', 'Access'], d.sections.map((s) => [wrap(html`<code>${s.name}</code>`), num(s.size), num(s.virtualSize), html`${s.entropy === null ? '' : s.entropy.toFixed(2)}${s.entropy >= 7.2 ? html` <span class="muted">may be packed, encrypted or compressed</span>` : ''}`, html`<code>${s.flags}</code>`]))}${d.sectionsTotal > d.sections.length ? html`<p class="note">The first ${num(d.sections.length)} are shown.</p>` : ''}` : '', d.sectionsTotal)}
 ${block('imports', 'Imports', d.imports.length ? html`${d.imports.map((i) => html`<details class="fold"><summary><code>${i.library || 'No library named'}</code> <span class="muted">${plural(i.count ?? i.names.length, 'function')}</span></summary>${i.names.length ? html`<p class="wrap mono">${i.names.join(', ')}</p>` : ''}${(i.count ?? 0) > i.names.length ? html`<p class="note">${i.names.length ? `The first ${num(i.names.length)} are shown.` : 'The names are not kept: the file imports a lot.'}</p>` : ''}</details>`)}` : '', d.importsTotal)}
-${block('libraries', 'Libraries it needs', d.libraries.length ? codeList(d.libraries) : '', d.libraries.length)}`;
+${block('libraries', 'Libraries', d.libraries.length ? codeList(d.libraries) : '', d.libraries.length)}`;
 }
 
 /* ------------------------------------------------------------ relations */
@@ -201,8 +201,8 @@ function relatedSamples(samples, x) {
 
   if (!operator.others.length && !codeOnly.length) return html`<p>No other sample here shares a control server, a key, a campaign or code with this one.</p>`;
 
-  return html`${operator.others.length ? html`<h3 class="sub-head">Likely the same operator</h3><p>These share something one operator usually keeps to itself.${links(operator.shared)}${both.length ? ` ${both.length === operator.others.length ? 'The code matches too' : 'For some, the code matches too'}${code.shared.length ? `: ${listed(code.shared)}` : ''}.` : ''}</p>${rows(operator.others)}` : ''}
-${codeOnly.length ? html`<h3 class="sub-head">Same code only</h3><p>The same program or builder, which different people may use, so this does not point to one operator.${links(code.shared)}</p>${rows(codeOnly)}` : ''}`;
+  return html`${operator.others.length ? html`<h3 class="sub-head">Operator links</h3><p>Likely the same operator: these share something one operator usually keeps to itself.${links(operator.shared)}${both.length ? ` ${both.length === operator.others.length ? 'The code matches too' : 'For some, the code matches too'}${code.shared.length ? `: ${listed(code.shared)}` : ''}.` : ''}</p>${rows(operator.others)}` : ''}
+${codeOnly.length ? html`<h3 class="sub-head">Shared code</h3><p>Only the code matches: the same program or builder, which different people may use, so this does not point to one operator.${links(code.shared)}</p>${rows(codeOnly)}` : ''}`;
 }
 
 function relationsTab(samples, x) {
@@ -276,7 +276,7 @@ ${block('dns', 'DNS lookups', codeList(net.dns.map((d) => `${d.type || 'A'} ${de
 ${activity(x, 'processes', 'processes', 'Processes', x.processes)}
 ${activity(x, 'written', 'files', 'Files written', x.files.written)}
 ${activity(x, 'deleted', 'deleted', 'Files deleted', x.files.deleted)}
-${activity(x, 'registry', 'registry', 'Registry keys written', x.registry)}
+${activity(x, 'registry', 'registry', 'Registry keys', x.registry)}
 ${activity(x, 'mutexes', 'mutexes', 'Mutexes', x.mutexes)}`;
 
   return String(body).trim() ? body : html`<section class="panel"><p class="muted">The run recorded nothing here.</p></section>`;

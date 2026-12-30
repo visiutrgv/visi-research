@@ -197,11 +197,11 @@ describe('full build from fixtures', () => {
 
   test('the category strip and menu mark the current section', () => {
     assert.ok(read(out, 'detections/index.html').includes('<a class="strip-link" aria-current="page" href="/detections/"><span class="strip-label">Detections</span>'));
-    // Baseline and Rerun it sit under How we test, with their own tabs.
+    // Baseline and Rerun it sit under Testing, with their own tabs.
     for (const [path, tab] of [['baseline/index.html', '/baseline/'], ['replay/index.html', '/replay/'], ['methodology/index.html', '/methodology/']]) {
       const page = read(out, path);
 
-      assert.ok(page.includes('<a class="strip-link" aria-current="page" href="/methodology/"><span class="strip-label">How we test</span>'), path);
+      assert.ok(page.includes('<a class="strip-link" aria-current="page" href="/methodology/"><span class="strip-label">Testing</span>'), path);
       assert.ok(page.includes(`<a class="subnav-link" aria-current="page" href="${tab}">`), path);
     }
     assert.ok(read(out, 'detections/test_rule_alpha/index.html').includes('<a class="menu-link" aria-current="page" href="/detections/">Detections</a>'));
@@ -214,7 +214,7 @@ describe('full build from fixtures', () => {
 
     assert.ok(home.includes('Threat research and detections from the Rio Grande Valley'));
     assert.ok(!/utrgv/i.test(home.replaceAll('visiutrgv', '')), 'VISI is not part of any university');
-    assert.deepEqual([...home.matchAll(/<span class="strip-label">([^<]+)<\/span>/g)].map((m) => m[1]), ['Detections', 'Reports and feeds', 'Malware sandbox', 'Fuzzing lab', 'Lookalike alerts', 'How we test']);
+    assert.deepEqual([...home.matchAll(/<span class="strip-label">([^<]+)<\/span>/g)].map((m) => m[1]), ['Detections', 'Reports', 'Malware sandbox', 'Fuzzing lab', 'Lookalike alerts', 'Testing']);
     assert.ok(home.includes('<a class="strip-link" href="/lookalikes/">'));
     assert.ok(read(out, 'reports/index.html').includes('<a class="feed" href="/lookalikes/">'));
     // Browse detections is the primary action; the digest and Subscribe sit beside it.
@@ -224,7 +224,7 @@ describe('full build from fixtures', () => {
     for (const label of ['Threat Intelligence', 'Intel', 'Weekly reports', 'Highlighted reports', 'Methodology']) {
       assert.ok(!home.includes(`<span class="strip-label">${label}</span>`), `${label} is still in the strip`);
     }
-    // Latest from VISI: one rule, one digest, one weekly report.
+    // Latest: one rule, one digest, one weekly report.
     const latest = home.slice(home.indexOf('class="latest-row"'), home.indexOf('</ul>', home.indexOf('class="latest-row"')));
 
     assert.deepEqual([...latest.matchAll(/class="latest-cell" data-kind="(\w+)"/g)].map((m) => m[1]), ['detection', 'digest', 'weekly']);
@@ -241,8 +241,8 @@ describe('full build from fixtures', () => {
     assert.ok(home.includes('href="/reports/fixture-highlight/"'));
     assert.ok(home.includes('href="/detections/test_rule_alpha/"'));
     assert.ok(home.includes('href="https://visiutrgv.org/threat-intelligence/feed.xml"'));
-    assert.ok(home.includes('Recent Posts'));
-    assert.ok(home.includes('Stay in the Loop'));
+    assert.ok(home.includes('<h2>Recent posts</h2>'));
+    assert.ok(home.includes('<h2>Email updates</h2>'));
     assert.ok(!home.includes('·'));
   });
 
@@ -268,13 +268,13 @@ describe('full build from fixtures', () => {
     assert.equal(archiveSummary('618 indicators with a score of 70 or more. Mozi led.'), '618 indicators with a score of 70 or more. Mozi led.');
   });
 
-  test('reports and feeds page carries the main site content and form', () => {
+  test('reports page carries the main site content and form', () => {
     const page = read(out, 'reports/index.html');
 
-    assert.ok(page.includes('<h1>Reports and feeds</h1>'));
-    assert.ok(page.includes('<title>Reports and feeds | VISI Research</title>'));
+    assert.ok(page.includes('<h1>Reports</h1>'));
+    assert.ok(page.includes('<title>Reports | VISI Research</title>'));
     assert.ok(!page.includes('Threat Intelligence'));
-    assert.ok(page.includes('Indicators you can act on, every morning'));
+    assert.ok(page.includes('<h2 class="statement">Daily indicators</h2>'));
     assert.ok(page.includes('<form class="nl-form nl-full" action="https://hub.visiutrgv.org/newsletter/subscribe" method="post" data-nl-form>'));
     assert.ok(page.includes('name="list" value="ioc" data-list="daily" checked'));
     assert.ok(page.includes('name="list" value="weekly" data-list="weekly" checked'));
@@ -293,7 +293,7 @@ describe('full build from fixtures', () => {
     assert.ok(page.includes('href="/reports/digests/2026-12-15/#sentinelone"'));
     const digest = read(out, 'reports/digests/2026-12-15/index.html');
 
-    assert.ok(digest.includes('<h3>SentinelOne import files</h3>'));
+    assert.ok(digest.includes('<h3>SentinelOne files</h3>'));
     assert.ok(digest.includes('Part 2 of 2'));
     assert.ok(digest.includes('PDF report'));
     assert.ok(read(out, 'reports/weekly/2026-12-14/index.html').includes('href="/reports/?list=weekly#subscribe"'));
@@ -494,7 +494,7 @@ describe('served under /research/', () => {
     const report = read(out, 'threat-intelligence/fixture-highlight/index.html');
 
     assert.ok(report.includes('<meta http-equiv="refresh" content="0; url=/research/reports/fixture-highlight/">'));
-    assert.ok(report.includes('This page moved to <a class="text-link" href="/research/reports/fixture-highlight/">Reports and feeds</a>.'));
+    assert.ok(report.includes('This page moved to <a class="text-link" href="/research/reports/fixture-highlight/">Reports</a>.'));
     assert.ok(read(out, 'threat-intelligence/index.html').includes('location.replace("/research/reports/" + location.search + location.hash)'));
     // The data files need no stub.
     assert.ok(!existsSync(join(out, 'intel', 'data')));
@@ -630,19 +630,19 @@ describe('threat intelligence loading', () => {
     assert.equal(sb.families, 3);
   });
 
-  test('Reports and feeds keeps a short pointer at #sandbox, not the whole section', () => {
+  test('Reports keeps a short pointer at #sandbox, not the whole section', () => {
     const page = String(tiPage(loadTi(join(FIX, 'ti'))));
 
     assert.match(page, /<li><a href="#sandbox">Sandbox<\/a><\/li>/);
     assert.match(page, /<section class="ti-section" id="sandbox"/);
-    assert.match(page, /From the VISI sandbox/);
+    assert.match(page, /<h2 id="sandbox-title">Sandbox<\/h2>/);
     assert.match(page, /2 samples from 2 families, in 5 runs since Dec\. 15/);
     assert.match(page, /href="\/sandbox\/">See the malware sandbox<\/a>/);
-    assert.doesNotMatch(page, /Week by week/);
+    assert.doesNotMatch(page, /Weekly totals/);
     assert.doesNotMatch(page, /attack\.mitre\.org/);
   });
 
-  test('the sandbox page: overview, latest week, week by week, families and techniques', () => {
+  test('the sandbox page: overview, latest week, weekly totals, families and techniques', () => {
     const page = String(sandboxPage(loadTi(join(FIX, 'ti')).sandbox));
 
     for (const id of ['overview', 'latest', 'weeks', 'families', 'techniques']) {
@@ -650,7 +650,8 @@ describe('threat intelligence loading', () => {
       assert.match(page, new RegExp(`<li><a href="#${id}">`), `${id} in the table of contents`);
     }
     assert.doesNotMatch(page, /contained/i);
-    assert.match(page, /The week to Dec\. 28/);
+    assert.match(page, /<h2 id="latest-title">Latest week<\/h2>/);
+    assert.match(page, /The week to Dec\. 28: /);
     assert.match(page, /AgentTesla \(2\)/);
     assert.match(page, /<tr><td>AgentTesla<\/td><td>2<\/td><td>1<\/td><\/tr>/);
     assert.match(page, /<dt>5<\/dt><dd>Runs since Dec\. 15<\/dd>/, 'the weekly file counts runs, not samples');
@@ -691,7 +692,7 @@ describe('threat intelligence loading', () => {
     }
     const other = String(pages.find((p) => p.path === `sandbox/${'e'.repeat(64)}/index.html`).body);
 
-    assert.ok(other.includes('Mutexes') && other.includes('Registry keys written'));
+    assert.ok(other.includes('Mutexes') && other.includes('>Registry keys<'));
     for (const never of ['must-never-show', 'screenshot', '"config"', '10.88.0.', 'ct-123', 'sandbox.visi.internal', '5a'.repeat(32)]) {
       assert.ok(!files.includes(never), never);
     }
@@ -1032,7 +1033,7 @@ describe('intel pages from the fixture', () => {
   test('the Sections nav: order and labels', () => {
     const labels = (page) => [...page.matchAll(/<span class="strip-label">([^<]*)<\/span>/g)].map((m) => m[1]);
     const menu = (page) => [...page.slice(page.indexOf('<div class="menu-panel">')).matchAll(/<a class="menu-link"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]).slice(0, 6);
-    const order = ['Detections', 'Reports and feeds', 'Threat library', 'Fuzzing lab', 'Lookalike alerts', 'How we test'];
+    const order = ['Detections', 'Reports', 'Threat library', 'Fuzzing lab', 'Lookalike alerts', 'Testing'];
 
     assert.deepEqual(labels(read(out, 'index.html')), order);
     assert.deepEqual(menu(read(out, 'library/kev/index.html')), order);
@@ -1045,7 +1046,7 @@ describe('intel pages from the fixture', () => {
     assert.deepEqual([...bar.matchAll(/^<(?:a|div)[^>]*>(?:<button[^>]*>)?([^<]+)/gm)].map((m) => m[1]).slice(0, 5), ['About', 'Events', 'Resources', 'Research', 'Partners']);
     assert.ok(bar.includes('<a aria-current="true" href="/">Research</a>'));
     assert.ok(read(out, 'index.html').includes('<a aria-current="page" href="/">Research</a>'));
-    assert.deepEqual([...bar.matchAll(/<strong>([^<]*)<\/strong>/g)].map((m) => m[1]), ['Blog', 'Reports and feeds', 'VISI Daily', 'VISI Wiki']);
+    assert.deepEqual([...bar.matchAll(/<strong>([^<]*)<\/strong>/g)].map((m) => m[1]), ['Blog', 'Reports', 'VISI Daily', 'VISI Wiki']);
     assert.ok(bar.includes('href="https://hub.visiutrgv.org/auth/login"><span class="btn-label">Login</span>'));
     assert.ok(bar.includes('href="https://visiutrgv.org/support/"><span class="btn-label">Contact</span>'));
     // The phone menu has them too, under this site's own sections.
@@ -1188,8 +1189,8 @@ describe('intel pages from the fixture', () => {
     assert.deepEqual(Object.keys(L), ['v', 'p', 'n', 'w']);
     assert.deepEqual([row[0], L.v[row[1]], L.p[row[2]], L.n[row[3]], row[4], row[5], row[6], row[7].map((i) => L.w[i]), ...row.slice(8)], ['CVE-2026-0001', 'Microsoft', 'Windows', 'Fixture Vulnerability', '2026-12-15', '2026-12-31', 1, ['CWE-20'], ['school-spider'], 1]);
     assert.ok(page.includes('Showing 4 of 4 entries, newest first'));
-    assert.ok(page.includes('<th scope="col">Of busiest year</th>'));
-    assert.ok(page.includes('<span class="visually-hidden">100%</span>'));
+    assert.ok(page.includes('<th scope="col">Of peak</th>'));
+    assert.ok(page.includes('<span class="visually-hidden">100% of the busiest year</span>'));
     assert.ok(!read(out, 'library/data/kev.json').includes('description'));
   });
 
@@ -1213,7 +1214,7 @@ describe('intel pages from the fixture', () => {
 
     for (const href of ['/library/actors/', '/library/countries/', '/library/attack/', '/library/kev/', '/library/query/']) assert.ok(page.includes(`<a class="btn`) && page.includes(`href="${href}"`), href);
     assert.ok(page.includes('<a class="btn btn-white" href="/library/actors/">'));
-    for (const head of ['Most targeted countries', 'Most targeted sectors', 'Most used techniques', 'Newest KEV entries', 'How to read this']) assert.ok(page.includes(head), head);
+    for (const head of ['Targeted countries', 'Targeted sectors', 'Top techniques', 'KEV additions', 'Definitions']) assert.ok(page.includes(head), head);
     assert.ok(page.includes('<a class="filter-pill" href="/library/" aria-current="page">Overview</a>'));
     assert.ok(page.includes('<a class="filter-pill" href="/library/query/">Query</a>'));
   });
@@ -1225,7 +1226,7 @@ describe('intel pages from the fixture', () => {
     assert.ok(rule.includes('<li><a class="text-link" href="/library/attack/T1059.006/">T1059.006</a>'));
     assert.ok(rule.includes('<a class="m-sub" href="https://attack.mitre.org/techniques/T1059/006/" aria-label="T1059.006 on ATT&amp;CK">On ATT&amp;CK</a></li>'));
     assert.ok(!/<\/a>, <a class="text-link" href="\/library\/attack\//.test(rule), 'no comma joins after a block link');
-    assert.ok(rule.includes('Groups known to use these techniques'));
+    assert.ok(rule.includes('<h2 class="section-head">Related actors'));
     assert.ok(rule.includes('href="/library/actors/fixture-group-g0001/"'));
     assert.ok(rule.includes(ATTACK_META.attribution));
     const spider = read(out, 'library/actors/school-spider/index.html');

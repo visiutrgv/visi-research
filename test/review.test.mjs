@@ -112,17 +112,17 @@ describe('pages', () => {
   test('rule page: scope, scenario counts and an exact pinned replay', () => {
     const page = read(out, 'detections/test_rule_alpha/index.html');
 
-    assert.ok(page.includes('Coverage and limitations'));
+    assert.ok(page.includes('id="coverage-title">Coverage</h2>'));
     assert.ok(page.includes('passes lab replay') || page.includes('fails lab replay'));
     assert.ok(page.includes('1 of 1 recorded lab emulation step caught (3 matches)'));
     assert.ok(page.includes('benign baseline (collection pending)') || page.includes('benign baseline:'));
-    assert.ok(page.includes('By lab emulation step'));
+    assert.ok(page.includes('>By step</h3>'));
     assert.ok(page.includes('>3 matches</span>'));
     assert.ok(page.includes('>no match</span>'));
     assert.ok(page.includes(`docker run --rm ${image} test test_rule_alpha`));
-    assert.ok(page.includes('Exact replay of this result'));
+    assert.ok(page.includes('>Exact replay</h3>'));
     assert.ok(page.includes(`/commit/${commit}`));
-    assert.ok(page.includes('By branch of the condition'));
+    assert.ok(page.includes('>By branch</h3>'));
     assert.ok(!page.includes('·'));
   });
 
@@ -148,7 +148,7 @@ describe('pages', () => {
     assert.match(page, /digests since Dec\. 12/);
     assert.ok(page.includes("which issues we've sent you"));
     assert.ok(!page.includes('Your address is all we keep'));
-    // Feeds and downloads (with the score) come before the archive.
+    // Feeds (with the score) come before the archive.
     assert.ok(page.indexOf('id="score"') < page.indexOf('id="archive"'));
     assert.ok(read(out, 'visi-score.json').includes('"current": "2"'));
   });
@@ -183,11 +183,11 @@ describe('pages', () => {
     assert.ok(read(out, 'license/index.html').includes('TLP covers disclosure only; copyright and the terms of the source feeds still apply.'));
     const m = read(out, 'methodology/index.html');
 
-    assert.ok(m.includes('Recording lab emulations'));
+    assert.ok(m.includes('>Lab emulations</h2>'));
     assert.ok(m.includes('CI also runs the Splunk versions in a throwaway Splunk'));
   });
 
-  test('highlighted reports live on the Reports and feeds page, not in the navigation', () => {
+  test('highlighted reports live on the Reports page, not in the navigation', () => {
     const ti2 = join(tmp, 'ti-noreports');
     const out3 = join(tmp, 'site3');
 
@@ -198,7 +198,7 @@ describe('pages', () => {
     assert.ok(!page.includes('<span class="strip-label">Highlighted reports</span>'));
     assert.ok(!page.includes('>Highlighted reports</a>'));
     assert.ok(page.includes('id="highlighted-reports"'), 'old links still land');
-    // With one, it is listed in the Reports and feeds page's own contents, not the site strip.
+    // With one, it is listed in the Reports page's own contents, not the site strip.
     build({ detections: join(FIX, 'detections'), evidence: ev, ti, out: out3 });
     assert.ok(read(out3, 'reports/index.html').includes('<a href="#highlighted-reports">Highlighted reports</a>'));
     assert.ok(!read(out3, 'index.html').includes('<span class="strip-label">Highlighted reports</span>'));

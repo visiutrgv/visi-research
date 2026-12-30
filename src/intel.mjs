@@ -745,7 +745,7 @@ export function kevStats(rows, { now = new Date(), top = 10 } = {}) {
 
 /* -------------------------------------------------------- public JSON */
 
-/** The fixed lines every intel page shows under "Sources and terms", as plain text. */
+/** The fixed lines every intel page shows under "Sources", as plain text. */
 export function sourceLines(meta) {
   return [
     meta.attack.attribution ? `${meta.attack.attribution} ATT&CK ${meta.attack.version ?? ''}.`.replace(' .', '.') : null,

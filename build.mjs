@@ -7,7 +7,7 @@
 //
 // Only --detections is required. Missing evidence, history or upstream state
 // shows on the pages as "not run yet" rather than failing the build; without
-// --ti (a checkout of dsuyu1/visi) the Reports and feeds page (/reports/) says so.
+// --ti (a checkout of dsuyu1/visi) the Reports page (/reports/) says so.
 // Without --intel (this repo's data/ folder) no Threat library pages (/library/)
 // are built and the section is left out of the navigation; likewise the Malware sandbox
 // (/sandbox/) without --ti's _data/sandbox_weekly.json or sandbox_samples.json. --geo defaults to
@@ -304,17 +304,17 @@ export function build({ detections, evidence = null, history = null, upstreamSta
       write(`library/attack/${id}/index.html`, { title: `${t.name} (${id})`, current: LIBRARY, body: techniquePage(intel, t), description: `${id} ${t.name}: the groups that use it, how, and the VISI detections that cover it.` });
       intelOut.techniquePages++;
     }
-    write('library/kev/index.html', { title: 'Known exploited vulnerabilities', current: LIBRARY, body: kevPage(intel, { now, files }), extraJs: scripts, description: "CISA's Known Exploited Vulnerabilities catalog, searchable, with the threat actors VISI evidence ties to each CVE." });
+    write('library/kev/index.html', { title: 'Exploited vulnerabilities', current: LIBRARY, body: kevPage(intel, { now, files }), extraJs: scripts, description: "CISA's Known Exploited Vulnerabilities catalog, searchable, with the threat actors VISI evidence ties to each CVE." });
     write('library/query/index.html', { title: 'Query', current: LIBRARY, body: queryPage(intel, { files }), extraJs: scripts, description: 'A small query language over the threat library data: actors, techniques, countries, sectors and KEV.' });
   }
 
   write('lapin/index.html', { title: LAPIN_LABEL, current: LAPIN, body: lapinPage(ti.lapin ?? undefined, { fixes: upstreamWork(site, ['fuzzing']) }), description: 'VISI Lapin, the fuzzing lab where VISI members test open-source software for security bugs and report what they find privately.' });
   write('baseline/index.html', { title: 'Benign baseline', current: '/methodology/', body: baselinePage(site) });
   write('replay/index.html', { title: 'Rerun it', current: '/methodology/', body: replayPage(site) });
-  write('methodology/index.html', { title: 'How we test', current: '/methodology/', body: methodologyPage(site) });
+  write('methodology/index.html', { title: 'Testing', current: '/methodology/', body: methodologyPage(site) });
   write('license/index.html', { title: 'License', current: null, body: licensePage(site, intel.loaded ? intel : null) });
   write('search/index.html', { title: 'Search', current: null, noindex: true, body: searchPage() });
-  write('404.html', { title: 'Page not found', current: null, body: notFoundPage(site) });
+  write('404.html', { title: 'Not found', current: null, body: notFoundPage(site) });
 
   // Old addresses: a stub at /threat-intelligence/... and /intel/... for every page now under
   // /reports/ and /library/. Not pages: left out of the page list and the sitemap.
