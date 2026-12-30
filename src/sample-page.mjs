@@ -316,12 +316,12 @@ export function samplePage(samples, x, ctx = {}) {
 
   return html`${articleHero({
     trail: [[SANDBOX, SANDBOX_LABEL], [null, x.sha256.slice(0, 12)]],
-    meta: [{ label: 'Sandbox report' }, { label: 'TLP:CLEAR', tone: 'off' }, { icon: 'shield', text: x.guest || x.os }, { icon: 'calendar', text: day(x.date) }],
+    meta: [{ label: 'Sandbox report' }, { label: 'TLP:CLEAR', tone: 'off' }, { icon: 'monitor', text: x.guest || x.os }, { icon: 'calendar', text: day(x.date) }],
     title: x.family || 'Unnamed family',
     after: html`<p class="sample-hash">${copyable('sample-sha256', x.sha256, 'SHA-256')}</p>
 ${tags.length || x.family ? html`<ul class="tags" aria-label="About the sample">${x.family ? html`<li><a class="label" href="${familyHref(x.family)}"><span class="visually-hidden">All samples of </span>${x.family}</a></li>` : ''}${tags.map((t) => html`<li class="label" data-tone="off">${t}</li>`)}</ul>` : ''}
 <p class="lede">Detonated ${x.runs === 1 ? 'once' : `${num(x.runs)} times`} in VISI’s sealed lab${x.engine ? ` (${x.engine})` : ''}.</p>
-<div class="btn-row"><a class="btn btn-white" href="${x.bazaarUrl}"><span class="btn-label">The sample on MalwareBazaar</span>${icon('arrow', 14)}</a><a class="btn btn-ghost" href="${SANDBOX}#samples"><span class="btn-label">All samples</span>${icon('search', 14)}</a></div>`,
+<div class="btn-row"><a class="btn btn-white" href="${x.bazaarUrl}"><span class="btn-label">The sample on MalwareBazaar</span>${icon('arrow', 14)}</a><a class="btn btn-ghost" href="${SANDBOX}#samples"><span class="btn-label">All samples</span>${icon('list', 14)}</a></div>`,
     media: html`<div class="verdict files-box"><dl class="verdict-list">
 <dt>Our verdict</dt><dd>${ownPill(x)}${x.assessment ? html` <a class="text-link m-sub" href="#verdicts">Why</a>` : ''}</dd>
 <dt>MalwareBazaar</dt><dd>lists it as malware</dd>

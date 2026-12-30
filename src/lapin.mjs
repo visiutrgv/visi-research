@@ -163,7 +163,7 @@ ${section('join', 'Take part', html`<p>Lapin is run by VISI members. You don't n
     blurb: 'VISI Lapin is our fuzzing lab. Members test open-source software for security bugs, check what they find and report it privately to the people who can fix it.',
     actions: [
       { href: '#join', label: 'Take part' },
-      { href: '#disclosure', label: 'How we report bugs', icon: 'shield', kind: 'ghost' },
+      { href: '#disclosure', label: 'How we report bugs', icon: 'bug', kind: 'ghost' },
     ],
     current: LAPIN,
   })}
