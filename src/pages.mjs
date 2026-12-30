@@ -486,9 +486,9 @@ function upstreamSection(site) {
 ${body}</div></section>`;
 }
 
-/** A VISI video. The files are on the main site: this site's proxy doesn't answer the partial downloads iPhones ask for. */
+/** A VISI video. The files are on the main site: this site's proxy doesn't answer the partial downloads iPhones ask for. Raise v when a cover changes: Cloudflare can keep the old picture for a week. */
 const video = (name, labelledby) =>
-  html`<video class="intro-video" controls playsinline preload="none" width="1920" height="1080" poster="${MAIN}/assets/video/${name}.png" src="${MAIN}/assets/video/${name}.mp4" aria-labelledby="${labelledby}"></video>`;
+  html`<video class="intro-video" controls playsinline preload="none" width="1920" height="1080" poster="${MAIN}/assets/video/${name}.png?v=2" src="${MAIN}/assets/video/${name}.mp4" aria-labelledby="${labelledby}"></video>`;
 
 export function homePage(site, ti, list) {
   const latestDigest = list.find((p) => p.kind === 'digest');
