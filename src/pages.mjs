@@ -329,7 +329,7 @@ export function posts(site, ti) {
       title: str(r.rule.title) || r.slug,
       desc: String(r.rule.description ?? '').replace(/\s+/g, ' ').trim(),
       date,
-      meta: [{ icon: 'person', text: html`<span class="owners">${people(ownersOf(r))}</span>` }, { icon: 'grid', text: status ? (status === 'pass' ? 'lab replay passing' : 'lab replay failing') : 'not run yet' }],
+      meta: [{ icon: 'person', text: html`<span class="owners">${people(ownersOf(r))}</span>` }, { icon: status === 'pass' || status === 'fail' ? status : 'clock', text: status ? (status === 'pass' ? 'lab replay passing' : 'lab replay failing') : 'not run yet' }],
       search: `${r.slug} ${str(r.rule.title)} ${ownerNames(r)} ${techniques(r.rule).map((t) => t.id).join(' ')} detection rule`,
     });
   }
@@ -1007,7 +1007,7 @@ ${panel('Your feedback', html`${feedbackLinks(r.slug)}<p class="note">${FEEDBACK
 
   return html`${articleHero({
     trail: [['/detections/', 'Detections'], [null, r.slug]],
-    meta: [{ label: KIND.detection.label, hue: KIND.detection.hue }, { label, tone: status === 'pass' ? 'ok' : status === 'fail' ? 'bad' : 'off' }, r.ai ? { label: 'AI-drafted', tone: 'off' } : null, rule.level ? { icon: 'shield', text: `${str(rule.level).replace(/^./, (c) => c.toUpperCase())} severity` } : null, { icon: 'person', text: html`<span class="owners">${people(ownersOf(r))}</span>` }, rule.date ? { icon: 'calendar', text: day(String(rule.date).replaceAll('/', '-')) || str(rule.date) } : null],
+    meta: [{ label: KIND.detection.label, hue: KIND.detection.hue }, { label, tone: status === 'pass' ? 'ok' : status === 'fail' ? 'bad' : 'off' }, r.ai ? { label: 'AI-drafted', tone: 'off' } : null, rule.level ? { icon: 'alert', text: `${str(rule.level).replace(/^./, (c) => c.toUpperCase())} severity` } : null, { icon: 'person', text: html`<span class="owners">${people(ownersOf(r))}</span>` }, rule.date ? { icon: 'calendar', text: day(String(rule.date).replaceAll('/', '-')) || str(rule.date) } : null],
     title: str(rule.title) || r.slug,
     lede: summary || null,
     after: jump,
@@ -1353,10 +1353,10 @@ export function tiPage(ti) {
 ${video('free-threat-intelligence', 'feeds-video')}
 <div class="feeds">
 <a class="feed" href="${FEED}"><span class="feed-icon" data-hue="lime">${icon('rss', 18)}</span><span><strong>RSS feed</strong><small>New digests in your feed reader as they are published.</small></span></a>
-<div class="feed"><span class="feed-icon" data-hue="blue">${icon('file', 18)}</span><span><strong>CSV, STIX 2.1 and SentinelOne</strong><small>Every indicator a digest counts, for spreadsheets, SIEM lookups and threat intelligence platforms, plus files ready for SentinelOne's IOC import. SentinelOne takes up to 1 MB per upload, so a busy day comes in numbered parts: upload each one. Linked on each digest, kept for the last 30.</small></span></div>
-<a class="feed" href="#score"><span class="feed-icon" data-hue="cyan">${icon('grid', 18)}</span><span><strong>VISI score</strong><small>Our 0 to 100 rating, in the PDF and every download: how it is worked out, and which version each digest used.</small></span></a>
-<a class="feed" href="${HUB}/feed"><span class="feed-icon" data-hue="violet">${icon('shield', 18)}</span><span><strong>Threat feed</strong><small>TAXII 2.1 and firewall blocklists: pull the indicators into your SIEM, threat intelligence platform or firewall automatically. Free with an API key.</small></span></a>
-<a class="feed" href="${LOOKALIKES}"><span class="feed-icon" data-hue="pink">${icon('mail', 18)}</span><span><strong>Lookalike domain alerts</strong><small>An email when somebody registers a domain that imitates your organization's. Free, for any organization.</small></span></a>
+<div class="feed"><span class="feed-icon" data-hue="blue">${icon('table', 18)}</span><span><strong>CSV, STIX 2.1 and SentinelOne</strong><small>Every indicator a digest counts, for spreadsheets, SIEM lookups and threat intelligence platforms, plus files ready for SentinelOne's IOC import. SentinelOne takes up to 1 MB per upload, so a busy day comes in numbered parts: upload each one. Linked on each digest, kept for the last 30.</small></span></div>
+<a class="feed" href="#score"><span class="feed-icon" data-hue="cyan">${icon('gauge', 18)}</span><span><strong>VISI score</strong><small>Our 0 to 100 rating, in the PDF and every download: how it is worked out, and which version each digest used.</small></span></a>
+<a class="feed" href="${HUB}/feed"><span class="feed-icon" data-hue="violet">${icon('plug', 18)}</span><span><strong>Threat feed</strong><small>TAXII 2.1 and firewall blocklists: pull the indicators into your SIEM, threat intelligence platform or firewall automatically. Free with an API key.</small></span></a>
+<a class="feed" href="${LOOKALIKES}"><span class="feed-icon" data-hue="pink">${icon('mask', 18)}</span><span><strong>Lookalike domain alerts</strong><small>An email when somebody registers a domain that imitates your organization's. Free, for any organization.</small></span></a>
 </div>
 </section>
 ${scoreSection(score, latest?.date)}`;
