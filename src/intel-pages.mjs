@@ -55,7 +55,7 @@ export function moreMenu(items) {
   return html`<details class="more-menu"${scriptOnly ? html` hidden` : ''}><summary class="btn btn-ghost btn-small btn-sq" aria-label="More actions" title="More actions"><span aria-hidden="true">⋯</span></summary><div class="more-panel">${links}</div></details>`;
 }
 
-/** "Sources and terms": the lines for the data a page shows, read from the data's meta files. */
+/** "Sources": the lines for the data a page shows, read from the data's meta files. */
 export function intelSources(intel, keys) {
   const m = intel.meta;
   const want = new Set([...keys, 'abusech']);
@@ -74,7 +74,7 @@ export function intelSources(intel, keys) {
     want.has('map') ? html`<li>Map: Natural Earth (public domain) via world-atlas ${intel.geoVersion ?? '2.0.2'}, ISC license. <a class="text-link" href="/license/#third-party">Notices</a></li>` : '',
   ];
 
-  return html`<section class="panel"><h2 class="section-head">Sources and terms</h2><ul class="tight refs">${lines}</ul></section>`;
+  return html`<section class="panel"><h2 class="section-head">Sources</h2><ul class="tight refs">${lines}</ul></section>`;
 }
 
 /** The ATT&CK credit under ATT&CK text. */
@@ -202,13 +202,13 @@ ${sheet(html`${statStrip([
   ])}
 ${panel('Map', intelMap(intel, { caption: html`Brighter means more. Pick a country for its actors and reports, or see the <a class="text-link" href="/library/countries/">full country table</a>.` }))}
 <div class="prose-grid">
-${panel('Most targeted countries', topTable(['Country', 'Reports', 'Actors'], topCountries.map((c) => html`<tr><th scope="row"><a class="text-link" href="${countryHref(c.iso2)}">${c.name}</a></th><td>${n0(c.reports)}</td><td>${n0(c.actors.length)}</td></tr>`), 'No targeting in VISI evidence yet.'), { aside: html`<a class="text-link" href="/library/countries/">All countries</a>` })}
-${panel('Most targeted sectors', topTable(['Sector', 'Reports', 'Actors'], topSectors.map((s) => html`<tr><th scope="row"><a class="text-link" href="${sectorHref(s.slug)}">${s.name}</a></th><td>${n0(s.reports)}</td><td>${n0(s.actors.length)}</td></tr>`), 'No sectors in VISI evidence yet.'), { aside: html`<a class="text-link" href="/library/sectors/">All sectors</a>` })}
-${panel('Most used techniques', html`${topTable(['Technique', 'ATT&CK groups'], topTech.map(({ t, g }) => html`<tr><th scope="row">${linkOr(techHref(intel, t), t.name)}<span class="m-sub">${t.id}</span></th><td>${n0(g)}</td></tr>`), 'No ATT&CK group data.')}${topTech.length ? html`<p class="note">Counts come from MITRE ATT&amp;CK's group profiles, not from VISI evidence. ${num(mapped)} of the ${num(seen)} actors in VISI evidence have an ATT&amp;CK profile.</p>` : ''}`, { aside: html`<a class="text-link" href="/library/attack/">ATT&amp;CK matrix</a>` })}
-${panel('Newest KEV entries', topTable(['CVE', 'Vendor', 'Added'], newest.map((k) => html`<tr><th scope="row">${cveLink(k.cve)}<span class="m-sub">${k.short}</span></th><td>${k.vendor}<span class="m-sub">${k.product}</span></td><td class="nowrap">${day(k.added) || dash}</td></tr>`), 'The KEV catalog is not in this build.'), { aside: html`<a class="text-link" href="/library/kev/">All KEV entries</a>` })}
+${panel('Targeted countries', topTable(['Country', 'Reports', 'Actors'], topCountries.map((c) => html`<tr><th scope="row"><a class="text-link" href="${countryHref(c.iso2)}">${c.name}</a></th><td>${n0(c.reports)}</td><td>${n0(c.actors.length)}</td></tr>`), 'No targeting in VISI evidence yet.'), { aside: html`<a class="text-link" href="/library/countries/">All countries</a>` })}
+${panel('Targeted sectors', topTable(['Sector', 'Reports', 'Actors'], topSectors.map((s) => html`<tr><th scope="row"><a class="text-link" href="${sectorHref(s.slug)}">${s.name}</a></th><td>${n0(s.reports)}</td><td>${n0(s.actors.length)}</td></tr>`), 'No sectors in VISI evidence yet.'), { aside: html`<a class="text-link" href="/library/sectors/">All sectors</a>` })}
+${panel('Top techniques', html`${topTable(['Technique', 'ATT&CK groups'], topTech.map(({ t, g }) => html`<tr><th scope="row">${linkOr(techHref(intel, t), t.name)}<span class="m-sub">${t.id}</span></th><td>${n0(g)}</td></tr>`), 'No ATT&CK group data.')}${topTech.length ? html`<p class="note">Counts come from MITRE ATT&amp;CK's group profiles, not from VISI evidence. ${num(mapped)} of the ${num(seen)} actors in VISI evidence have an ATT&amp;CK profile.</p>` : ''}`, { aside: html`<a class="text-link" href="/library/attack/">ATT&amp;CK matrix</a>` })}
+${panel('KEV additions', topTable(['CVE', 'Vendor', 'Added'], newest.map((k) => html`<tr><th scope="row">${cveLink(k.cve)}<span class="m-sub">${k.short}</span></th><td>${k.vendor}<span class="m-sub">${k.product}</span></td><td class="nowrap">${day(k.added) || dash}</td></tr>`), 'The KEV catalog is not in this build.'), { aside: html`<a class="text-link" href="/library/kev/">All KEV entries</a>` })}
 </div>
 ${panel(
-  'How to read this',
+  'Definitions',
   html`<ul class="tight">
 <li>VISI evidence is what the reports VISI analysts collect show: which actors and malware target which countries and sectors.</li>
 <li>Attributed origin comes from MISP Galaxy. It is what public sources say, not a VISI finding.</li>
@@ -329,7 +329,7 @@ ${subs.length ? html`<dt>Sub-techniques</dt><dd>${subLinks}</dd>` : ''}
 
   const main = html`<div class="rule-main">
 ${t.description ? html`<section class="panel prose"><h2 class="section-head">Description (ATT&amp;CK)</h2>${paras(t.description)}${attackCredit(intel)}</section>` : ''}
-${groups.length ? panel('Groups that use it', table(['Actor', 'How (ATT&CK)'], groupRows), { aside: plural(groups.length, 'group') }) : panel('Groups that use it', html`<p class="muted">ATT&amp;CK lists no group for this technique.</p>`)}
+${groups.length ? panel('Groups', table(['Actor', 'How (ATT&CK)'], groupRows), { aside: plural(groups.length, 'group') }) : panel('Groups', html`<p class="muted">ATT&amp;CK lists no group for this technique.</p>`)}
 ${panel(
   'VISI detections',
   rules.length
@@ -380,8 +380,8 @@ ${select('visi', 'VISI evidence', [['', 'Any evidence'], ['yes', 'Seen in VISI e
 </form>`;
 
   return html`${pageHero({
-    title: 'Known exploited vulnerabilities',
-    blurb: `CISA's catalog of vulnerabilities attackers are known to exploit${m.catalog_version ? `, version ${m.catalog_version}` : ''}${m.date_released ? ` released ${day(m.date_released)}` : ''}, with the actors VISI evidence ties to each one.`,
+    title: 'Exploited vulnerabilities',
+    blurb: `CISA's Known Exploited Vulnerabilities (KEV) catalog${m.catalog_version ? `, version ${m.catalog_version}` : ''}${m.date_released ? ` released ${day(m.date_released)}` : ''}, with the actors VISI evidence ties to each one.`,
     actions: [{ href: CISA_KEV, label: 'CISA catalog', kind: 'ghost' }],
     current: CURRENT,
   })}
@@ -393,16 +393,16 @@ ${sheet(html`${statStrip([
     [num(st.visi), 'Seen in VISI evidence'],
   ])}
 ${panel(
-  'The catalog at a glance',
+  'Summary',
   html`<div class="split-3">
-<div><h3 class="sub-head">Added per year</h3>${table(['Year', 'Count', 'Of busiest year'], st.years.map(([y, n]) => { const pct = Math.max(1, Math.round((n / maxYear) * 100)); return html`<tr><th scope="row">${y}</th><td>${n0(n)}</td><td class="bar-cell"><span class="bar" style="width:${pct}%" aria-hidden="true"></span><span class="visually-hidden">${pct}%</span></td></tr>`; }))}</div>
+<div><h3 class="sub-head">By year</h3>${table(['Year', 'Count', 'Of peak'], st.years.map(([y, n]) => { const pct = Math.max(1, Math.round((n / maxYear) * 100)); return html`<tr><th scope="row">${y}</th><td>${n0(n)}</td><td class="bar-cell"><span class="bar" style="width:${pct}%" aria-hidden="true"></span><span class="visually-hidden">${pct}% of the busiest year</span></td></tr>`; }))}</div>
 <div><h3 class="sub-head">Top vendors</h3>${table(['Vendor', 'Entries'], st.vendors.slice(0, 10).map(([v, n]) => html`<tr><th scope="row">${v}</th><td>${n0(n)}</td></tr>`))}</div>
 <div><h3 class="sub-head">Top weaknesses</h3>${table(['CWE', 'Entries'], st.cwes.map(([c, n]) => html`<tr><th scope="row">${c}</th><td>${n0(n)}</td></tr>`))}</div>
 </div>`,
 )}
 ${panel(
   'Entries',
-  html`${filters}<p class="meta-count" data-kev-count aria-live="polite">Showing ${num(Math.min(100, rows.length))} of ${num(rows.length)} ${rows.length === 1 ? 'entry' : 'entries'}, newest first</p>${table(['CVE', 'Vendor and product', 'Name', 'Added', 'Due', 'Ransomware', 'VISI evidence'], rows.slice(0, 100).map(kevRow), { body: html` data-kev-rows` })}<p class="empty" data-kev-empty hidden>Nothing matches.</p><p class="btn-row"><button type="button" class="btn btn-ghost btn-small" data-kev-more hidden><span class="btn-label">Show 100 more</span></button></p><p class="note" data-kev-note hidden>Full search needs the data file.</p>${dataFiles(files, ['kev.json', 'actors.json'])}<p class="note">VISI evidence: actors (and malware) that VISI reports tie to the CVE. Names are the catalog's, after the vendor and product.</p>`,
+  html`${filters}<p class="meta-count" data-kev-count aria-live="polite">Showing ${num(Math.min(100, rows.length))} of ${num(rows.length)} ${rows.length === 1 ? 'entry' : 'entries'}, newest first</p>${table(['CVE', 'Product', 'Name', 'Added', 'Due', 'Ransomware', 'VISI evidence'], rows.slice(0, 100).map(kevRow), { body: html` data-kev-rows` })}<p class="empty" data-kev-empty hidden>Nothing matches.</p><p class="btn-row"><button type="button" class="btn btn-ghost btn-small" data-kev-more hidden><span class="btn-label">Show 100 more</span></button></p><p class="note" data-kev-note hidden>Full search needs the data file.</p>${dataFiles(files, ['kev.json', 'actors.json'])}<p class="note">VISI evidence: actors (and malware) that VISI reports tie to the CVE. Names are the catalog's, after the vendor and product.</p>`,
   { aside: plural(rows.length, 'entry', 'entries') },
 )}
 ${pageFoot(intel, ['kev', 'attack', 'otx'])}`)}`;
@@ -453,7 +453,7 @@ ${sheet(html`<section class="panel"><div class="panel-head"><h2 class="section-h
 <div class="table-wrap" data-query-out hidden><table class="machines"><thead></thead><tbody></tbody></table></div>
 </section>
 ${panel(
-  'How to write a query',
+  'Query syntax',
   html`<p><code>table [where field op value and ...] [sort field asc|desc] [take N]</code></p>
 <ul class="tight">
 <li>Operators: <code>=</code> <code>!=</code> <code>&gt;</code> <code>&gt;=</code> <code>&lt;</code> <code>&lt;=</code>, <code>~</code> (contains, any case) and <code>has</code> (a list holds the value).</li>
@@ -587,8 +587,9 @@ ${a.sectors.length ? table(['Sector', 'Reports'], [...a.sectors].sort((x, y) => 
   const refPanel =
     ref && ((ref.victims ?? []).length || (ref.categories ?? []).length)
       ? panel(
-          'Reference targeting (MISP Galaxy, CFR)',
+          'Reference targets',
           html`<dl class="facts">${(ref.victims ?? []).length ? html`<dt>Victims</dt><dd>${ref.victims.map(String).join(', ')}</dd>` : ''}${(ref.categories ?? []).length ? html`<dt>Categories</dt><dd>${ref.categories.map(String).join(', ')}</dd>` : ''}</dl><p class="note">Reference data from MISP Galaxy, not VISI evidence.</p>`,
+          { aside: 'MISP Galaxy, CFR' },
         )
       : '';
 
@@ -597,14 +598,14 @@ ${a.sectors.length ? table(['Sector', 'Reports'], [...a.sectors].sort((x, y) => 
 
   const main = html`<div class="rule-main">
 ${a.ids?.attack && a.description ? html`<section class="panel prose"><h2 class="section-head">ATT&amp;CK description</h2>${paras(a.description)}${attackCredit(intel)}</section>` : ''}
-${panel('Targets in VISI evidence', targets)}
+${panel('Targets', targets, { aside: 'from VISI evidence' })}
 ${refPanel}
 ${byTactic.length || retired ? panel('Techniques', html`${techTable}${retired}`, { aside: plural(a.tech.resolved.length, 'technique') }) : ''}
-${malware.length ? panel('Malware linked in VISI evidence', table(['Name', 'Reports'], malware.map((m) => html`<tr><th scope="row">${m.name}</th><td>${n0(m.reports)}</td></tr>`)), { aside: plural(malware.length, 'family', 'families') }) : ''}
+${malware.length ? panel('Linked malware', table(['Name', 'Reports'], malware.map((m) => html`<tr><th scope="row">${m.name}</th><td>${n0(m.reports)}</td></tr>`)), { aside: `${plural(malware.length, 'family', 'families')} in VISI evidence` }) : ''}
 ${software.length ? panel('Software (ATT&CK)', chips(software.map((s) => html`<li>${linkOr(attackSoftware(s.id), s.name)}<span class="m-sub">${s.id}</span></li>`)), { aside: plural(software.length, 'item') }) : ''}
 ${campaigns.length ? panel('Campaigns (ATT&CK)', chips(campaigns.map((c) => html`<li>${linkOr(attackCampaign(c.id), c.name)}<span class="m-sub">${c.id}</span></li>`)), { aside: plural(campaigns.length, 'campaign') }) : ''}
 ${panel(
-  'VISI detections for these techniques',
+  'VISI detections',
   rules.length
     ? table(['Rule', 'Techniques matched', 'Match'], rules.map((r) => html`<tr><th scope="row"><a class="text-link" href="/detections/${r.slug}/">${r.title}</a></th><td>${r.techniques.join(', ')}</td><td>${r.match}</td></tr>`))
     : html`<p class="muted">No VISI detection covers these techniques yet.</p>`,
@@ -642,14 +643,14 @@ ${intelNav('countries')}
 ${sheet(html`${panel('Map', intelMap(intel, { describedBy: 'country-table', caption: html`Targeted: distinct VISI reports naming the country. Attributed origin: actors MISP Galaxy attributes to it. The <a class="text-link" href="#country-table">country table</a> below has every number.` }))}
 ${panel(
   'All countries',
-  html`${listFilter([], { placeholder: 'Search countries', label: 'Search countries' })}${listCount('country', 'countries')}${table(['Country', 'Reports', 'Actors targeting', 'Malware', 'Actors attributed here'], rows, { id: 'country-table', body: html` data-list` })}${listEmpty}`,
+  html`${listFilter([], { placeholder: 'Search countries', label: 'Search countries' })}${listCount('country', 'countries')}${table(['Country', 'Reports', 'Actors targeting', 'Malware', 'Attributed origin'], rows, { id: 'country-table', body: html` data-list` })}${listEmpty}`,
   { aside: plural(intel.countries.length, 'country', 'countries') },
 )}
 ${pageFoot(intel, ['attack', 'misp', 'otx', 'map'])}`)}`;
 }
 
 /** Actors and malware targeting a country or a sector, then their reports. */
-function targetPanels(intel, t, name) {
+function targetPanels(intel, t) {
   const malwareLink = (m) => {
     const href = attackSoftware(m.attack_id);
 
@@ -657,8 +658,8 @@ function targetPanels(intel, t, name) {
   };
   const reports = canonicalReports([...t.actors.flatMap((x) => x.reports), ...t.malware.flatMap((x) => x.reports)], intel.reportsById, { limit: 25 });
 
-  return html`${t.actors.length ? panel(`Actors seen targeting ${name}`, table(['Actor', 'Reports'], t.actors.map((x) => html`<tr><th scope="row">${actorLink(x)}</th><td>${n0(x.count)}</td></tr>`)), { aside: plural(t.actors.length, 'actor') }) : ''}
-${t.malware.length ? panel(`Malware seen targeting ${name}`, table(['Name', 'Reports'], t.malware.map((m) => html`<tr><th scope="row">${malwareLink(m)}</th><td>${n0(m.count)}</td></tr>`)), { aside: plural(t.malware.length, 'family', 'families') }) : ''}
+  return html`${t.actors.length ? panel('Threat actors', table(['Actor', 'Reports'], t.actors.map((x) => html`<tr><th scope="row">${actorLink(x)}</th><td>${n0(x.count)}</td></tr>`)), { aside: `${plural(t.actors.length, 'actor')} seen targeting ${t.name}` }) : ''}
+${t.malware.length ? panel('Malware', table(['Name', 'Reports'], t.malware.map((m) => html`<tr><th scope="row">${malwareLink(m)}</th><td>${n0(m.count)}</td></tr>`)), { aside: plural(t.malware.length, 'family', 'families') }) : ''}
 ${reports.items.length ? panel('Reports', reportList(reports), { aside: plural(reports.total, 'report') }) : ''}`;
 }
 
@@ -666,14 +667,14 @@ export function countryPage(intel, c) {
   const targeted = c.actors.length || c.malware.length;
   const rail = html`<aside class="rule-rail"><section class="panel"><div class="panel-head"><h2 class="section-head">Facts</h2>${moreMenu([{ copy: true }])}</div><dl class="facts">
 <dt>Reports</dt><dd>${n0(c.reports)}</dd>
-<dt>Actors targeting</dt><dd>${n0(c.actors.length)}</dd>
+<dt>Threat actors</dt><dd>${n0(c.actors.length)}</dd>
 <dt>Malware</dt><dd>${n0(c.malware.length)}</dd>
-<dt>Actors with this attributed origin</dt><dd>${n0(c.originActors.length)}</dd>
+<dt>Attributed origin</dt><dd>${n0(c.originActors.length)}</dd>
 </dl></section></aside>`;
 
   const main = html`<div class="rule-main">
-${targeted ? targetPanels(intel, c, c.name) : panel('Targeting', html`<p class="muted">VISI evidence has no targeting for this country yet.</p>`)}
-${c.originActors.length ? panel(`Actors with attributed origin in ${c.name}`, html`${table(['Actor', 'ATT&CK id', 'Techniques'], c.originActors.map((a) => html`<tr><th scope="row">${actorLink(a)}</th><td>${a.ids?.attack ?? dash}</td><td>${n0(a.tech.resolved.length)}</td></tr>`))}<p class="note">Attributed by MISP Galaxy, not a VISI finding.</p>`, { aside: plural(c.originActors.length, 'actor') }) : ''}
+${targeted ? targetPanels(intel, c) : panel('Targeting', html`<p class="muted">VISI evidence has no targeting for this country yet.</p>`)}
+${c.originActors.length ? panel('Attributed origin', html`${table(['Actor', 'ATT&CK id', 'Techniques'], c.originActors.map((a) => html`<tr><th scope="row">${actorLink(a)}</th><td>${a.ids?.attack ?? dash}</td><td>${n0(a.tech.resolved.length)}</td></tr>`))}<p class="note">Actors MISP Galaxy attributes to ${c.name}, not a VISI finding.</p>`, { aside: plural(c.originActors.length, 'actor') }) : ''}
 </div>`;
 
   return html`${articleHero({
@@ -711,7 +712,7 @@ ${pageFoot(intel, ['attack', 'otx'])}`)}`;
 export function sectorPage(intel, s) {
   const rail = html`<aside class="rule-rail"><section class="panel"><div class="panel-head"><h2 class="section-head">Facts</h2>${moreMenu([{ copy: true }])}</div><dl class="facts">
 <dt>Reports</dt><dd>${n0(s.reports)}</dd>
-<dt>Actors targeting</dt><dd>${n0(s.actors.length)}</dd>
+<dt>Threat actors</dt><dd>${n0(s.actors.length)}</dd>
 <dt>Malware</dt><dd>${n0(s.malware.length)}</dd>
 </dl></section></aside>`;
   const targeted = s.actors.length || s.malware.length;
@@ -723,6 +724,6 @@ export function sectorPage(intel, s) {
     media: s.photo ? heroPhoto(s.photo, s.name) : html`<div class="hero-art">${art('intel', s.slug)}</div>`,
   })}
 ${intelNav('sectors')}
-${sheet(html`<div class="rule-grid"><div class="rule-main">${targeted ? targetPanels(intel, s, s.name) : panel('Targeting', html`<p class="muted">VISI evidence has no targeting for this sector yet.</p>`)}</div>${rail}</div>
+${sheet(html`<div class="rule-grid"><div class="rule-main">${targeted ? targetPanels(intel, s) : panel('Targeting', html`<p class="muted">VISI evidence has no targeting for this sector yet.</p>`)}</div>${rail}</div>
 ${pageFoot(intel, ['attack', 'otx'])}`)}`;
 }

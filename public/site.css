@@ -227,7 +227,7 @@ main:focus { outline: none; }
 .label[data-hue] { color: var(--hue); }
 .meta-item { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 1.2; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
 
-/* ------------------------------------------------- home: latest from VISI */
+/* ------------------------------------------------- home: latest */
 .hero-compact { padding-top: 72px; }
 .hero-compact h1 { font-size: 44px; }
 .hero-compact .strip-wrap { margin-top: 40px; }
@@ -593,7 +593,7 @@ a.feed:hover .feed-icon[data-hue] { color: var(--accent-ink); background: var(--
 .foot-legal a { color: var(--text-2); text-decoration: none; }
 .foot-legal a:hover { color: var(--accent); }
 
-/* ------------------------------------------------------ section tabs, how we test */
+/* ------------------------------------------------------ section tabs, testing */
 .subnav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 40px; }
 .subnav-link { display: inline-flex; align-items: center; min-height: 38px; padding: 8px 18px; border-radius: 8px; border: 1px solid var(--line); background: var(--field); color: #fff; font-size: 14px; text-decoration: none; transition: border-color 0.15s, background 0.15s, color 0.15s; }
 .subnav-link:hover { border-color: #fff; }

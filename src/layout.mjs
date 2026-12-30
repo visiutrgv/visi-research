@@ -19,11 +19,11 @@ export const TURNSTILE_SITEKEY = '0x4AAAAAAGEpYMliJySXf9Ih';
 // They used to be /threat-intelligence/ ("Threat Intelligence") and /intel/ ("Intel");
 // the build leaves a redirect stub at every old address (see MOVED).
 export const REPORTS = '/reports/';
-export const REPORTS_LABEL = 'Reports and feeds';
+export const REPORTS_LABEL = 'Reports';
 export const LIBRARY = '/library/';
 export const LIBRARY_LABEL = 'Threat library';
 // The malware sandbox: weekly numbers and one page per detonated sample at
-// /sandbox/<sample id>/ (see src/sandbox.mjs). Until 2026-12 a section of Reports and feeds.
+// /sandbox/<sample id>/ (see src/sandbox.mjs). Until 2026-12 a section of Reports.
 export const SANDBOX = '/sandbox/';
 export const SANDBOX_LABEL = 'Malware sandbox';
 // VISI Lapin, the fuzzing lab: a page about it, not the lab itself (see src/lapin.mjs).
@@ -48,10 +48,10 @@ export const SECTIONS = [
   { href: SANDBOX, label: SANDBOX_LABEL },
   { href: LAPIN, label: LAPIN_LABEL },
   { href: LOOKALIKES, label: 'Lookalike alerts' },
-  { href: '/methodology/', label: 'How we test' },
+  { href: '/methodology/', label: 'Testing' },
 ];
 
-/** The pages under "How we test", shown as tabs at the top of each. */
+/** The pages under "Testing", shown as tabs at the top of each. */
 export const HOW_WE_TEST = [
   { href: '/methodology/', label: 'Method' },
   { href: '/baseline/', label: 'Benign baseline' },
@@ -59,7 +59,7 @@ export const HOW_WE_TEST = [
 ];
 
 // The Threat library stays out of the shared navigation until a build loads its data. (Weekly and
-// highlighted reports live under Reports and feeds, so the strip does not list them.)
+// highlighted reports live under Reports, so the strip does not list them.)
 // The sandbox likewise until a build has its weekly numbers or sample reports.
 let hasIntel = false;
 let hasSandbox = false;
@@ -75,7 +75,7 @@ export const sectionList = () => SECTIONS.filter((s) => (hasIntel || s.href !== 
 
 /**
  * The top bar's links, the same as the main site's (dsuyu1/visi jekyll/_data/navigation.yml):
- * change both together. (It still calls Reports and feeds "Threat Intelligence".) The hub keeps a third copy for the lookalike pages
+ * change both together. (It still calls Reports "Threat Intelligence".) The hub keeps a third copy for the lookalike pages
  * (visi-dashboard news/src/lookalikeframe.mjs).
  */
 export const LOGIN = `${HUB}/auth/login`;
@@ -330,7 +330,7 @@ export function subscribeForm({ compact = false } = {}) {
 </form>`;
 }
 
-/** Where every "Subscribe" link goes: the one form on the Reports and feeds page. list: 'weekly' or 'daily' to preselect it. */
+/** Where every "Subscribe" link goes: the one form on the Reports page. list: 'weekly' or 'daily' to preselect it. */
 export const subscribeHref = (list = null) => `${REPORTS}${list ? `?list=${list}` : ''}#subscribe`;
 
 /**
@@ -395,11 +395,11 @@ ${body}
 <p>VISI is a student-led cybersecurity nonprofit in Texas. VISI Research publishes the detection rules we write, the recorded lab emulations and benign activity we test them against, and the daily and weekly threat intelligence our analysts review. Everything here is free to use and share, and every result comes with the data to check it.</p>
 </div>
 <div class="foot-recent">
-<h2>Recent Posts</h2>
+<h2>Recent posts</h2>
 ${recent.length ? html`<ul>${recent.map((r) => html`<li><a href="${r.href}">${r.title}</a>${r.meta ? metaLine(r.meta) : ''}</li>`)}</ul>` : html`<p class="muted">Nothing published yet.</p>`}
 </div>
 <div class="foot-subscribe" id="stay-in-the-loop">
-<h2>Stay in the Loop</h2>
+<h2>Email updates</h2>
 <p>The daily IoC digest and the weekly threat report, by email. Free, TLP:CLEAR.</p>
 ${subscribeForm({ compact: true })}
 <p class="legal">We email you a link to confirm; nothing is sent until you click it. See our <a href="${MAIN}/privacy/">Privacy Notice</a> for how we use your address.</p>

@@ -13,8 +13,8 @@ command to rerun it yourself.
 
 VISI is an independent Texas nonprofit.
 
-The site is dark only and laid out like a threat research blog. Its sections are Detections, Threat Intelligence (daily digests, weekly and highlighted reports, each with its own page), Intel, and How we test (method, benign baseline, rerunning the tests). It has a thin top bar, a
-large hero with a category strip, a "Latest from VISI" row, a bordered grid of posts and a
+The site is dark only and laid out like a threat research blog. Its sections are Detections, Threat Intelligence (daily digests, weekly and highlighted reports, each with its own page), Intel, and Testing (method, benign baseline, rerunning the tests). It has a thin top bar, a
+large hero with a category strip, a "Latest" row, a bordered grid of posts and a
 footer with recent posts and the email sign-up. Card art is drawn by the build
 (`src/art.mjs`). Country and sector pages carry an Unsplash photo with its credit
 (`tools/data/unsplash.mjs`, with `--sectors` for sectors; `--list` names the ones without).
@@ -77,7 +77,7 @@ A failing rule still publishes, with its red result.
 
 The build never guesses. If the evidence, history or upstream state is missing,
 the pages say "not run yet", "no CI runs recorded yet" or "baseline not collected
-yet". Without `--ti` the Reports and feeds page says the data was not loaded.
+yet". Without `--ti` the Reports page says the data was not loaded.
 
 ## Build it locally
 
@@ -120,12 +120,12 @@ a folder that holds a repository or any of the `--evidence`, `--history`,
 |---|---|---|
 | `/` | Home | everything |
 | `/detections/`, `/detections/<rule>/` | Detections | `--detections`, `--evidence` |
-| `/reports/`, `/reports/<slug>/` | Reports and feeds: the daily digests, weekly reports, highlighted reports, feeds and the email sign-up (`#subscribe`, `#weekly-reports`, `#highlighted-reports`, `#feeds`, `#score`, `#archive`) | `--ti` |
+| `/reports/`, `/reports/<slug>/` | Reports: the daily digests, weekly reports, highlighted reports, feeds and the email sign-up (`#subscribe`, `#weekly-reports`, `#highlighted-reports`, `#feeds`, `#score`, `#archive`) | `--ti` |
 | `/library/` and `/library/actors/`, `countries/`, `sectors/`, `attack/`, `kev/`, `query/` | Threat library: actors, targeting, ATT&CK, KEV and the query console | `--intel` (left out, with its menu item, without it) |
 | `/library/data/*.json` | The slim JSON the library pages and their scripts read | `--intel` |
 | `/sandbox/`, `/sandbox/<sha256>/` | Malware sandbox: totals, every sample, and one report per sample with four tabs (Detection, Details, Relations, Behavior; plain sections without JavaScript) with pictures of the screen, and its `indicators.csv` and `indicators.json` | `--ti` (`_data/sandbox_weekly.json`, `_data/sandbox_samples.json`, `_data/sandbox_screens/`; the exporter is `platform/sandbox/public/` in visi-dashboard), `--detections` for the rules that fired |
 | `/lapin/` | Fuzzing lab: what VISI Lapin is, how it reports bugs, how to take part, and the fixes from fuzzing that other projects accepted | `--upstream-state`, `--fuzzing` (`fuzzing-upstream.yml`: public fixes for ordinary bugs, shown once merged), `--ti` (`_data/lapin_public.json`: totals and published findings; without it, the dated snapshot in `src/lapin.mjs`) |
-| `/baseline/`, `/replay/`, `/methodology/`, `/license/` | Benign baseline, Rerun it, Methodology, License | `--detections` |
+| `/baseline/`, `/replay/`, `/methodology/`, `/license/` | Benign baseline, Rerun it, Testing, License | `--detections` |
 | `/search/` | Every match for a search, with filters by kind. The query stays after the `#`, so it is never sent; not indexed | all |
 | `/search.json`, `/vendor/gsap.min.js` | The site search's index (`src/search.mjs`; the search also reads the main site's `/search.json`) and [GSAP](https://gsap.com), which moves the search bubble; `search.js` loads the index the first time someone uses the search, and GSAP once the page is idle (not with Save-Data or reduced motion) | all |
 | `/sitemap.xml` | Every page above (not the search page, the 404 page or the redirect stubs). Nothing points crawlers at it: a `robots.txt` only counts at the host root, which is the main site, so submit `https://visiutrgv.org/research/sitemap.xml` in Search Console or add a `Sitemap:` line to the main site's `robots.txt` | |
@@ -181,7 +181,7 @@ in this order. Until then visiutrgv.org/research/ answers 404.
    `curl -sI https://research.visiutrgv.org/detections/` is a 301 to
    `https://visiutrgv.org/research/detections/`.
 
-The email sign-up is one form, used on the Reports and feeds page and in the
+The email sign-up is one form, used on the Reports page and in the
 footer. It posts to the hub exactly as the main site's threat intelligence form
 does. Each choice shows when it arrives, and `?list=weekly` (or `?list=daily`)
 preselects one, so a weekly report can link to

@@ -177,7 +177,7 @@ describe('sandbox sample reports', () => {
       assert.ok(!existsSync(join(o, 'sandbox', 'indicators.csv')));
       assert.ok(!existsSync(join(o, 'sandbox', A)));
       assert.doesNotMatch(read(o, 'sandbox/index.html'), /id="samples"/);
-      assert.match(read(o, 'reports/index.html'), /From the VISI sandbox/);
+      assert.match(read(o, 'reports/index.html'), /<h2 id="sandbox-title">Sandbox<\/h2>/);
     });
 
     test('only the samples file: the section is built from it', () => {
@@ -318,16 +318,16 @@ describe('indicator sources, confidence and related samples', () => {
       ],
     };
     const p = page(doc);
-    const [op, code] = p.split('Same code only</h3>');
+    const [op, code] = p.split('Shared code</h3>');
 
-    assert.ok(op.includes('Likely the same operator</h3>') && op.includes(`href="/sandbox/${B}/"`));
+    assert.ok(op.includes('Operator links</h3><p>Likely the same operator: ') && op.includes(`href="/sandbox/${B}/"`));
     assert.ok(op.includes('Links across the group: the same control server and the same encryption key. The code matches too: identical program code.'));
     assert.ok(!op.split('id="related"')[1].includes(C), 'code alone never reads as the same operator');
     const codeTable = code.split('</table>')[0];
 
     assert.ok(codeTable.includes(`href="/sandbox/${C}/"`) && !codeTable.includes(`href="/sandbox/${B}/"`), 'each sample is listed once');
     assert.doesNotMatch(p, /ffffffffffff|c2\.example\.net|8\.8\.4\.4|99999999|·/, 'no unpublished sample, no shared value');
-    assert.doesNotMatch(page(doc, C), /Likely the same operator/);
+    assert.doesNotMatch(page(doc, C), /Operator links|Likely the same operator/);
   });
 });
 
@@ -377,7 +377,7 @@ describe('a report with file details, background activity and network owners', (
 
     assert.ok(d.includes('href="/detections/win_known_rule/">Known &lt;i&gt;rule&lt;/i&gt;</a></td><td>2 events</td>'));
     assert.ok(!d.includes('win_gone') && !d.includes('win_other'));
-    assert.ok(d.split('Rules for the same techniques')[1].includes('win_same_technique'));
+    assert.ok(d.split('Related rules</h3>')[1].includes('win_same_technique'));
     assert.ok(d.includes('They have not been shown to fire on it.'));
     assert.ok(d.indexOf('High one') < d.indexOf('Low one'), 'the worst signature first');
   });

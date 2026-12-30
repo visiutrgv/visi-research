@@ -84,21 +84,21 @@ const TOC = [
   ['overview', 'Overview'],
   ['findings', 'Published findings'],
   ['upstream', 'Upstream contributions'],
-  ['hours', 'Fuzzing so far'],
-  ['how', 'How it works'],
-  ['ai', 'Where AI is used'],
-  ['disclosure', 'How we report bugs'],
+  ['hours', 'Fuzzing hours'],
+  ['how', 'Steps'],
+  ['ai', 'AI use'],
+  ['disclosure', 'Bug reporting'],
   ['maintainers', 'For maintainers'],
   ['join', 'Take part'],
 ];
 
 const STEPS = [
-  ['choose', 'Choose a project', 'We look for open-source code that reads untrusted input, such as network tools, file parsers and data services. An officer approves each project.'],
-  ['target', 'Write a fuzz target', 'A small program passes generated input to the code under test. Projects use the OSS-Fuzz layout.'],
-  ['fuzz', 'Fuzz it', 'C and C++ run with sanitizers under libFuzzer, and most also under AFL++. Go runs under libFuzzer, Java under Jazzer and Python under Atheris, all on a separate machine.'],
-  ['reproduce', 'Reproduce the crash', 'Lapin reruns the input from a clean start, shrinks it, and groups crashes that look like the same bug.'],
-  ['triage', 'Triage it', 'A member checks whether the project is at fault or our own test program is, and whether an attacker could reach the bug.'],
-  ['fix', 'Test a fix', "We build the project with a proposed fix and run the crash again. That shows the fix stops that crash. Whether it is the right change is the maintainers' decision."],
+  ['choose', 'Choose', 'We look for open-source code that reads untrusted input, such as network tools, file parsers and data services. An officer approves each project.'],
+  ['target', 'Write', 'A small program, called a fuzz target, passes generated input to the code under test. Projects use the OSS-Fuzz layout.'],
+  ['fuzz', 'Fuzz', 'C and C++ run with sanitizers under libFuzzer, and most also under AFL++. Go runs under libFuzzer, Java under Jazzer and Python under Atheris, all on a separate machine.'],
+  ['reproduce', 'Reproduce', 'Lapin reruns the input from a clean start, shrinks it, and groups crashes that look like the same bug.'],
+  ['triage', 'Triage', 'A member checks whether the project is at fault or our own test program is, and whether an attacker could reach the bug.'],
+  ['fix', 'Test', "We build the project with a proposed fix and run the crash again. That shows the fix stops that crash. Whether it is the right change is the maintainers' decision."],
 ];
 
 const REPORTING = [
@@ -141,18 +141,18 @@ ${statStrip([
 <p class="note">Totals from ${day(n.since)} to ${day(n.asOf)}, ${n.live ? 'updated daily' : n.fed ? 'the last update' : 'updated by hand'}. Practice programs are left out. A test run is one input given to one target; a high count shows effort, not bugs found.</p>`)}
 ${found ? section('findings', 'Published findings', findingsTable(n.findings)) : ''}
 ${upstream ? section('upstream', 'Upstream contributions', html`<div class="upstream">${upstream}</div>`) : ''}
-${section('hours', 'Fuzzing so far', html`${dailyChart(dailyHours(n).slice(-CHART_DAYS), {
-  title: 'Hours of fuzzing a day',
+${section('hours', 'Fuzzing hours', html`${dailyChart(dailyHours(n).slice(-CHART_DAYS), {
+  title: 'Daily hours',
   caption: `Several runs go side by side, so a day can hold more than 24 hours.${n.daily.length > CHART_DAYS ? ' The last eight weeks are shown.' : ''}`,
 })}
 ${n.languages.length ? html`<h3 class="sub-head">By language</h3>
 <div class="table-wrap"><table class="machines lang-table"><thead><tr><th scope="col">Language</th><th scope="col">Projects</th><th scope="col">Targets</th><th scope="col">Hours</th></tr></thead><tbody>${n.languages.map(
   (l) => html`<tr><th scope="row">${l.name}</th><td>${num(l.projects)}</td><td>${num(l.targets)}</td><td class="bar-cell">${num(Math.round(l.hours))}<span class="bar" style="width:${Math.max(1, Math.round((l.hours / Math.max(...n.languages.map((x) => x.hours))) * 100))}%" aria-hidden="true"></span></td></tr>`,
 )}</tbody></table></div>` : ''}`)}
-${section('how', 'How it works', html`<ol class="tiles steps" role="list">${STEPS.map(([key, title, text], i) => html`<li class="tile">${stepArt(key)}<h3><span class="step-n">${i + 1}</span> ${title}</h3><p>${text}</p></li>`)}</ol>`)}
-${section('ai', 'Where AI is used', html`<p>When a member asks, an AI model (Claude) reads a crash and the project's source, then drafts a report and a possible fix. To do that, Lapin sends Anthropic, the company that runs Claude, the crash's report, up to the first 2 KB of the input that caused it (often all of it), any note the member adds, and the project and test-program source the model reads. The draft can be wrong. A person checks and edits it, and only a person sends a report.</p>
+${section('how', 'Steps', html`<ol class="tiles steps" role="list">${STEPS.map(([key, title, text], i) => html`<li class="tile">${stepArt(key)}<h3><span class="step-n">${i + 1}</span> ${title}</h3><p>${text}</p></li>`)}</ol>`)}
+${section('ai', 'AI use', html`<p>When a member asks, an AI model (Claude) reads a crash and the project's source, then drafts a report and a possible fix. To do that, Lapin sends Anthropic, the company that runs Claude, the crash's report, up to the first 2 KB of the input that caused it (often all of it), any note the member adds, and the project and test-program source the model reads. The draft can be wrong. A person checks and edits it, and only a person sends a report.</p>
 <p>A separate AI scheduler starts and stops fuzzing runs on its own, within limits we set. It also uses Claude, so project names and run statistics go to Anthropic. It never sees crashes or reports from open-source projects.</p>`)}
-${section('disclosure', 'How we report bugs', html`<ol class="timeline" role="list">${REPORTING.map(([title, text]) => html`<li><h3>${title}</h3><p>${text}</p></li>`)}</ol>
+${section('disclosure', 'Bug reporting', html`<ol class="timeline" role="list">${REPORTING.map(([title, text]) => html`<li><h3>${title}</h3><p>${text}</p></li>`)}</ol>
 <p>Until then the finding stays private. We don't name the project here or hint that a report is open. Once the advisory is public, the finding is listed ${found ? html`under <a class="text-link" href="#findings">Published findings</a>` : 'on this page'}.</p>`)}
 ${section('maintainers', 'For maintainers', html`<p>If we've contacted you about a bug, reply to that message to reach the people working on it. To ask us to fuzz your project, to ask us to stop, or to check that a report really came from VISI, use the <a class="text-link" href="${SUPPORT}">contact form</a> and choose "Research collaboration". Please leave vulnerability details out of the form; we'll arrange a private way to share them.</p>`)}
 ${section('join', 'Take part', html`<p>Lapin is run by VISI members. You don't need fuzzing experience to start. The lab needs a member account, because any finding stays private until it is published.</p>
@@ -167,5 +167,5 @@ ${section('join', 'Take part', html`<p>Lapin is run by VISI members. You don't n
     ],
     current: LAPIN,
   })}
-${sheet(html`<div class="article-layout ti-layout"><aside class="toc"><h2>On this page</h2><ul>${toc.map(([id, label]) => html`<li><a href="#${id}">${label}</a></li>`)}</ul></aside><div class="article-main">${main}</div></div>`)}`;
+${sheet(html`<div class="article-layout ti-layout"><aside class="toc"><h2>Contents</h2><ul>${toc.map(([id, label]) => html`<li><a href="#${id}">${label}</a></li>`)}</ul></aside><div class="article-main">${main}</div></div>`)}`;
 }

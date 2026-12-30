@@ -53,7 +53,7 @@ export function sampleFamilies(samples) {
   return [...by.values()].sort((a, b) => b.samples - a.samples || b.runs - a.runs || a.name.localeCompare(b.name));
 }
 
-/** The short note Reports and feeds keeps where the sandbox section used to be (#sandbox). */
+/** The short note Reports keeps where the sandbox section used to be (#sandbox). */
 export function sandboxPointer(sb, samples = null) {
   const families = plural(sampleFamilies(samples).length || (sb?.families ?? 0), 'family', 'families');
   const what = sb
@@ -61,7 +61,7 @@ export function sandboxPointer(sb, samples = null) {
     : `${plural(samples.samples.length, 'sample report')} so far, each with its indicators. They have their own section`;
 
   return html`<section class="ti-section" id="sandbox" aria-labelledby="sandbox-title">
-<div class="ti-head"><h2 id="sandbox-title">From the VISI sandbox</h2><span class="label">TLP:CLEAR</span></div>
+<div class="ti-head"><h2 id="sandbox-title">Sandbox</h2><span class="label">TLP:CLEAR</span></div>
 <p>Every week VISI detonates public malware samples in a sealed lab with no internet. ${raw(what)}. <a class="text-link" href="${SANDBOX}">See the ${SANDBOX_LABEL.toLowerCase()}</a>.</p>
 </section>`;
 }
@@ -72,8 +72,8 @@ export function sandboxPage(sb, samples = null) {
   const families = sampleFamilies(samples);
   const toc = [
     ['overview', 'Overview'],
-    sb ? ['latest', 'The latest week'] : null,
-    sb?.weeks.length > 1 ? ['weeks', 'Week by week'] : null,
+    sb ? ['latest', 'Latest week'] : null,
+    sb?.weeks.length > 1 ? ['weeks', 'Weekly totals'] : null,
     samples ? ['samples', 'Samples'] : null,
     sb?.familyTotals.length ? ['families', 'Families'] : null,
     sb?.techniqueTotals.length ? ['techniques', 'ATT&CK techniques'] : null,
@@ -92,13 +92,14 @@ ${sb ? html`<p class="note">A run is one detonation. Some samples run more than 
 <p class="note">Samples from <a class="text-link" href="https://bazaar.abuse.ch/">MalwareBazaar by abuse.ch</a>. VISI does not host the samples: this section never offers a sample to download, only what it did and its indicators.</p>
 </section>
 ${sb ? html`<section class="ti-section" id="latest" aria-labelledby="latest-title">
-<div class="ti-head"><h2 id="latest-title">The week to ${apDay(latest.week)}</h2></div>
-<p>${plural(latest.detonations, 'run')}${latest.windows || latest.linux ? ` (${[latest.windows ? `${num(latest.windows)} on Windows` : '', latest.linux ? `${num(latest.linux)} on Linux` : ''].filter(Boolean).join(', ')})` : ''}. Top families, by runs: ${fams(latest, 15)}.${latest.fileTypes.length ? ` File types: ${latest.fileTypes.map((f) => `${f.type} (${num(f.count)})`).join(', ')}.` : ''}</p>
+<div class="ti-head"><h2 id="latest-title">Latest week</h2></div>
+<p>The week to ${apDay(latest.week)}: ${plural(latest.detonations, 'run')}${latest.windows || latest.linux ? ` (${[latest.windows ? `${num(latest.windows)} on Windows` : '', latest.linux ? `${num(latest.linux)} on Linux` : ''].filter(Boolean).join(', ')})` : ''}. Top families, by runs: ${fams(latest, 15)}.${latest.fileTypes.length ? ` File types: ${latest.fileTypes.map((f) => `${f.type} (${num(f.count)})`).join(', ')}.` : ''}</p>
 ${latest.techniques.length ? html`<p>ATT&amp;CK techniques seen: ${latest.techniques.map((t, i) => html`${i ? ', ' : ''}${ttp(t)}`)}.</p>` : ''}
 </section>` : ''}
 ${sb?.weeks.length > 1 ? html`<section class="ti-section" id="weeks" aria-labelledby="weeks-title">
-<div class="ti-head"><h2 id="weeks-title">Week by week</h2></div>
-<div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Week</th><th scope="col">Runs</th><th scope="col">Windows</th><th scope="col">Linux</th><th scope="col">Top families, by runs</th></tr></thead><tbody>${sb.weeks.map(
+<div class="ti-head"><h2 id="weeks-title">Weekly totals</h2></div>
+<p>The number after each family is its runs that week.</p>
+<div class="table-wrap"><table class="machines"><thead><tr><th scope="col">Week</th><th scope="col">Runs</th><th scope="col">Windows</th><th scope="col">Linux</th><th scope="col">Top families</th></tr></thead><tbody>${sb.weeks.map(
   (w) => html`<tr><td class="nowrap">${weekOf(w)}</td><td>${num(w.detonations)}</td><td>${num(w.windows)}</td><td>${num(w.linux)}</td><td class="wrap">${fams(w, 5)}</td></tr>`,
 )}</tbody></table></div>
 </section>` : ''}
@@ -130,7 +131,7 @@ ${sb?.techniqueTotals.length ? html`<section class="ti-section" id="techniques" 
     ],
     current: SANDBOX,
   })}
-${sheet(html`<div class="article-layout ti-layout"><aside class="toc"><h2>On this page</h2><ul>${toc.map(([id, label]) => html`<li><a href="#${id}">${label}</a></li>`)}</ul></aside><div class="article-main">${main}</div></div>`)}`;
+${sheet(html`<div class="article-layout ti-layout"><aside class="toc"><h2>Contents</h2><ul>${toc.map(([id, label]) => html`<li><a href="#${id}">${label}</a></li>`)}</ul></aside><div class="article-main">${main}</div></div>`)}`;
 }
 
 /* ------------------------------------------------------------ samples */
